@@ -6,10 +6,7 @@
 // the track rendered under them where there is a GPU too (the AC build's models, as its own pictures are).
 import type { Picture } from "../dds";
 import { convert, ddsChain, readPng } from "../dds";
-import { mapPoint } from "../layoutmap";
 import type { RenderHost } from "../trackrender";
-
-type V3 = [number, number, number];
 
 export type Rf2PictureKind = "venue" | "tile" | "icon" | "thumb" | "wheel" | "loading";
 
@@ -23,7 +20,7 @@ export const RF2_PICTURE_SIZE: Record<Rf2PictureKind, [number, number]> = {
 	loading: [1920, 1080],
 };
 
-/** A picture to draw: the laps on it (each a line, x y in turn, the map's axes: x east, y north), the first the one it is of; where that starts and the way it
+/** A picture to draw: the laps on it (each a line, x y in turn, the map's axes: x east, y north: the track's -x and z), the first the one it is of; where that starts and the way it
  * runs, where its pits are; a render to draw over (venue, loading); and what a loading screen's panels say. */
 export interface Rf2Picture {
 	kind: Rf2PictureKind;
@@ -59,12 +56,14 @@ export interface LapPlaces {
 	pit: { x: number; z: number } | null;
 }
 
+/** The track's point in the map's axes, flat: x runs west on the track, z north. */
+const mapped = (x: number, z: number): [number, number] => [-x, z];
+
 /** A lap's line in the map's axes (x y in turn), every n-th point (its last joined to its first). */
 export function mapLine(points: ArrayLike<number>, every = 1): number[] {
 	const out: number[] = [];
 	for (let i = 0; i + 2 < points.length; i += 3 * every) {
-		const p = mapPoint(points[i] as number, points[i + 1] as number, points[i + 2] as number);
-		out.push(p[0], p[1]);
+		out.push(...mapped(points[i] as number, points[i + 2] as number));
 	}
 	return out;
 }
@@ -140,8 +139,8 @@ export function clockwise(line: number[]): boolean {
 
 /** Where a lap starts in the map's axes, and the way it runs there (flat): its start's heading turned to run as the lap does nearest it. */
 export function startOn(line: number[], s: NonNullable<LapPlaces["start"]>): { at: [number, number]; fwd: [number, number] } {
-	const at = mapPoint(s.x, s.y, s.z);
-	let fwd: V3 = mapPoint(Math.sin(s.heading), 0, Math.cos(s.heading));
+	const at = mapped(s.x, s.z);
+	let fwd = mapped(Math.sin(s.heading), Math.cos(s.heading));
 	let k = 0;
 	let bd = Infinity;
 	for (let i = 0; i * 2 < line.length; i++) {
@@ -156,10 +155,10 @@ export function startOn(line: number[], s: NonNullable<LapPlaces["start"]>): { a
 		const a = (k + 3) % n;
 		const ax = (line[a * 2] as number) - (line[k * 2] as number);
 		const ay = (line[a * 2 + 1] as number) - (line[k * 2 + 1] as number);
-		if (ax * fwd[0] + ay * fwd[1] < 0) fwd = [-fwd[0], -fwd[1], 0];
+		if (ax * fwd[0] + ay * fwd[1] < 0) fwd = [-fwd[0], -fwd[1]];
 	}
 	const L = Math.hypot(fwd[0], fwd[1]) || 1;
-	return { at: [at[0], at[1]], fwd: [fwd[0] / L, fwd[1] / L] };
+	return { at, fwd: [fwd[0] / L, fwd[1] / L] };
 }
 
 /** A picture as a 32-bit TGA, as the samples' icons and thumbnails are: uncompressed, its rows from the bottom, eight bits of alpha. */

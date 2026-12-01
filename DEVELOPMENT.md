@@ -6,7 +6,7 @@ A track editor, as a desktop app (Electron). It shows a track's roads as curves 
 lines, rumbles and run-offs, and the meshes the track's build makes from them. Edits are saved back to the track's
 files.
 
-It opens the **Techspeed FuelTech Velopark** track (`../kart-velopark`) the first time, and the track opened last
+It opens the **Techspeed Velopark** track (`../kart-velopark`) the first time, and the track opened last
 after that.
 
 ## Layout

@@ -28,7 +28,7 @@ installs it if you want.
 **What you need**
 
 - Windows 10 or 11.
-- A track's folder: one the editor made (see [Making a new track](#making-a-new-track)), or the Techspeed FuelTech
+- A track's folder: one the editor made (see [Making a new track](#making-a-new-track)), or the Techspeed
   Velopark (`kart-velopark`) next to the editor.
 - The games you build for, installed, if you want the editor to install the track in them.
 

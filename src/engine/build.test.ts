@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Builder, type BuilderOptions, type SystemHost } from "./build";
+import { Builder, type BuilderOptions, beamngLayout, type SystemHost } from "./build";
 import type { HostFiles } from "./placehost";
 import { settingsOf } from "./trackfiles";
 
@@ -262,6 +262,13 @@ describe("the track built from the editor", () => {
 		expect(page.archives.map((a) => a.game)).toEqual(["ac", "beamng"]);
 		expect(page.stages.map((s) => s.name)).toEqual(["track", "ac", "beamng", "pack"]);
 	}, 60_000);
+
+	it("starts the BeamNG level on the Velopark's layout, on another track on its first with models", () => {
+		const of = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { models: ["track"] }]));
+		expect(beamngLayout(of("vp_1000", "vp_1500"))).toBe("vp_1500");
+		expect(beamngLayout({ bare: { models: [] }, ...of("rental", "short") })).toBe("rental");
+		expect(beamngLayout()).toBe("vp_1500");
+	});
 
 	it("makes the BeamNG level from the AC track just made", async () => {
 		let asked: { layout: string; ai: string } | null = null;

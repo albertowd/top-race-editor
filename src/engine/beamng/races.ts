@@ -490,7 +490,7 @@ const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 /** The parts of the cones prop the prefabs' vehicles are, and a config for each (vehicles/cones): in each, a cone at each foot of its set, as BeamNG's own cone
  * is built (four nodes round its foot, one at its top, beams between them, its mesh on them), each its own group; each board a node at each corner of its box,
  * held square, its mesh on them. Its files by name. */
-export function coneParts(sets: ConeSet[], boardTexture: Uint8Array | null): Map<string, Uint8Array | string> {
+export function coneParts(track: { id: string; name: string }, sets: ConeSet[], boardTexture: Uint8Array | null): Map<string, Uint8Array | string> {
 	const files = new Map<string, Uint8Array | string>();
 	const w = CONE_WIDTH / 2;
 	const corner = (CONE_MASS * 0.85) / 4;
@@ -586,7 +586,7 @@ export function coneParts(sets: ConeSet[], boardTexture: Uint8Array | null): Map
 		nodes.push({ group: "" });
 		tris.push({ group: "" });
 		parts[`cone_${name}`] = {
-			information: { authors: "Techspeed FuelTech Velopark", name: `Techspeed FuelTech Velopark cones (${name})` },
+			information: { authors: track.name, name: `${track.name} cones (${name})` },
 			slotType: "cone",
 			flexbodies: flex,
 			refNodes: [["ref:", "back:", "left:", "up:"], feet.length ? ["k0_2r", "k0_1r", "k0_2l", "k0_3"] : ["b0_3", "b0_0", "b0_2", "b0_1"]],
@@ -622,23 +622,23 @@ export function coneParts(sets: ConeSet[], boardTexture: Uint8Array | null): Map
 			),
 		);
 	}
-	files.set("vehicles/cones/techspeed_fueltech_velopark_cones.jbeam", JSON.stringify(parts, null, 1));
+	files.set(`vehicles/cones/${track.id}_cones.jbeam`, JSON.stringify(parts, null, 1));
 	if (meshes.length && boardTexture) {
-		files.set("vehicles/cones/techspeed_fueltech_velopark_boards.dae", boardsDae(meshes));
-		files.set("vehicles/cones/techspeed_fueltech_velopark_boards.png", boardTexture);
+		files.set(`vehicles/cones/${track.id}_boards.dae`, boardsDae(meshes));
+		files.set(`vehicles/cones/${track.id}_boards.png`, boardTexture);
 		files.set(
-			"vehicles/cones/techspeed_fueltech_velopark_boards.materials.json",
+			`vehicles/cones/${track.id}_boards.materials.json`,
 			JSON.stringify(
 				{
 					tsvp_marker_boards: {
 						name: "tsvp_marker_boards",
 						mapTo: "tsvp_marker_boards",
 						class: "Material",
-						persistentId: uuid5("techspeed_fueltech_velopark/boards"),
+						persistentId: uuid5(`${track.id}/boards`),
 						version: 1.5,
 						Stages: [
 							{
-								baseColorMap: "/vehicles/cones/techspeed_fueltech_velopark_boards.png",
+								baseColorMap: `/vehicles/cones/${track.id}_boards.png`,
 								roughnessFactor: 0.8,
 								metallicFactor: 0,
 							},

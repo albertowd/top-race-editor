@@ -37,6 +37,16 @@ describe("a layout's picture", () => {
 		expect(layoutView(line, [gantry(300, 0), gantry(100, 0)], [800, 450]).target[0]).toBe(100);
 	});
 
+	it("has north up from above, whichever way the lap lies", () => {
+		// (a lap far longer north to south than across, then on a slant)
+		for (const a of [0, 0.7]) {
+			const line = ring(100).map(([x, y, z]): V3 => [0.3 * x * Math.cos(a) - z * Math.sin(a), y, 0.3 * x * Math.sin(a) + z * Math.cos(a)]);
+			const way = ({ eye, target }: { eye: V3; target: V3 }) => Math.atan2(target[0] - eye[0], target[2] - eye[2]);
+			expect(way(overview(line, { size: [355, 200] }))).toBeCloseTo(0, 6);
+			expect(way(overview(line, { size: [355, 200], north: [Math.sin(0.2), Math.cos(0.2)] }))).toBeCloseTo(0.2, 6);
+		}
+	});
+
 	it("knows a track's gantries by their still twins", () => {
 		expect(gantryModels(["track.kn5", "track_gantry_a.kn5", "track_gantry_a_still.kn5", "track_gate_still.kn5", "x.kn5"])).toEqual([
 			"track_gantry_a.kn5",

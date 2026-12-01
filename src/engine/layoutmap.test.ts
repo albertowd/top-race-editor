@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { writeAiFile } from "./acai";
 import { dump, type Kn5 } from "./kn5tree";
-import { acPictures, layoutTitle, type OutlineSpec, startFacing, startSpot } from "./layoutmap";
+import { acPictures, layoutTitle, northOf, northUp, type OutlineSpec, startFacing, startSpot } from "./layoutmap";
 import type { HostFiles } from "./placehost";
 import type { Spot } from "./places";
 import type { Shot, TrackScene } from "./trackrender";
@@ -77,6 +77,25 @@ describe("a layout's name", () => {
 		expect(layoutTitle("Velopark 1500 Short", "Velopark", "vp_1500_short")).toBe("1500 Short");
 		expect(layoutTitle(undefined, "Velopark", "vp_kids")).toBe("vp_kids");
 		expect(layoutTitle("Velopark", "Velopark", "vp_x")).toBe("vp_x");
+	});
+});
+
+describe("north in a layout's pictures", () => {
+	it("is up: the track's x runs west and its z north", () => {
+		// (the map's axes: x, -z)
+		expect(northUp([3, -7, 0], [0, 1])).toEqual([-3, 7]);
+	});
+
+	it("is the track's real north, turned as its location says", async () => {
+		const at = (theta: number) => memory({ "P/tools/reference/elevation/location.json": JSON.stringify({ theta }) });
+		expect(await northOf(memory(), "P")).toEqual([0, 1]);
+		expect(await northOf(at(0), "P")).toEqual([0, 1]);
+		// (east, north = R(theta) (-x, z))
+		const t = 0.3;
+		const [x, z] = [3, 7];
+		const [e, n] = northUp([x, -z, 0], await northOf(at(t), "P"));
+		expect(e).toBeCloseTo(Math.cos(t) * -x - Math.sin(t) * z, 9);
+		expect(n).toBeCloseTo(Math.sin(t) * -x + Math.cos(t) * z, 9);
 	});
 });
 

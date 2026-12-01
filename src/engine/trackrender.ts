@@ -1,6 +1,6 @@
 // The track's renders, as the games' own tracks show their layouts: each layout's picture (AC's preview.png, BeamNG's spawns' and races') the gantry its lap
 // runs under, seen from the track before it; a layout whose lap runs under none, its place from above at a slant, all of its lap in it. Drawn of the AC build's
-// models (its kn5s, each layout's models_<layout>.ini's) with the grass AC's grass grows near the eye, in AC's axes (y up, -z north), by a host that has a GPU
+// models (its kn5s, each layout's models_<layout>.ini's) with the grass AC's grass grows near the eye, in AC's axes (y up, x west, z north), by a host that has a GPU
 // (the app's engine window: WebGL).
 import { type Kn5, parse, walk } from "./kn5tree";
 import { byCodePoint } from "./order";
@@ -39,7 +39,7 @@ export interface RenderHost {
 	render(scene: TrackScene, shots: Shot[]): Promise<Uint8Array[]>;
 }
 
-/** A point of the map's axes (x east, y north, z up) in AC's (y up, -z north). */
+/** A point of the map's axes (layoutmap.ts: x, -z, z up) in AC's (y up). */
 export const acPoint = (p: readonly number[]): V3 => [p[0] as number, p[2] as number, -(p[1] as number)];
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -77,33 +77,15 @@ function middleOf(line: V3[]): V3 {
 	return c;
 }
 
-/** The way a line's points lie longest, flat (its main axis about c, an angle from x towards z). */
-function mainAxis(line: V3[], c: V3): number {
-	let xx = 0;
-	let zz = 0;
-	let xz = 0;
-	for (const p of line) {
-		const dx = p[0] - c[0];
-		const dz = p[2] - c[2];
-		xx += dx * dx;
-		zz += dz * dz;
-		xz += dx * dz;
-	}
-	return 0.5 * Math.atan2(2 * xz, xx - zz);
-}
-
-/** AC's preview of a layout: its lap (its line, AC's axes) seen from above at a slant (pitch degrees down) across its length, from its south, as near as has
- * all of it in the picture (margin its share left round it). */
-export function overview(line: V3[], o: { size: [number, number]; fov?: number; pitch?: number; margin?: number }): View {
+/** AC's preview of a layout: its lap (its line, AC's axes) seen from above at a slant (pitch degrees down) from its south, north up in the picture (north: the
+ * way there, x and z; +z where not given), as near as has all of it in the picture (margin its share left round it). */
+export function overview(line: V3[], o: { size: [number, number]; north?: [number, number]; fov?: number; pitch?: number; margin?: number }): View {
 	const fov = o.fov ?? 36;
 	const pitch = rad(o.pitch ?? 45);
 	const margin = o.margin ?? 0.1;
 	const c = middleOf(line);
-	// (its length's way: the line's points' main axis, flat)
-	const along = mainAxis(line, c);
-	// (looked at across its length, from the south side: the eye's way north-ish)
-	let d: V3 = [-Math.sin(along), 0, Math.cos(along)];
-	if (d[2] > 0) d = [-d[0], 0, -d[2]];
+	const [nx, nz] = o.north ?? [0, 1];
+	const d = unit([nx, 0, nz]);
 	const fwd = unit([d[0] * Math.cos(pitch), -Math.sin(pitch), d[2] * Math.cos(pitch)]);
 	const right = unit(cross(fwd, [0, 1, 0]));
 	const up = cross(right, fwd);
@@ -229,7 +211,7 @@ export function gantryView(box: [V3, V3], line: V3[], size: [number, number], fo
 }
 
 /** A layout's picture's view: the gantry its lap runs under (the nearest its line of those given), else its lap from above at a slant. */
-export function layoutView(line: V3[], gantries: [V3, V3][], size: [number, number]): View {
+export function layoutView(line: V3[], gantries: [V3, V3][], size: [number, number], north?: [number, number]): View {
 	const under = gantries
 		.map((g) => ({
 			g,
@@ -241,7 +223,7 @@ export function layoutView(line: V3[], gantries: [V3, V3][], size: [number, numb
 		const v = gantryView(g, line, size);
 		if (v) return v;
 	}
-	return overview(line, { size });
+	return overview(line, { size, north });
 }
 
 /** The file a models list's FILE line names (FILE = name, the spaces round it off); one with only spaces after its = to the list's end names the last of
@@ -281,8 +263,14 @@ export async function trackScene(files: HostFiles, out: string, layouts: string[
 	return { scene: { models, grass }, drawn };
 }
 
-/** Each layout's picture's view (layoutView), its lap's line given (AC's axes): the gantries among the models it draws. */
-export function layoutViews(scene: TrackScene, drawn: Record<string, string[]>, lines: Map<string, V3[]>, size: [number, number]): Map<string, View> {
+/** Each layout's picture's view (layoutView), its lap's line given (AC's axes) and the way to north: the gantries among the models it draws. */
+export function layoutViews(
+	scene: TrackScene,
+	drawn: Record<string, string[]>,
+	lines: Map<string, V3[]>,
+	size: [number, number],
+	north?: [number, number],
+): Map<string, View> {
 	const gantries = gantryModels(Object.keys(scene.models));
 	const boxes = new Map<string, [V3, V3] | null>();
 	const boxOf = (f: string) => {
@@ -298,6 +286,7 @@ export function layoutViews(scene: TrackScene, drawn: Record<string, string[]>, 
 				line,
 				own.map(boxOf).filter((b): b is [V3, V3] => !!b),
 				size,
+				north,
 			),
 		);
 	}

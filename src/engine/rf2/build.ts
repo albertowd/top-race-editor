@@ -36,7 +36,7 @@ import {
 } from "../boardfaces";
 import { acDds, convert, ddsChain, ddsOf, isDds, isPng, readPicture, resizeLanczos, type TextureAc } from "../dds";
 import { FLAG } from "../gantries";
-import { layoutTitle } from "../layoutmap";
+import { layoutTitle, northOf } from "../layoutmap";
 import type { HostFiles } from "../placehost";
 import type { PhysicsObject, PlacesDoc } from "../places";
 import { type PyJson, plain } from "../pyjson";
@@ -506,6 +506,7 @@ async function drawPictures(
 	files: HostFiles,
 	host: Rf2PictureHost,
 	o: {
+		project: string;
 		out: string;
 		venue: string;
 		trackName: string;
@@ -549,8 +550,9 @@ async function drawPictures(
 				return out;
 			};
 			const lines = new Map(shown.map((l) => [l, acLine(l)]));
-			const wide = layoutViews(scene, models, lines, RF2_PICTURE_SIZE.loading);
-			const square = layoutViews(scene, models, lines, RF2_PICTURE_SIZE.venue);
+			const north = await northOf(files, o.project);
+			const wide = layoutViews(scene, models, lines, RF2_PICTURE_SIZE.loading, north);
+			const square = layoutViews(scene, models, lines, RF2_PICTURE_SIZE.venue, north);
 			const loads = shown.filter((l) => wide.has(l));
 			const shots: Shot[] = loads.map((l) => ({
 				...(wide.get(l) as View),
@@ -1306,6 +1308,7 @@ export async function buildRf2(files: HostFiles, o: Rf2Options): Promise<Rf2Buil
 	// ---- the pictures: the venue's icon, each layout's icons, thumbnail, wheel map and loading screen
 	if (o.pictures)
 		await drawPictures(files, o.pictures, {
+			project,
 			out,
 			venue,
 			trackName,

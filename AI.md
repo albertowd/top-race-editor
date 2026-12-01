@@ -12,7 +12,7 @@ format is the track project's `TRACK_FORMAT.md` (the Velopark's: `../kart-velopa
   **rFactor 2** (rF2) from the same data.
 - The editor's engine _is_ the track's build: what the editor shows is what the games get. There is no other build
   pipeline.
-- One track is open at a time; each track is a folder (a "project"). The sample track is the Techspeed FuelTech
+- One track is open at a time; each track is a folder (a "project"). The sample track is the Techspeed
   Velopark (`../kart-velopark`).
 - Version history: [CHANGELOG.md](CHANGELOG.md). Releases are GitHub releases of `albertowd/top-race-editor`
   (installer `.exe` and a `.zip` of the app).

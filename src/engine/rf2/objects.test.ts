@@ -76,16 +76,16 @@ describe("rFactor 2's pictures", () => {
 	});
 
 	it("knows which way a lap runs and where it starts, the way it runs there", () => {
-		// (a square lap, the track's x y z: north is -z; east, then north, then west: anticlockwise seen from above)
+		// (a square lap, the track's x y z, x west and z north: west, then south, then east: anticlockwise seen from above)
 		const pts = [0, 0, 0, 10, 0, 0, 10, 0, -10, 0, 0, -10];
 		const line = mapLine(pts).map((v) => v + 0);
-		expect(line).toEqual([0, 0, 10, 0, 10, 10, 0, 10]);
+		expect(line).toEqual([0, 0, -10, 0, -10, -10, 0, -10]);
 		expect(clockwise(line)).toBe(false);
 		expect(clockwise([0, 0, 0, 10, 10, 10, 10, 0])).toBe(true);
 		// (a start facing backwards along the lap turned to run with it)
 		const s = startOn(line, { x: 5, y: 0, z: 0, heading: -Math.PI / 2 });
-		expect(s.at.map((v) => v + 0)).toEqual([5, 0]);
-		expect(s.fwd.map((v) => Math.round(v) + 0)).toEqual([1, 0]);
+		expect(s.at.map((v) => v + 0)).toEqual([-5, 0]);
+		expect(s.fwd.map((v) => Math.round(v) + 0)).toEqual([-1, 0]);
 	});
 
 	it("maps the venue's roads once: a second layout's shared road left out, its shortcut and a loop apart kept", () => {

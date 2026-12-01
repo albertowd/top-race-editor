@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- The layouts' pictures have the track's real north up: AC's outlines and previews, BeamNG's previews, rFactor 2's maps and loading screens.
+- BeamNG: the cones of a track have its own name.
+- BeamNG: any track can be built, not only the Velopark.
+
 ## 0.2.0
 
 - Tyre walls: choose how many tyres high they are.

@@ -5,7 +5,7 @@ import { acFolder, placeMatrix } from "./acbuild";
 
 describe("the track built for AC", () => {
 	it("names its folder and turns its nodes", () => {
-		expect(acFolder("Techspeed FuelTech Velopark")).toBe("techspeed_fueltech_velopark");
+		expect(acFolder("Techspeed Velopark")).toBe("techspeed_velopark");
 		// (a letter with an accent is its letter)
 		expect(acFolder("Techspeed Tarumã")).toBe("techspeed_taruma");
 		const m = placeMatrix(1, 2, 3, Math.PI / 2);

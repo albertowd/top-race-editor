@@ -22,7 +22,7 @@ import { acFolder, digestOf, filesUnder, placeMatrix } from "../acbuild";
 import { boardText, type CardPainter, canvasCards, cardSheet, cardUv } from "../boardfaces";
 import { acDds, type Picture, readPng, resizeLanczos, type TextureAc } from "../dds";
 import { STILL } from "../gantries";
-import { layoutTitle, type MapSpec, mapPoint, type OutlineSpec, racingLine, startFacing, startSpot } from "../layoutmap";
+import { layoutTitle, type MapSpec, mapPoint, northOf, type OutlineSpec, racingLine, startFacing, startSpot } from "../layoutmap";
 import { writeZip } from "../npz";
 import { byCodePoint } from "../order";
 import type { HostFiles } from "../placehost";
@@ -1230,7 +1230,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			const line = roads[layOf(s)]?.line ?? [];
 			if (line.length > 2) lines.set(layOf(s), line.map(acPoint));
 		}
-		const views = layoutViews(scene, drawn, lines, PREVIEW_SIZE);
+		const views = layoutViews(scene, drawn, lines, PREVIEW_SIZE, await northOf(files, project));
 		const shots = shown.map(
 			(s): Shot => ({
 				...(views.get(layOf(s)) ?? startView(acPoint(s.at), acPoint(s.fwd))),
@@ -1390,7 +1390,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	for (const [f, text] of Object.entries(made)) await put(`${out}/${f}`, text);
 	// (the cones: each layout's one vehicle, a part of the cones prop of the level's own)
 	await clearFolders(files, [`${out}/vehicles`]);
-	for (const [name, data] of coneParts(sets, boardTexture)) await put(`${out}/${name}`, data);
+	for (const [name, data] of coneParts({ id: LEVEL, name: trackName }, sets, boardTexture)) await put(`${out}/${name}`, data);
 
 	// ---- the level's objects
 	const obj = (cls: string, name: string, kw: Record<string, unknown> = {}) => ({

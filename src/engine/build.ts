@@ -75,8 +75,13 @@ const LOG = 400;
 const SEVEN_ZIP = ["C:/Program Files/7-Zip/7z.exe", "C:/Program Files (x86)/7-Zip/7z.exe"];
 export const GAMES = { ac: "Assetto Corsa", beamng: "BeamNG.drive", rf2: "rFactor 2" } as const;
 export type Game = keyof typeof GAMES;
-/** the layout BeamNG starts the level on (every layout is the level's) */
+/** the layout BeamNG starts the level on (every layout is the level's) where the track has it: the Velopark's */
 const BEAMNG_LAYOUT = "vp_1500";
+/** The layout BeamNG starts a track's level on (its track file's layouts): BEAMNG_LAYOUT, else the first with models. */
+export function beamngLayout(layouts: Record<string, { models?: string[] }> = {}): string {
+	if (layouts[BEAMNG_LAYOUT]?.models?.length) return BEAMNG_LAYOUT;
+	return Object.keys(layouts).find((l) => layouts[l]?.models?.length) ?? BEAMNG_LAYOUT;
+}
 const PERCENT = /(\d{1,3})%/g;
 const DEFAULT_SECONDS = { track: 120, ac: 60, pack: 120, beamng: 300, rf2: 60 };
 /** build/cache: how long the track, the AC track, the BeamNG level, the rFactor 2 location and the packing took the last time */
@@ -677,8 +682,11 @@ export class Builder {
 			this.stopped(job);
 			job.beginStage("beamng");
 			// (the engine's level, from the AC track just made: its layouts' AI lines)
+			const track = JSON.parse((await text(this.files, `${this.project}/tools/reference/track.json`)) ?? "{}") as {
+				layouts?: Record<string, { models?: string[] }>;
+			};
 			await makeBeamng({
-				layout: BEAMNG_LAYOUT,
+				layout: beamngLayout(track.layouts),
 				ai: `${this.project}/build/ac/content/tracks/${tid}`,
 				log: this.sayer(job),
 			});

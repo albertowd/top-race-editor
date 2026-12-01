@@ -13,7 +13,7 @@ import { EDITOR, OUT } from "../velopark-fixture";
 import { buildBeamng } from "./level";
 
 const VELOPARK = "D:/projects/kart-velopark";
-const AI = `${VELOPARK}/build/ac/content/tracks/techspeed_fueltech_velopark`;
+const AI = `${VELOPARK}/build/ac/content/tracks/techspeed_velopark`;
 const here = existsSync(join(VELOPARK, "tools", "reference", "track.json")) && existsSync(`${AI}/vp_1500/ai`);
 const slashes = (p: string) => p.split("\\").join("/");
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
