@@ -11,7 +11,7 @@ import { layoutPlaces, type ObjectsIn, type PlacesDoc, SPOT_LIFT } from "./place
 import { type PyJson, plain } from "./pyjson";
 import { asBuilt, mesh, priority, type RoadDesc, type RoadMesh } from "./roads";
 import { Surface } from "./surface";
-import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, type TemplatePart } from "./templates";
+import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, PROTECTOR, type TemplatePart } from "./templates";
 import type { Box } from "./tiles";
 import { type PartName, readPart } from "./trackdoc";
 import { settingsOf, settingsPaths } from "./trackfiles";
@@ -301,6 +301,8 @@ function cacheOf(project: string): MergeCache {
 /** Objects laid: whether the catalogue has a model, those laid, the names of those it has not. */
 interface ObjectsLaid {
 	known: (model: string) => boolean;
+	/** metres from one of a model to the next up in a stack of it (none: no stack) */
+	pitch?: (model: string) => number | undefined;
 	laid: LaidObject[];
 	unknown: string[];
 }
@@ -325,6 +327,7 @@ async function layObjects(
 	};
 	const cat = await catalogue(src);
 	const parts = new Map<string, Promise<TemplatePart[]>>();
+	let sheet: Promise<TemplatePart[]> | undefined;
 	for (const o of objects) {
 		const meta = cat[o.model];
 		if (!meta || !o.curve?.length) {
@@ -338,9 +341,10 @@ async function layObjects(
 			t = loadTemplate(src, meta);
 			parts.set(o.model, t);
 		}
-		laid.push(layObject(o, meta, await t, top));
+		if (o.protector) sheet ??= loadTemplate(src, PROTECTOR);
+		laid.push(layObject(o, meta, await t, top, o.protector ? await sheet : undefined));
 	}
-	return { known: (m) => m in cat, laid, unknown };
+	return { known: (m) => m in cat, pitch: (m) => cat[m]?.stack?.pitch, laid, unknown };
 }
 
 /** The layouts' places made on the floor (top), each spot as high over it as it stood in the places before (the file given, else the track's models'
@@ -352,10 +356,11 @@ async function placesOf(
 	objects: ObjectsIn,
 	top: (x: number, z: number) => number,
 	known: (model: string) => boolean,
+	pitch?: (model: string) => number | undefined,
 ): Promise<PlacesDoc> {
 	const beforeFile = placesFile ?? `${settingsPaths(await settingsOf(host.files, project)).models}/places.json`;
 	const before = (await host.files.exists(beforeFile)) ? (JSON.parse(new TextDecoder().decode(await host.files.read(beforeFile))) as PlacesDoc) : null;
-	return layoutPlaces(objects, top, known, before, SPOT_LIFT);
+	return layoutPlaces(objects, top, known, before, SPOT_LIFT, pitch);
 }
 
 /** How many layouts the places have, and their spots and physics objects. */
@@ -423,10 +428,10 @@ export async function mergeRoads(
 	stages.push({ stage: "the lines laid", ms: performance.now() - tLines });
 	// (and its objects laid on the floor, of the editor's catalogue)
 	const tObjects = performance.now();
-	const { known, laid, unknown } = objects?.objects?.length ? await layObjects(host, p.project, p.models, objects.objects, top) : noneLaid();
+	const { known, pitch, laid, unknown } = objects?.objects?.length ? await layObjects(host, p.project, p.models, objects.objects, top) : noneLaid();
 	// (the layouts' places: their spots and physics objects on the floor, each spot as high over it as it stood in the places before)
 	let places: PlacesDoc | null = null;
-	if (objects?.layouts || objects?.objects?.length) places = await placesOf(host, p.project, p.places, objects as ObjectsIn, top, known);
+	if (objects?.layouts || objects?.objects?.length) places = await placesOf(host, p.project, p.places, objects as ObjectsIn, top, known, pitch);
 	stages.push({ stage: "the objects laid", ms: performance.now() - tObjects });
 	const result: RoadsMerged = {
 		window: w,

@@ -3,7 +3,7 @@
 import type { TrackCatalogue } from "../domain/models";
 import type { CurveNode, Road, TrackObjects } from "../domain/types";
 import type { TreePlacement } from "../editing/trees";
-import type { LightSeries } from "../engine/lightoptions";
+import type { LightSeries, StandingLight } from "../engine/lightoptions";
 
 export interface TrackInfo {
 	name: string;
@@ -105,6 +105,14 @@ export interface CatalogueResponse {
 	series?: Record<string, LightSeries>;
 }
 
+export type { StandingLight };
+
+/** The track's lights (source/lights.json) as they are now: its series, those standing alone (each as high as it is over its ground). */
+export interface LightsResponse {
+	series: Record<string, LightSeries>;
+	lights: StandingLight[];
+}
+
 /** The track's trees (its track file's: none where it has none). */
 export interface TreesResponse {
 	trees: TreePlacement[];
@@ -130,6 +138,8 @@ export interface TrackEntry {
 	folder: string;
 	/** the one open now */
 	open?: boolean;
+	/** open in another window of the editor: not to be opened here too */
+	elsewhere?: boolean;
 }
 
 /** The track open, and the others found (next to it, and opened before). */

@@ -7,7 +7,7 @@ import { geo, lookup } from "../geometry/roads";
 import { nearestOn, pointAt } from "../geometry/samples";
 import { addCorner, inside, nearestEdge } from "./areas";
 import { addLineNode, FORK, isLineKind, lineOf, MERGE } from "./lines";
-import { addObject, CURVED_KINDS, isMarkKind, isModelKind, marksOf, OBJECT_LABELS } from "./objects";
+import { addObject, CURVED_KINDS, isMarkKind, isModelKind, laidAlong, marksOf, OBJECT_LABELS } from "./objects";
 import { nearestOnWall, smoothWall } from "./walls";
 
 /** The objects' kinds laid along nodes. */
@@ -31,8 +31,12 @@ export function placingInto(s: { place: ObjectKind; obj: ObjectPick | null; plac
 }
 
 /** What is picked, if it is laid along nodes (a road: in a category its shape is worked on in). */
-export function strandOf(s: { obj: ObjectPick | null; sel: { r: number }; focus: Category }): Strand | null {
-	if (s.obj) return hasNodes(s.obj.kind) ? { of: "object", kind: s.obj.kind, i: s.obj.i } : null;
+export function strandOf(s: { obj: ObjectPick | null; sel: { r: number }; focus: Category; objects?: TrackObjects | null }): Strand | null {
+	if (s.obj) {
+		const model = isModelKind(s.obj.kind) ? s.objects?.objects[s.obj.i]?.model : undefined;
+		const nodes = hasNodes(s.obj.kind) || (model !== undefined && laidAlong(model));
+		return nodes ? { of: "object", kind: s.obj.kind, i: s.obj.i } : null;
+	}
 	return s.sel.r >= 0 && CATEGORIES[s.focus].roads === "shape" ? { of: "road", r: s.sel.r } : null;
 }
 
@@ -104,8 +108,8 @@ export function addObjectNode(o: TrackObjects, layout: string, kind: ObjectKind,
 		const j = lay ? addLineNode(lay, kind, x, z, tol) : null;
 		return j === null ? null : { kind, i: 0, j };
 	}
-	if (((isModelKind(kind) && CURVED_KINDS.has(kind)) || isMarkKind(kind)) && (isMarkKind(kind) ? marksOf(o, kind)[i] : o.objects[i]))
-		return addObject(o, layout, kind, x, z, 0, { within: i, tol });
+	const model = isModelKind(kind) ? o.objects[i]?.model : undefined;
+	if ((model !== undefined && laidAlong(model)) || (isMarkKind(kind) && marksOf(o, kind)[i])) return addObject(o, layout, kind, x, z, 0, { within: i, tol });
 	return null;
 }
 

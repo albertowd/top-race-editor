@@ -37,7 +37,7 @@ describe.skipIf(!here)("the Velopark made by the engine", () => {
 		const host: PlaceHost = {
 			files,
 			// (the place as the app worked it out, kept in its cache)
-			cacheDir: slashes(`${process.env.APPDATA}/top-race-editor/cache`),
+			cacheOf: (project) => `${project}/build/editor/cache`,
 			decodeGrey: async () => {
 				throw new Error("the place is not in the app’s cache: open the Velopark in the app first");
 			},

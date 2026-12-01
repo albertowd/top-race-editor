@@ -35,6 +35,7 @@ first is the one a new one of it is). Each model:
 | `lights`      | its lamps: each `{ series, at, facing }` in its own frame (right, up, forward), the series the track's `source/lights.json` names; no `facing`, all round            |
 | `draw`        | the metres it is drawn from and to, near and far (`null`: as far as the game draws); none, always                                                                    |
 | `lods`        | each part's own `draw` (a far stand-in, say)                                                                                                                         |
+| `stack`       | a stack (tyres), as many high as its object's `tyres` says: how many the model is (`count`), metres from one to the next (`pitch`)                                   |
 | `source`      | where it was made from                                                                                                                                               |
 | `wrong_faces` | faces wound against their normals (`against`) or without area (`thin`), where they were counted                                                                      |
 
@@ -49,7 +50,19 @@ first is the one a new one of it is). Each model:
   the small sheds are so.
 - `track`: as the track's own models keep them: its nodes carry the kn5 data (`extras.kn5`) and what each mesh is
   (`extras.track`), read with the track's material library and textures (`source/textures`) for AC's names and flags.
-  The paddock's buildings are so; the map draws each one's outline round its picture.
+  The paddock's buildings are so; the map draws each one's outline round its picture. The hotlap building's track side is
+  made by `npm run model:hotlap-building`, [scripts/hotlap-building.ts](../scripts/hotlap-building.ts), which writes its
+  `lights` in the catalogue too (with `-- --track <folder>`, its own pictures into the track).
+
+`tyre_protector.glb` is in no catalogue: it holds the tyre walls' protector's materials, a part of each colour (made by
+`npm run model:tyre-walls`, [scripts/tyre-walls.ts](../scripts/tyre-walls.ts)); the sheet itself is made along each wall
+as it is laid ([src/engine/laying.ts](../src/engine/laying.ts)).
+
+What stands round the kart track at Tarumã (the race direction tower, the grandstand, the pit roofs, the lounge, the sheds, the walls, the bent fence, the
+water tower, the utility pole, the drum, the pines: `own`) is made by `npm run model:taruma`, [scripts/taruma.ts](../scripts/taruma.ts).
+
+A model bent along a curve is longer (x) than it is deep (z), so the build turns it along the curve; its front is on the right going along.
+Its `footing` `front` has it level across, on the ground at its front (a grandstand cut into a bank); none: each of its points on the ground under it.
 
 A fence model is one panel: a post at each end and the mesh between them, along x. Panels set end to end make a
 fence. Alpha-tested materials (leaves, fence mesh) use glTF's `MASK` mode, cut off at half.

@@ -125,6 +125,8 @@ export function reverseRoad(roads: readonly Road[], road: Road, length: number):
 	}
 	for (const l of road.lines ?? []) flipped(l, length);
 	for (const k of road.kerbs ?? []) flipped(k, length);
+	// (its left its right now: as low on the same side as it was)
+	if (road.banks) road.banks = road.banks.map(([s, d]): Vec2 => [Math.round((length - s) * 10) / 10, -d]).reverse();
 }
 
 /** End node nd (the first: i 0) onto another road's centre line (its samples o), along it, as wide as it is. */

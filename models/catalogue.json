@@ -71,12 +71,30 @@
 			"triangles": 520,
 			"fits": ["place"],
 			"collision": ["none", "static", "wall"],
+			"stack": { "count": 3, "pitch": 0.2 },
 			"lights": [],
 			"lods": {
 				"tyres": [0, 45],
 				"fill": [45, 2000]
 			},
 			"source": "tools/reference/templates/tyre_stack.npz"
+		},
+		{
+			"id": "tyre",
+			"file": "tyre.glb",
+			"kind": "tyres",
+			"label": "Loose tyre",
+			"description": "A tyre lying on the ground, knocked about; several on one another, each by itself.",
+			"materials": "library",
+			"size": [0.624, 0.2, 0.624],
+			"top": 0.7,
+			"triangles": 432,
+			"fits": ["place"],
+			"collision": ["dynamic", "none", "static", "wall"],
+			"hull": "hull",
+			"stack": { "count": 1, "pitch": 0.2 },
+			"lights": [],
+			"source": "scripts/tyre-walls.ts"
 		},
 		{
 			"id": "gantry",
@@ -1813,15 +1831,218 @@
 			"file": "hotlap_building.glb",
 			"kind": "sheds",
 			"label": "Hotlap building",
-			"description": "Hotlap building of the Velopark's paddock, whole: its garages, its columns and walls, its open west end with the mesh fence over its back's low wall and its end wall, and its rounded roof with its gables and the solar panels on its north half. At its own origin.",
+			"description": "Hotlap building of the Velopark's paddock, whole, its track side as the onboard video shows it: its garages to the south, set back behind a gallery, its way out a white barred gate at its west end; its east half open on its columns, its east end walled up under a ribbed gable and a canopy; a low wall along the whole of its track side, a mesh fence on it up to the eave; a dark beam along its eave with floodlights under it, lit at night as its tubes and bulkheads are; and its rounded roof of light sheets on rafters, with the solar panels, in six blocks, on its north half. At its own origin.",
 			"materials": "track",
-			"size": [103.796, 7.692, 35.766],
-			"top": 108.7,
-			"triangles": 2472,
+			"size": [105.337, 9.379, 36.367],
+			"top": 111.7,
+			"triangles": 21626,
 			"fits": ["place"],
 			"collision": ["model"],
-			"lights": [],
-			"source": "tools/reference/templates/hotlap_building.glb"
+			"lights": [
+				{
+					"series": "Eave floods",
+					"at": [-49.037, 4.103, -2.563],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-43.595, 4.103, -1.309],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-38.05, 4.103, -0.031],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-32.505, 4.103, 1.247],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-26.961, 4.103, 2.524],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-21.416, 4.103, 3.802],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-15.871, 4.103, 5.08],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-10.327, 4.103, 6.358],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [-4.782, 4.103, 7.636],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [0.763, 4.103, 8.914],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [6.307, 4.103, 10.192],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [11.852, 4.103, 11.469],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [17.397, 4.103, 12.747],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [22.941, 4.103, 14.025],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [28.486, 4.103, 15.303],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [34.031, 4.103, 16.581],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [39.575, 4.103, 17.859],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Eave floods",
+					"at": [45.12, 4.103, 19.137],
+					"facing": [-0.14, -0.783, 0.606]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-48.172, 5.113, -6.316]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-46.825, 5.032, -12.163]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-37.185, 5.108, -3.784]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-35.838, 5.037, -9.631]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-26.096, 5.104, -1.228]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-24.748, 5.041, -7.075]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-15.006, 5.099, 1.327]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-13.659, 5.046, -4.519]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-3.917, 5.094, 3.883]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-2.57, 5.051, -1.964]
+				},
+				{
+					"series": "Building lamps",
+					"at": [1.336, 4.868, 6.428]
+				},
+				{
+					"series": "Building lamps",
+					"at": [6.88, 4.865, 7.706]
+				},
+				{
+					"series": "Building lamps",
+					"at": [12.425, 4.862, 8.984]
+				},
+				{
+					"series": "Building lamps",
+					"at": [17.97, 4.859, 10.261]
+				},
+				{
+					"series": "Building lamps",
+					"at": [23.514, 4.855, 11.539]
+				},
+				{
+					"series": "Building lamps",
+					"at": [29.059, 4.852, 12.817]
+				},
+				{
+					"series": "Building lamps",
+					"at": [34.603, 4.849, 14.095]
+				},
+				{
+					"series": "Building lamps",
+					"at": [40.148, 4.846, 15.373]
+				},
+				{
+					"series": "Building lamps",
+					"at": [45.693, 4.842, 16.651]
+				},
+				{
+					"series": "Building lamps",
+					"at": [1.361, 2.75, -4.393]
+				},
+				{
+					"series": "Building lamps",
+					"at": [6.906, 2.75, -3.115]
+				},
+				{
+					"series": "Building lamps",
+					"at": [12.451, 2.75, -1.837]
+				},
+				{
+					"series": "Building lamps",
+					"at": [17.995, 2.75, -0.559]
+				},
+				{
+					"series": "Building lamps",
+					"at": [23.54, 2.75, 0.719]
+				},
+				{
+					"series": "Building lamps",
+					"at": [29.085, 2.75, 1.997]
+				},
+				{
+					"series": "Building lamps",
+					"at": [34.629, 2.75, 3.274]
+				},
+				{
+					"series": "Building lamps",
+					"at": [40.174, 2.75, 4.552]
+				},
+				{
+					"series": "Building lamps",
+					"at": [45.719, 2.75, 5.83]
+				}
+			],
+			"source": "scripts/hotlap-building.ts"
 		},
 		{
 			"id": "south_warehouse",
@@ -2192,6 +2413,309 @@
 			"draw": [0, 450],
 			"lights": [],
 			"source": "velopark_outside.glb: LAMPS_TRACK"
+		},
+		{
+			"id": "race_tower",
+			"file": "race_tower.glb",
+			"kind": "sheds",
+			"label": "Race direction tower",
+			"description": "The race direction's tower at Tarumã: two storeys of blue grey plaster, its upper windows on three sides, a roof slab over it. Its front (+z) its side to the track.",
+			"materials": "own",
+			"size": [5.7, 6.38, 5.2],
+			"top": 6,
+			"triangles": 50,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "grandstand_steps",
+			"file": "grandstand_steps.glb",
+			"kind": "sheds",
+			"label": "Grandstand, concrete steps",
+			"description": "A concrete grandstand, seven steps with planked risers, 2.6 m high and 5.6 m deep: a panel 6 m long, bent along a curve (pick it, then Add Node) or placed alone. Its lowest row to its front (+z): along a curve, the right-hand side going from its first node to its last, all of it level with the ground at its front.",
+			"materials": "own",
+			"size": [6, 2.61, 5.66],
+			"top": 6.3,
+			"triangles": 114,
+			"fits": ["bend", "place"],
+			"collision": ["static", "none", "wall"],
+			"footing": "front",
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "pit_canopy",
+			"file": "pit_canopy.glb",
+			"kind": "sheds",
+			"label": "Pit roof, open",
+			"description": "A long roof of sheets on two rows of posts, open all round, 45.6 by 7.3 m: the pit's at Tarumã along the pit lane. Low to its front (+z).",
+			"materials": "own",
+			"size": [45.6, 3.68, 7.3],
+			"top": 47.5,
+			"triangles": 296,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "pit_boxes",
+			"file": "pit_boxes.glb",
+			"kind": "sheds",
+			"label": "Pit roof with boxes",
+			"description": "A long roof of sheets on two rows of posts, 46.3 by 7.1 m, a low wall along its back, three boxes with metal doors at one end (+x): the pit's other roof at Tarumã. Low to its front (+z).",
+			"materials": "own",
+			"size": [46.3, 3.68, 7.1],
+			"top": 48.2,
+			"triangles": 320,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "kart_lounge",
+			"file": "kart_lounge.glb",
+			"kind": "sheds",
+			"label": "Lounge with veranda",
+			"description": "A long gabled house, dark grey, with an open veranda out of its front (+z) where people watch, tables in it: the lounge at Tarumã, 35 by 9.7 m and the veranda 14 by 5.8 m.",
+			"materials": "own",
+			"size": [36, 4.18, 16.35],
+			"top": 37.5,
+			"triangles": 428,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "shed_gable",
+			"file": "shed_gable.glb",
+			"kind": "sheds",
+			"label": "White shed, gabled",
+			"description": "A white gabled shed over a brick foot, windows along it, a metal door in one end, 17.3 by 9.7 m.",
+			"materials": "own",
+			"size": [18, 4.58, 10.4],
+			"top": 18.8,
+			"triangles": 62,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "shed_open",
+			"file": "shed_open.glb",
+			"kind": "sheds",
+			"label": "Old shed, open",
+			"description": "An old shed open to its front (+z), a low roof of sheets on posts, its back and ends walled, 13.9 by 7 m; its scale makes it any other's size.",
+			"materials": "own",
+			"size": [14.3, 3.18, 7.7],
+			"top": 14.9,
+			"triangles": 74,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "kiosk",
+			"file": "kiosk.glb",
+			"kind": "sheds",
+			"label": "White kiosk",
+			"description": "A small white kiosk, a door and a window to its front (+z), 2.4 by 2 m.",
+			"materials": "own",
+			"size": [2.7, 2.62, 2.3],
+			"top": 2.9,
+			"triangles": 26,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "water_tower",
+			"file": "water_tower.glb",
+			"kind": "sheds",
+			"label": "Water tower",
+			"description": "A green water tank on a steel frame, 9 m high.",
+			"materials": "own",
+			"size": [2.8, 9, 2.8],
+			"top": 3,
+			"triangles": 296,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "wall_low",
+			"file": "wall_low.glb",
+			"kind": "fences",
+			"label": "Low wall",
+			"description": "A low plastered wall, 1.6 m high: a panel 3 m long, bent along a curve.",
+			"materials": "own",
+			"size": [3, 1.58, 0.28],
+			"top": 3.2,
+			"triangles": 20,
+			"fits": ["bend", "place"],
+			"collision": ["wall", "none", "static"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "wall_banner",
+			"file": "wall_banner.glb",
+			"kind": "fences",
+			"label": "Low wall with banner",
+			"description": "A low plastered wall, 1.6 m high, a Techspeed Tarumã banner on its front: a panel 6 m long, bent along a curve.",
+			"materials": "own",
+			"size": [6, 1.58, 0.28],
+			"top": 6.3,
+			"triangles": 22,
+			"fits": ["bend", "place"],
+			"collision": ["wall", "none", "static"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "fence_bent",
+			"file": "fence_bent.glb",
+			"kind": "fences",
+			"label": "Fence, bent concrete posts",
+			"description": "A wire fence on concrete posts bent at their tops to its front, three wires over it, 2.7 m high: a panel 2.7 m long, bent along a curve.",
+			"materials": "own",
+			"size": [2.82, 2.72, 0.48],
+			"top": 3,
+			"triangles": 62,
+			"fits": ["bend", "place"],
+			"collision": ["none", "wall"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "utility_pole",
+			"file": "utility_pole.glb",
+			"kind": "statics",
+			"label": "Utility pole",
+			"description": "A concrete utility pole with its crossarms and a transformer, 9.6 m high.",
+			"materials": "own",
+			"size": [2.2, 9.6, 0.86],
+			"top": 2.3,
+			"triangles": 138,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "drum",
+			"file": "drum.glb",
+			"kind": "statics",
+			"label": "Plastic drum",
+			"description": "A red plastic drum with a white band, as marshals stand by.",
+			"materials": "own",
+			"size": [0.565, 0.88, 0.58],
+			"top": 0.7,
+			"triangles": 96,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "pine_0",
+			"file": "pine_0.glb",
+			"kind": "trees",
+			"label": "Pine 0",
+			"description": "A pine, 16 m, its trunk bare, its crown high.",
+			"materials": "own",
+			"size": [7.147, 16.362, 7.696],
+			"top": 8.3,
+			"triangles": 383,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "pine_1",
+			"file": "pine_1.glb",
+			"kind": "trees",
+			"label": "Pine 1",
+			"description": "A tall pine, 19 m, its trunk bare, its crown high.",
+			"materials": "own",
+			"size": [5.849, 18.771, 6.767],
+			"top": 8.1,
+			"triangles": 351,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "pine_2",
+			"file": "pine_2.glb",
+			"kind": "trees",
+			"label": "Pine 2",
+			"description": "A smaller pine, 13 m, its crown from lower down.",
+			"materials": "own",
+			"size": [6.865, 13.064, 7.426],
+			"top": 7.9,
+			"triangles": 371,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "gazebo",
+			"file": "gazebo.glb",
+			"kind": "sheds",
+			"label": "Gazebo",
+			"description": "A small gazebo: a tiled roof of four slopes on wooden posts, a rail round it, open to its front (+z); 3.8 m square.",
+			"materials": "own",
+			"size": [5, 3.5, 5],
+			"top": 5.2,
+			"triangles": 86,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "grandstand_start",
+			"file": "grandstand_start.glb",
+			"kind": "sheds",
+			"label": "Grandstand, its first end",
+			"description": "The concrete grandstand's first end going along it, 8 m long: its rows end one by one, the lowest farthest out, where it runs into a bank. Laid along a curve of its own, going on from the grandstand's (its front to the right); stretched to its curve.",
+			"materials": "own",
+			"size": [8, 2.61, 5.66],
+			"top": 8.4,
+			"triangles": 126,
+			"fits": ["bend", "place"],
+			"collision": ["static", "none", "wall"],
+			"footing": "front",
+			"lights": [],
+			"source": "scripts/taruma.ts"
+		},
+		{
+			"id": "grandstand_end",
+			"file": "grandstand_end.glb",
+			"kind": "sheds",
+			"label": "Grandstand, its last end",
+			"description": "The concrete grandstand's last end going along it, 8 m long: its rows end one by one, the lowest farthest out, where it runs into a bank. Laid along a curve of its own, going on from the grandstand's (its front to the right); stretched to its curve.",
+			"materials": "own",
+			"size": [8, 2.61, 5.66],
+			"top": 8.4,
+			"triangles": 126,
+			"fits": ["bend", "place"],
+			"collision": ["static", "none", "wall"],
+			"footing": "front",
+			"lights": [],
+			"source": "scripts/taruma.ts"
 		}
 	]
 }

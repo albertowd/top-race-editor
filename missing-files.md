@@ -17,7 +17,7 @@ alone; the track's Python build is no longer run.
   - the building outlines: `tools/reference/elevation/osm_property_*.json`, `tools/reference/surroundings/osm_*.json`;
   - the place: `tools/reference/elevation/location.json`.
 
-  The terrain worked out from them is kept in the app's own cache.
+  The terrain worked out from them is kept in the track's `build/editor/cache`.
 - The material library: `source/materials.json`, `source/surfaces.json`, and the pictures in `source/textures/`.
 
 ## Game files the builds copy or read

@@ -25,6 +25,7 @@ import {
 } from "./boardfaces";
 import { acDds, type TextureAc } from "./dds";
 import { libraryMaterial, loadKn5, type MaterialLibrary, pictureMaterial } from "./gltf";
+import { DIPS, splitDips } from "./kerbdips";
 import { dump, type Kn5, type Kn5Material, type Kn5Mesh, VERT } from "./kn5tree";
 import { libraryOf } from "./materials";
 import { meshes, sphere, triangles } from "./mesh";
@@ -85,7 +86,16 @@ function trimmed(s: string, cut: string, start: boolean): string {
 }
 
 /** A track's folder for AC from its name: lower case, each run of anything but letters and digits a _. */
-export const acFolder = (name: string) => trimmed(name.toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_", true);
+export const acFolder = (name: string) =>
+	trimmed(
+		name
+			.normalize("NFD")
+			.replace(/\p{M}/gu, "")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "_"),
+		"_",
+		true,
+	);
 
 /** A node's matrix turned to heading (its +z along (sin, 0, cos)) and moved to x, y, z (ac_places.matrix). */
 export function placeMatrix(x: number, y: number, z: number, heading: number): number[] {
@@ -276,6 +286,10 @@ const ROAD_MESH = /^(1ROAD|1KERB)/;
 /** the roads a car's AI keeps its wheels on (aiclear.ts), and its sides end where they do: the roads but their kerbs (their low ramps given back from the
  * roads' description: paint.ts's kerbsToDrive), which throw a car */
 const CLEAR_MESH = /^1ROAD(?!_KERB)/;
+
+/** The files a layout's AI lines are written as, in the track built. */
+export const aiFilesOf = (layouts: readonly string[]): string[] =>
+	layouts.flatMap((l) => [`${l}/ai/fast_lane.ai`, `${l}/ai/pit_lane.ai`, `${l}/data/ideal_line.ai`]);
 
 /** Each layout's AI lines made from its racing lines and written into the track built (aimake.ts, acai.ts), on the floor of its models:
  * how many files written. */
@@ -510,6 +524,8 @@ async function placedModels(
 	const loaded = new Map<string, Kn5>();
 	for (const stem of stems) {
 		const k = await loadKn5(m.files, `${m.models}/${stem}.glb`, m.library);
+		// (a floor rumble's dips meshes of their own: where its puddles are)
+		splitDips(k);
 		if (m.placed[stem]) await addPlaces(k, m.placed[stem], cat, parts, sources, cards);
 		loaded.set(stem, k);
 	}
@@ -538,6 +554,12 @@ function renameSlots(k: Kn5, from: string, to: string) {
 	for (const m of k.materials) for (const slot of m.textures) if (slot.name === from) slot.name = to;
 }
 
+/** The names of a model's meshes of dips: cut as the model is read, so not in its file; none: undefined, left out of its signature. */
+const dipMeshes = (k: Kn5) => {
+	const names = meshes(k).flatMap(([n]) => (n.name.endsWith(DIPS) ? [n.name] : []));
+	return names.length ? names : undefined;
+};
+
 /** Each model made where it changed since it was last made, what was made of a model no longer there left out of state: the models made. */
 async function makeModels(m: AcMaking, stems: string[], loaded: Map<string, Kn5>, state: Record<string, string>): Promise<string[]> {
 	const made: string[] = [];
@@ -555,7 +577,7 @@ async function makeModel(m: AcMaking, stem: string, k: Kn5, state: Record<string
 		m.libBytes,
 		m.surfBytes,
 		new TextEncoder().encode(JSON.stringify(m.placed[stem] ?? null)),
-		new TextEncoder().encode(JSON.stringify({ pool: POOL, slots: k.materials.map((x) => x.textures.map((s) => s.name)) })),
+		new TextEncoder().encode(JSON.stringify({ pool: POOL, dips: dipMeshes(k), slots: k.materials.map((x) => x.textures.map((s) => s.name)) })),
 		...k.textures.flatMap((t) => [new TextEncoder().encode(t.name), t.data]),
 	]);
 	if (state[stem] === sig && (await m.files.exists(kn5File))) return false;
@@ -770,7 +792,9 @@ export async function buildAc(files: HostFiles, opts: AcBuildOptions): Promise<A
 	);
 	if (await writeChanged(files, `${out}/${AC_LIGHTS}`, ini)) copied++;
 	// (and what source/track has no more taken out, but the kn5s of the models and the build's own: sync's keep)
-	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...stems.map((s) => `${s}.kn5`)]));
+	// (and the AI lines made here from the racing lines: a track new here has none in source/track)
+	const ai = opts.aiFromLines ? aiFilesOf(Object.keys(lists)) : [];
+	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...ai, ...stems.map((s) => `${s}.kn5`)]));
 	for (const [layout, here] of Object.entries(placed)) await setPitboxes(files, out, layout, raceKarts(here));
 	await files.write(stateFile, new TextEncoder().encode(JSON.stringify(state, null, 1)));
 	const ms = Math.round(performance.now() - t0);

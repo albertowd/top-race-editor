@@ -62,6 +62,8 @@ interface ObjectIn {
 	collision?: string;
 	layouts?: string[];
 	text?: string;
+	/** how many of it high it stands, each knocked about by itself (a loose tyre's) */
+	tyres?: number;
 }
 export interface ObjectsIn {
 	layouts?: Record<string, LayoutIn>;
@@ -70,6 +72,9 @@ export interface ObjectsIn {
 
 /** The floor's height at a point. */
 export type FloorAt = (x: number, z: number) => number;
+
+/** metres left between two of a stack knocked about, so neither starts in the other */
+const STACK_GAP = 0.002;
 
 /** x less the nearest whole number of turns (math.remainder(x, tau)). */
 function remainderTau(x: number): number {
@@ -93,6 +98,8 @@ export function layoutPlaces(
 	before?: PlacesDoc | null,
 	/** every spot this high over the floor (SPOT_LIFT), not as it stood before */
 	lift?: number,
+	/** metres from one of a model to the next up, where it stands on another of it (a tyre's; none: it stands alone) */
+	pitch?: (model: string) => number | undefined,
 ): PlacesDoc {
 	const out: Record<string, LayoutPlaces> = {};
 	for (const [layout, L] of Object.entries(objects.layouts ?? {})) {
@@ -145,15 +152,17 @@ export function layoutPlaces(
 		const y = floor(x, z) - (SINKS[o.model] ?? 0);
 		for (const lay of (o.layouts ?? all).filter((l) => all.includes(l))) {
 			out[lay] ??= { spots: [], pits: 0, objects: [] };
-			out[lay].objects.push({
-				name: o.name,
-				model: o.model,
-				x,
-				y,
-				z,
-				heading: o.heading ?? 0,
-				...(o.text?.trim() ? { text: o.text.trim() } : {}),
-			});
+			const up = pitch?.(o.model);
+			for (let k = 0; k < (up ? Math.max(o.tyres ?? 1, 1) : 1); k++)
+				out[lay].objects.push({
+					name: k ? `${o.name}_UP_${k}` : o.name,
+					model: o.model,
+					x,
+					y: y + k * ((up ?? 0) + STACK_GAP),
+					z,
+					heading: o.heading ?? 0,
+					...(o.text?.trim() ? { text: o.text.trim() } : {}),
+				});
 		}
 	}
 	return { version: 1, layouts: out };

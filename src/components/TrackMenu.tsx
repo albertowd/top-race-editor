@@ -54,9 +54,9 @@ export function TrackMenu({ name }: Readonly<{ name: string }>) {
 						<ul className="list" aria-label="Tracks found">
 							{list.tracks.map((t) => (
 								<li key={t.folder} className={t.open ? "sel" : undefined}>
-									<button type="button" className="row-button" disabled={t.open} aria-current={t.open} title={t.folder} onClick={() => go(t)}>
+									<button type="button" className="row-button" disabled={t.open || t.elsewhere} aria-current={t.open} title={t.folder} onClick={() => go(t)}>
 										<span className="row-title">{t.name}</span>
-										<span className="row-detail">{t.open ? "open now" : t.folder}</span>
+										<span className="row-detail">{t.open ? "open now" : t.elsewhere ? "open in another window" : t.folder}</span>
 									</button>
 								</li>
 							))}

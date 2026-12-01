@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanObjects, ObjectsError } from "./objectsfile";
 import type { RoadDesc } from "./roads";
-import { ROUGH_LEVELS, roughnessOf } from "./roughness";
+import { bankAt, ROUGH_LEVELS, roughnessOf } from "./roughness";
 
 type P2 = [number, number];
 const node = (p: P2, inn: P2, out: P2) => ({ p, in: inn, out, left: 4, right: 4 });
@@ -92,5 +92,61 @@ describe("the roads’ surface made imperfect", () => {
 		expect(out.surface).toEqual({ ...ROUGH_LEVELS.medium, seed: 3 });
 		expect("surface" in (cleanObjects({ ...base, surface: { waves: 0 } }) as object)).toBe(false);
 		expect(() => cleanObjects({ ...base, surface: { waves: 500 } })).toThrow(ObjectsError);
+	});
+});
+
+describe("a road’s banking", () => {
+	const banked: RoadDesc = {
+		...straight,
+		name: "K",
+		banks: [
+			[0, 4],
+			[40, 4],
+		],
+	};
+	// (its left, as the roads have it: going along +x, +z; 4 m of it either side)
+	const drop = (metres: number) => -Math.tan((4 * Math.PI) / 180) * metres;
+
+	it("eases from point to point, and is as its ends past them", () => {
+		const b = [
+			[10, 0],
+			[20, 6],
+		];
+		expect([0, 10, 15, 20, 90].map((s) => bankAt(b, s))).toEqual([0, 0, 3, 6, 6]);
+		expect(
+			bankAt(
+				[
+					[20, 6],
+					[10, 0],
+				],
+				15,
+			),
+		).toBe(3);
+		expect(bankAt(undefined, 5)).toBe(0);
+	});
+
+	it("lowers it from its high edge, at the ground’s height, to its low one, its rumble with it; the ground beside easing back", () => {
+		const r = roughnessOf([banked], undefined) as (x: number, z: number) => number;
+		expect(r(20, -4)).toBeCloseTo(0, 6);
+		expect(r(20, -9)).toBeCloseTo(0, 6);
+		expect(r(20, 0)).toBeCloseTo(drop(4), 6);
+		expect(r(20, 4)).toBeCloseTo(drop(8), 6);
+		expect(r(20, 5.2)).toBeCloseTo(drop(9.2), 6);
+		expect(r(20, 8)).toBeGreaterThan(r(20, 6));
+		expect(r(20, 11.5)).toBe(0);
+	});
+
+	it("is the other way where its degrees are, and is none without any", () => {
+		const r = roughnessOf([{ ...banked, banks: [[0, -4]] }], undefined) as (x: number, z: number) => number;
+		expect(r(20, 4)).toBeCloseTo(0, 6);
+		expect(r(20, -4)).toBeCloseTo(drop(8), 6);
+		expect(roughnessOf([{ ...banked, banks: [[0, 0]] }], undefined)).toBeNull();
+	});
+
+	it("takes a road with no banking of its own beside it with it", () => {
+		const beside: RoadDesc = { name: "W", curve: [node([0, 6], [0, 0], [10, 0]), node([40, 6], [-10, 0], [0, 0])] };
+		const alone = roughnessOf([banked], undefined) as (x: number, z: number) => number;
+		const both = roughnessOf([banked, beside], undefined) as (x: number, z: number) => number;
+		for (const z of [3, 4.5, 6]) expect(both(20, z)).toBeCloseTo(alone(20, z), 6);
 	});
 });

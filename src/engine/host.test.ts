@@ -46,13 +46,14 @@ function nodePlaceHost(): PlaceHost {
 		exists: async (p) => existsSync(p),
 		write: async () => {},
 	};
-	return { files, cacheDir: mkdtempSync(join(tmpdir(), "host-cache-")), decodeGrey: greyOfPng };
+	const cache = mkdtempSync(join(tmpdir(), "host-cache-"));
+	return { files, cacheOf: () => cache, decodeGrey: greyOfPng };
 }
 
 describe("the page’s calls answered by the engine", () => {
 	it("keeps the track open, opens another (remembered first among those opened before)", async () => {
 		const base = mkdtempSync(join(tmpdir(), "tracks-")).replace(/\\/g, "/");
-		for (const t of ["one", "two"]) {
+		for (const t of ["one", "two", "three"]) {
 			mkdirSync(join(base, t, "tools", "reference"), { recursive: true });
 			writeFileSync(join(base, t, "tools", "reference", "track.json"), JSON.stringify({ name: `Track ${t}` }));
 		}
@@ -73,15 +74,17 @@ describe("the page’s calls answered by the engine", () => {
 			...env,
 			place: {
 				files,
-				cacheDir: `${base}/cache`,
+				cacheOf: () => `${base}/cache`,
 				decodeGrey: async () => ({ rows: 0, cols: 0, data: new Uint8Array(0) }),
 			},
 			apiHost: { recent },
 			project: {
 				get: () => open,
 				set: (f) => {
+					if (f.endsWith("/three")) throw new Error("it is open in another window of the editor");
 					open = f;
 				},
+				elsewhere: async (f) => f.endsWith("/three"),
 			},
 		});
 		const ch = new EngineChannel();
@@ -104,12 +107,17 @@ describe("the page’s calls answered by the engine", () => {
 			await ch.call("api", { folder: "", path: "/api/open", body: { folder: `${base}/one` } });
 			expect(JSON.parse(readFileSync(recent, "utf-8"))).toEqual([`${base}/one`, `${base}/two`]);
 			const tracks = (await ch.call("api", { folder: "", path: "/api/tracks" })) as {
-				tracks: { name: string; open: boolean }[];
+				tracks: { name: string; open: boolean; elsewhere?: boolean }[];
 			};
-			expect(tracks.tracks.map((x) => [x.name, x.open])).toEqual([
-				["Track one", true],
-				["Track two", false],
+			expect(tracks.tracks.map((x) => [x.name, x.open, x.elsewhere])).toEqual([
+				["Track one", true, undefined],
+				["Track two", false, undefined],
+				["Track three", false, true],
 			]);
+			// (one another editor has open: not opened, nor remembered)
+			await expect(ch.call("api", { folder: "", path: "/api/open", body: { folder: `${base}/three` } })).rejects.toThrow("open in another window");
+			expect(open).toBe(`${base}/one`);
+			expect(JSON.parse(readFileSync(recent, "utf-8"))).toEqual([`${base}/one`, `${base}/two`]);
 		} finally {
 			port1.close();
 			port2.close();
@@ -135,7 +143,7 @@ describe("the page’s calls answered by the engine", () => {
 		const tri = await Triangle.load(new Uint8Array(readFileSync(join(EDITOR, "node_modules/triangle-wasm/triangle.out.wasm"))));
 		answer(port1 as unknown as PortLike, {
 			...env,
-			place: { files, cacheDir: dir, decodeGrey: async () => ({ rows: 0, cols: 0, data: new Uint8Array(0) }) },
+			place: { files, cacheOf: () => dir, decodeGrey: async () => ({ rows: 0, cols: 0, data: new Uint8Array(0) }) },
 			filler: localFiller(tri),
 		});
 		const ch = new EngineChannel();

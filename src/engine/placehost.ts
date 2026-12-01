@@ -1,5 +1,5 @@
 // A track's place where the engine runs: its files read through what it is handed (the engine window's preload: the disk), its pictures decoded there, its
-// layers kept in the engine's cache folder (not the track's), and the place kept in memory while its key stays the same.
+// layers kept in the engine's cache folder of it, and the place kept in memory while its key stays the same.
 
 import { byCodePoint } from "./order";
 import type { Grey } from "./pictures";
@@ -21,8 +21,8 @@ export interface HostFiles {
 
 export interface PlaceHost {
 	files: HostFiles;
-	/** the engine's own cache folder */
-	cacheDir: string;
+	/** the engine's cache folder of a project */
+	cacheOf(project: string): string;
 	decodeGrey(bytes: Uint8Array): Promise<Grey>;
 }
 
@@ -54,9 +54,9 @@ export function placeSource(host: PlaceHost, project: string, folder: string): P
 	};
 }
 
-/** The place's layers kept in the engine's cache folder, by their key. */
-export function placeCache(host: PlaceHost): PlaceCache {
-	const file = (key: string) => `${host.cacheDir}/place/${key}.bin`;
+/** The place's layers kept in the engine's cache folder of the project, by their key. */
+export function placeCache(host: PlaceHost, project: string): PlaceCache {
+	const file = (key: string) => `${host.cacheOf(project)}/place/${key}.bin`;
 	return {
 		get: async (key) => ((await host.files.exists(file(key))) ? host.files.read(file(key)) : null),
 		put: (key, bytes) => host.files.write(file(key), bytes),
@@ -75,7 +75,7 @@ export async function placeOf(host: PlaceHost, project: string, folder = TERRAIN
 	let p = places.get(key);
 	if (!p) {
 		for (const k of places.keys()) if (k.startsWith(`${project}|`)) places.delete(k);
-		p = makePlace(doc, src, placeCache(host));
+		p = makePlace(doc, src, placeCache(host, project));
 		places.set(key, p);
 		p.catch(() => places.delete(key));
 	}

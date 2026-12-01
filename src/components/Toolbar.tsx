@@ -35,6 +35,7 @@ export const LAYERS: readonly [LayerName, string][] = [
 	["objects", "Objects"],
 	["surface", "Surface check"],
 	["names", "Road names"],
+	["night", "Night, in Light poles"],
 ];
 
 /** The window's toolbar: where one is and whether it is saved; the category's tools; undo, the view, saving. */

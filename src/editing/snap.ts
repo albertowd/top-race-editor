@@ -72,7 +72,7 @@ export function snapToPaintEnd(
 	};
 	edgeLineEnds(roads, find, own, take);
 	marks.forEach((m, i) => {
-		if ((own && "mark" in own && own.mark === i) || m.closed || m.curve.length < 2) return;
+		if ((own && "mark" in own && own.mark === i) || m.closed || m.number !== undefined || m.curve.length < 2) return;
 		const [a, b] = [m.curve[0]?.p, m.curve.at(-1)?.p];
 		if (a) take(a[0], a[1], `${m.name}'s start`);
 		if (b) take(b[0], b[1], `${m.name}'s end`);
@@ -91,7 +91,7 @@ function nodeLabel(end: boolean, j: number): string {
 /** What a paint mark's node dragged to near (wx, wz) snaps to, within tol metres: another mark's end or a road's edge line's (so the two are painted as one
  * line, their corner mitred; of another paint, joined by a seam), else one of another mark's other nodes, else the nearest point of its line. */
 export function snapToMarks(
-	marks: readonly Pick<PaintMark, "name" | "curve" | "closed">[],
+	marks: readonly Pick<PaintMark, "name" | "curve" | "closed" | "number">[],
 	wx: number,
 	wz: number,
 	exclude: number,
@@ -106,7 +106,7 @@ export function snapToMarks(
 	};
 	if (find) edgeLineEnds(roads, find, { mark: exclude }, take);
 	marks.forEach((m, i) => {
-		if (i === exclude) return;
+		if (i === exclude || m.number !== undefined) return;
 		const c = m.curve;
 		c.forEach((n, j) => {
 			const end = !m.closed && (j === 0 || j === c.length - 1);

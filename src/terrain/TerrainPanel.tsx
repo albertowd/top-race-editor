@@ -6,7 +6,7 @@ import { Group, NumberField, type Options, Row, Segmented, SelectField, TextFiel
 import type { Vec2 } from "../domain/types";
 import { useEditorState } from "../store/EditorContext";
 import type { BrushMode } from "./brush";
-import { sample } from "./codec";
+import { rasterAt, sample } from "./codec";
 import { AREA_COLOURS, EDIT_COLOURS } from "./render";
 import { ringArea } from "./rings";
 import { EDIT_LABELS, type ShownLayer, type TerrainTool, WHY_COLOURS } from "./store";
@@ -38,6 +38,17 @@ const CONTOURS: Options<string> = [
 	["1", "Every 1 m"],
 	["2", "Every 2 m"],
 	["5", "Every 5 m"],
+];
+
+const CHANGE_STEPS: Options<string> = [
+	["0", "Lines by themselves"],
+	["0.01", "Every 1 cm"],
+	["0.02", "Every 2 cm"],
+	["0.05", "Every 5 cm"],
+	["0.1", "Every 10 cm"],
+	["0.25", "Every 25 cm"],
+	["0.5", "Every 50 cm"],
+	["1", "Every 1 m"],
 ];
 
 const TOOLS: readonly (readonly [TerrainTool, string, string])[] = [
@@ -229,6 +240,17 @@ function ShowGroup() {
 				/>
 				<SelectField label="Contour lines" value={String(show.contours)} options={CONTOURS} onChange={(v) => t.setShow({ contours: Number(v) })} />
 			</Row>
+			<Row label="Change map">
+				<label title="The brushed edit picked, over the roads: orange where it raises the ground, blue where it lowers it, with lines at their heights (where Edits is the layer shown and no brushed edit is picked: the lines of all the edits)">
+					<input type="checkbox" aria-label="Change map" checked={show.changeMap} onChange={(e) => t.setShow({ changeMap: e.target.checked })} /> Shown
+				</label>
+				<SelectField
+					label="The change map’s lines"
+					value={String(show.changeStep)}
+					options={CHANGE_STEPS}
+					onChange={(v) => t.setShow({ changeStep: Number(v) })}
+				/>
+			</Row>
 			<label className="row" title="The terrain under the roads and objects while working on them too">
 				<input type="checkbox" checked={show.everywhere} onChange={(e) => t.setShow({ everywhere: e.target.checked })} /> Show in every category
 			</label>
@@ -239,6 +261,10 @@ function ShowGroup() {
 function MouseGroup() {
 	const mouse = useEditorState((s) => s.mouse);
 	const grids = useTerrainState((st) => st.grids);
+	const picked = useTerrainState((st) => {
+		const e = st.pick?.kind === "edit" ? st.doc?.edits[st.pick.i] : undefined;
+		return e?.type === "raster" ? st.rasters[e.file] : undefined;
+	});
 	useTerrainState((st) => st.painted);
 	if (!mouse) return null;
 	const at = (g: GridName) => {
@@ -246,6 +272,7 @@ function MouseGroup() {
 		return G ? sample(G, mouse[0], mouse[1]) : Number.NaN;
 	};
 	const change = at("change");
+	const own = picked ? rasterAt(picked, mouse[0], mouse[1]) : null;
 	return (
 		<Group title="At the mouse">
 			<table className="kinds terrain-heights">
@@ -266,6 +293,12 @@ function MouseGroup() {
 						<th scope="row">Edits</th>
 						<td>{Number.isNaN(change) ? "0.00" : signed(change)} m</td>
 					</tr>
+					{own === null ? null : (
+						<tr>
+							<th scope="row">This edit</th>
+							<td>{signed(own)} m</td>
+						</tr>
+					)}
 				</tbody>
 			</table>
 		</Group>

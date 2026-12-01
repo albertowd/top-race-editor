@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { OBJECT_COLOURS } from "../canvas/objects";
 import { DASH, GAP } from "../domain/constants";
-import { kindIcon, type ModelInfo, modelIcon, modelInfo, modelsOf, type TrackModel } from "../domain/models";
+import { heightOf, kindIcon, type ModelInfo, modelIcon, modelInfo, modelsOf, type TrackModel, TYRES_MAX } from "../domain/models";
 import type {
 	LayoutKind,
 	LineColour,
@@ -15,6 +15,7 @@ import type {
 	PaintMark,
 	PlacedObject,
 	Point,
+	Protector,
 	RubberMark,
 	RubberWear,
 	Spot,
@@ -23,7 +24,7 @@ import type {
 } from "../domain/types";
 import { areaOf, BAY } from "../editing/areas";
 import { isLineKind, keepPitOn, lineOf } from "../editing/lines";
-import { markLength, moveMarkNode } from "../editing/marks";
+import { markLength, moveMarkNode, NUMBER_SIZE } from "../editing/marks";
 import {
 	countOf,
 	isCurve,
@@ -491,7 +492,7 @@ function heroFacts(
 ): string[] {
 	const facts: string[] = [];
 	if (it) {
-		if (info) facts.push(`${metres(info.size[0])} × ${metres(info.size[2])} × ${metres(info.size[1])} high`);
+		if (info) facts.push(`${metres(info.size[0])} × ${metres(info.size[2])} × ${metres(heightOf(info, it.tyres))} high`);
 		if (isCurve(it)) facts.push(`${it.curve.length} nodes along a curve`);
 		facts.push(COLLISION_LABELS[it.collision as keyof typeof COLLISION_LABELS] ?? it.collision);
 		const all = Object.keys(objects.layouts).length;
@@ -881,6 +882,7 @@ function ObjectRows({ objects, layout, pick, change }: Readonly<PartProps>) {
 				</>
 			) : null}
 			{curve ? <CurveRows it={it} pick={pick} edit={edit} /> : null}
+			{kind === "tyres" ? <TyreRows it={it} curve={curve} edit={edit} /> : null}
 			<Row label="Hit">
 				<SelectField
 					label="Collision"
@@ -1078,6 +1080,91 @@ function LayoutRows({
 	);
 }
 
+const PROTECTOR_SIDES: Options<Protector["side"] | "none"> = [
+	["none", "none"],
+	["left", "over its left side"],
+	["right", "over its right side"],
+	["both", "over both sides"],
+];
+const PROTECTOR_COLOURS: Options<Protector["colour"]> = [
+	["white", "white"],
+	["black", "black"],
+	["yellow", "yellow"],
+	["blue", "blue"],
+];
+
+/** A tyre wall's own: how many tyres high its stacks are, and (along a curve) the protector over it, the whole of it or so many tyres high. */
+function TyreRows({ it, curve, edit }: Readonly<{ it: PlacedObject; curve: boolean; edit: (fn: (t: PlacedObject) => void) => void }>) {
+	const info = modelInfo(it.model);
+	const own = info?.stack?.count;
+	if (!info || own === undefined) return null;
+	const high = it.tyres ?? own;
+	return (
+		<>
+			<Row label="Tyres">
+				<NumberField
+					label="Tyres high"
+					step={1}
+					value={it.tyres ?? own}
+					onCommit={(v) =>
+						edit((t) => {
+							const n = Math.min(Math.max(Math.round(v ?? own), 1), TYRES_MAX);
+							if (n === own) delete t.tyres;
+							else t.tyres = n;
+						})
+					}
+				/>
+				<span>high ({metres(heightOf(info, it.tyres))})</span>
+			</Row>
+			{curve ? (
+				<Row label="Protector">
+					<SelectField
+						label="Protector"
+						value={it.protector?.side ?? "none"}
+						options={PROTECTOR_SIDES}
+						onChange={(v) =>
+							edit((t) => {
+								if (v === "none") delete t.protector;
+								else t.protector = { colour: "white", ...t.protector, side: v };
+							})
+						}
+					/>
+					{it.protector ? (
+						<SelectField
+							label="Protector colour"
+							value={it.protector.colour}
+							options={PROTECTOR_COLOURS}
+							onChange={(v) =>
+								edit((t) => {
+									if (t.protector) t.protector.colour = v;
+								})
+							}
+						/>
+					) : null}
+				</Row>
+			) : null}
+			{curve && it.protector ? (
+				<Row label="Covers">
+					<NumberField
+						label="Protector tyres high"
+						step={1}
+						value={Math.min(it.protector.tyres ?? high, high)}
+						onCommit={(v) =>
+							edit((t) => {
+								if (!t.protector) return;
+								const n = Math.max(Math.round(v ?? high), 1);
+								if (n >= high) delete t.protector.tyres;
+								else t.protector.tyres = n;
+							})
+						}
+					/>
+					<span>{(it.protector.tyres ?? high) < high ? "tyres, along its foot" : "tyres: all, over the top"}</span>
+				</Row>
+			) : null}
+		</>
+	);
+}
+
 /** A curve of an object's copies: its nodes, the node picked, how far apart and how many rows, closed or not. */
 function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: ObjectPick; edit: (fn: (t: PlacedObject) => void) => void }>) {
 	const ed = useEditor();
@@ -1180,6 +1267,8 @@ function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: Object
 const COLOURS: Options<LineColour> = [
 	["white", "white"],
 	["yellow", "yellow"],
+	["concrete", "concrete (a repair strip)"],
+	["black", "black (a number on a white square)"],
 ];
 const STYLES: Options<LineStyle> = [
 	["solid", "solid"],
@@ -1294,6 +1383,26 @@ function MarkRows({ objects, pick, change }: Readonly<Omit<PartProps, "layout">>
 	return (
 		<>
 			<MarkCurveRows m={m} pick={pick} edit={edit} />
+			{m.number === undefined ? null : (
+				<Row label="Number">
+					<NumberField
+						label="Number"
+						step={1}
+						value={m.number}
+						onCommit={num((k, v) => {
+							k.number = Math.min(999, Math.round(v));
+						}, -1)}
+					/>
+					<NumberField
+						label="Number's height (m)"
+						value={m.size ?? NUMBER_SIZE}
+						onCommit={num((k, v) => {
+							k.size = v;
+						})}
+					/>
+					<span>m high</span>
+				</Row>
+			)}
 			<Row label="Paint">
 				<SelectField
 					label="Colour"

@@ -25,13 +25,21 @@ export interface CatalogueModel {
 	collision?: string[];
 	/** its part the games' collisions are of (unseen) */
 	hull?: string;
+	/** bent along a curve, what it stands on: the ground under each of its points (none), or that at its front, all of it level across (a grandstand cut into
+	 * a bank) */
+	footing?: "front";
 	lights?: unknown[];
 	kind?: string;
 	/** the distances it is drawn from and to, near and far (every part of it but those lods names) */
 	draw?: [number, number];
 	/** each part's distances it is drawn from and to (a far stand-in, say) */
 	lods?: Record<string, [number, number]>;
+	/** a stack of things one on another (tyres), as many high as its object says (laying.ts's stacked): how many its model is, metres from one to the next */
+	stack?: { count: number; pitch: number };
 }
+
+/** The tyre walls' protector: its materials, each a part of its colour's name (the sheet itself is made along each wall: laying.ts's protectorSheet). */
+export const PROTECTOR: CatalogueModel = { file: "tyre_protector.glb", materials: "own", size: [1, 1, 0] };
 
 /** A part of a model: eleven numbers a point. */
 export interface TemplatePart {

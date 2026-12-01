@@ -27,7 +27,8 @@ src/                  the page: TypeScript, React
 models/               the models the editor places and the build lays (.glb), their one catalogue, the games'
                       scripts (models/scripts)
 public/models/        their pictures: icons, and seen from above for the map (npm run pictures)
-scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (south-warehouse.ts),
+scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (south-warehouse.ts, hotlap-building.ts,
+                      tyre-walls.ts, taruma.ts),
                       the coverage report made Sonar's
 desktop/              the desktop app (Electron): its window, and the engine window started with it
 ```
@@ -37,7 +38,7 @@ editor always shows what the build makes.
 
 ## Setup
 
-Needs Node 20+ and, for Sonar, Docker.
+Needs Node 26+ (the LTS) and, for Sonar, Docker.
 
 ```sh
 npm install
@@ -58,13 +59,27 @@ spaces in quotes). With no track yet, it opens the new-track wizard.
 
 Another track is opened from the editor: the track's name in the toolbar is a menu of the tracks found (those next to
 this one's project, and those opened before) and takes any track's folder. The engine window keeps it open from then
-on, and the page loads again on it. Several copies of the app can run at once. A copy started while another runs
-keeps its Chromium data in a temporary folder of its own. Two copies on the same track would save over each other's
-changes, so open another track in the second. [desktop/launch.mjs](desktop/launch.mjs) starts it without
-`ELECTRON_RUN_AS_NODE` (VS Code's terminals set it, and Electron would then run as plain Node).
+on, and the page loads again on it. Several copies of the app can run at once, each on its own track: a track is open
+in one at a time ([desktop/opened.cjs](desktop/opened.cjs)), so no two save over each other. Asked for a track
+another copy has open, the app brings that copy's window to the front and ends; the track menu shows it as open in
+another window. With no track named, it opens the last one that no copy has open. The lock is the system's: it goes
+with the app, even killed. [desktop/launch.mjs](desktop/launch.mjs) starts it without `ELECTRON_RUN_AS_NODE` (VS
+Code's terminals set it, and Electron would then run as plain Node).
 
-What the app keeps on this computer (the wizard's keys, the tracks opened before, the engine's cache) is in
-`%APPDATA%/top-race-editor` (`~/.config/top-race-editor` elsewhere), or beside the file `TOP_RACE_KEYS` names.
+All an app makes of its own is in the build folder of the track it is started on, `<track>/build/editor`
+([desktop/instances.cjs](desktop/instances.cjs)): `cli` for a build from the command line, `window` for an editor
+(`window-2` for a second one on the track), each with its Chromium data and, run from the source, the page built for
+it alone (`page`), so no other run, nor `npm run build`, empties the page it still loads its workers from; and
+`cache`, the engine's. All but the cache are taken out as the app ends. With no track open (the new-track wizard)
+they are in the editor's own `build/editor`, or, installed, in a temporary folder. Pages are built one at a time,
+each waiting its turn for a few seconds. `dist/` (`npm run build`) is the packaged app's only. Any of these folders
+can be deleted while nothing runs.
+
+Nothing is kept in the user's folders. The wizard's keys (`keys.json`) and the tracks opened before (`recent.json`)
+are in the editor's own `build/editor`, or beside the file `TOP_RACE_KEYS` names. The installed app alone keeps these
+two small files in `%APPDATA%/top-race-editor` (`~/.config/top-race-editor` elsewhere): its own folder is emptied by
+an update.
+
 `TOP_RACE_DEBUG_PORT` opens Chromium's debugging port, to drive the app from outside.
 
 ## Packaging and releases
@@ -320,6 +335,15 @@ build makes, and keeps its previews in its own cache, never the build's.
   every 1.5 or 2 m (`multR/G/B`: the photo's span over those metres), so up close the ground has a grain of its own
   and far off it is the picture's colour.
 
+## Rain on the rumbles (AC)
+
+Custom Shaders Patch puts puddles on the materials and meshes its `[RAIN_FX]` lists, wherever they are level enough;
+its map of the heights is too coarse to tell a rumble's top from its bottom, so a rumble listed whole has its puddles on
+top. In a track's `extension/ext_config.ini` the rumbles' materials are left out of `PUDDLES_MATERIALS`, and
+`PUDDLES_MESHES = ?_DIPS` takes their place: the AC build cuts each floor rumble's dips into a mesh of their own, named
+after it with `_DIPS` ([src/engine/kerbdips.ts](src/engine/kerbdips.ts)). The other rumbles have no part that holds
+water: it stands on the road at their foot.
+
 ## Faces checked as they are made
 
 Each road mesh the engine makes (as the track's build makes it, for the wireframe) is checked for faces that would be
@@ -396,6 +420,7 @@ npm run build-track -- --project <folder> [--games ac,beamng,rf2] [--install] [-
 
 It is the desktop app's engine (`desktop/main.mjs --build`, `desktop/buildcli.mjs`), so it builds just as the dialog
 does: by default for AC, packed. `--install` and the others are the dialog's ticks; `--all` makes every step again.
+Different tracks build at the same time, each with all its own in its own track's `build/`; a second build of the same track is refused before it touches anything.
 On Linux it needs a display: `xvfb-run npm run build-track -- ...` (and `--no-sandbox` where it runs as root).
 
 A track's own CI needs no checkout of the editor: the release's zip (`top-race-editor-<version>-win-x64.zip`, on a
@@ -425,7 +450,7 @@ The wizard (the globe in the toolbar, or `/wizard.html`) makes a new track's fol
 - **its name, its folder** (next to this track's project unless a whole path) and how wide the editor's map picture
   is.
 
-Keys are kept on this computer (`%APPDATA%/top-race-editor/keys.json`, `~/.config/top-race-editor/` elsewhere, or
+Keys are kept on this computer (the editor's own `build/editor/keys.json`; installed, `%APPDATA%/top-race-editor`; or
 `TOP_RACE_KEYS`), never in a project, and the page never gets them back. Before making it, the wizard says how many
 tiles and requests it will take. Making it fetches the picture and the heights, then the engine makes its terrain
 (`terrain.json` and its layers) in the new folder. It ends with the command that opens the track:

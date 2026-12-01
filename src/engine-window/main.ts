@@ -21,7 +21,8 @@ declare global {
 		/** the engine window's preload's: the computer, and its disk */
 		engineEnv?: Omit<HostEnv, "place" | "filler" | "outliner" | "apiHost"> & {
 			files: HostFiles;
-			cacheDir: string;
+			cacheOf(project: string): string;
+			recent: string;
 			system: SystemHost;
 			fetch: WizardHost["fetch"];
 			keysFile: string;
@@ -59,14 +60,14 @@ const triangleHere = (): Promise<Triangle> => {
 };
 const env: HostEnv = {
 	...given,
-	place: { files: given.files, cacheDir: given.cacheDir, decodeGrey },
+	place: { files: given.files, cacheOf: given.cacheOf, decodeGrey },
 	filler: poolFiller(pool),
 	outliner: poolOutliner(pool),
-	// (the satellite's tiles cut here, the terrain's picture made smaller; the tracks opened before kept beside the engine's cache, with the wizard's keys)
+	// (the satellite's tiles cut here, the terrain's picture made smaller; the tracks opened before kept beside the wizard's keys)
 	apiHost: {
 		tile: satelliteTiles(given.files),
 		picture: scaledPictures(given.files),
-		recent: `${given.cacheDir.replace(/\/cache$/, "")}/recent.json`,
+		recent: given.recent,
 		// (the builds: the track's own tools run, 7-Zip, the game's folder)
 		system: given.system,
 		// (a triangulator here too: the far ground's)

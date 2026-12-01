@@ -19,7 +19,7 @@ import { BUMP_BRUSH, type BumpBrush, type Bumps, noBumps } from "../editing/bump
 import { LINE_UPS, type LineUp, type LineUpKind } from "../editing/lineup";
 import { firstModel, MODEL_KINDS } from "../editing/objects";
 import type { SnapMark } from "../editing/snap";
-import type { LightSeries } from "../engine/lightoptions";
+import type { LightSeries, StandingLight } from "../engine/lightoptions";
 
 /** A road's wireframe (its mesh as the track's build makes it), for what it was made of. */
 export interface MeshEntry {
@@ -157,6 +157,8 @@ export interface EditorState {
 	catalogue: TrackCatalogue | null;
 	/** the track's light series (its source/lights.json's): what its models' lights are, unless an object says otherwise */
 	lightSeries: Record<string, LightSeries>;
+	/** the track's lights standing alone (its source/lights.json's) */
+	standingLights: readonly StandingLight[];
 	/** a layout's set edited with every other layout's that is the same */
 	together: boolean;
 	undo: Snapshot[];
@@ -196,6 +198,7 @@ export const initialState = (): EditorState => ({
 		names: false,
 		surface: true,
 		objects: true,
+		night: true,
 	},
 	surface: null,
 	snapMark: null,
@@ -223,6 +226,7 @@ export const initialState = (): EditorState => ({
 	models: Object.fromEntries(MODEL_KINDS.map((k) => [k, firstModel(k)])) as Record<ModelKind, string>,
 	catalogue: null,
 	lightSeries: {},
+	standingLights: [],
 	together: true,
 	undo: [],
 	redo: [],

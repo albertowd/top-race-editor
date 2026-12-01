@@ -1,7 +1,7 @@
 // A track's objects file (objects.json, version 3) as the engine reads and writes it: read for the page as it is; the page's checked, rounded and written back,
 // the file before kept. A file of version 2 read as version 3 (written so when saved); a track without the file has its objects read from its models (seeded),
 // so saving them as read moves nothing.
-import { legacyCurve } from "../editing/marks";
+import { legacyCurve, NUMBER_SIZE } from "../editing/marks";
 import { cleanLightOptions, LightOptionsError } from "./lightoptions";
 import { byCodePoint } from "./order";
 import type { HostFiles } from "./placehost";
@@ -17,10 +17,16 @@ const FITS = ["place", "bend"];
 const SINGLE_COLLISIONS = ["none", "static", "dynamic", "model"];
 const CURVE_COLLISIONS = ["none", "wall"];
 const MARK_WIDTH = 0.1;
+/** the highest number a mark paints */
+const NUMBER_MAX = 999;
 const DASH = 0.5;
 const GAP = 0.5;
-const COLOURS = ["white", "yellow"];
+const COLOURS = ["white", "yellow", "concrete", "black"];
 const STYLES = ["solid", "dotted"];
+/** tyres a stack is high at most */
+const TYRES_MAX = 10;
+const PROTECTOR_SIDES = ["left", "right", "both"];
+const PROTECTOR_COLOURS = ["white", "black", "yellow", "blue"];
 /** a layout's start line: chequered, or a single solid white line */
 const START_LINE_STYLES = ["checker", "line"];
 
@@ -109,6 +115,8 @@ function _object(o: unknown, w: string): J {
 		out.rows = num(rows);
 		out.fit = _fit(o.fit, w);
 	}
+	if (o.tyres !== undefined && o.tyres !== null) out.tyres = _tyres(o.tyres, w);
+	if (!single && o.protector !== undefined && o.protector !== null) out.protector = _protector(o.protector, w);
 	const scale = _scale(o.scale, w);
 	if (scale) out.scale = scale;
 	out.collision = _collision(o.collision, w, single);
@@ -127,6 +135,21 @@ function _spacing(v: unknown, w: string) {
 	const spacing = _num(v, `${w}.spacing`);
 	if (spacing <= 0) throw new ObjectsError(`${w}.spacing: more than 0, please`);
 	return f(pyRound(spacing, ROUND));
+}
+
+/** How many tyres high an object's stacks are. */
+function _tyres(v: unknown, w: string) {
+	const n = num(v);
+	if (!isInt(v) || n === null || n < 1 || n > TYRES_MAX) throw new ObjectsError(`${w}.tyres: a whole number, 1 to ${TYRES_MAX}`);
+	return n;
+}
+
+/** A tyre wall's protector: its side, its colour (none: white), how many tyres high (none: the whole wall). */
+function _protector(v: unknown, w: string): J {
+	if (!isObj(v) || !PROTECTOR_SIDES.includes(v.side as string)) throw new ObjectsError(`${w}.protector: {side: ${PROTECTOR_SIDES.join(" or ")}, colour}`);
+	const colour = v.colour ?? "white";
+	if (!PROTECTOR_COLOURS.includes(colour as string)) throw new ObjectsError(`${w}.protector.colour: ${PROTECTOR_COLOURS.join(" or ")}`);
+	return { side: v.side, colour, ...(v.tyres !== undefined && v.tyres !== null ? { tyres: _tyres(v.tyres, `${w}.protector`) } : {}) };
 }
 
 /** How a curve's models fit along it: one of FITS (none: place). */
@@ -221,6 +244,13 @@ function _mark(m: unknown, w: string): J {
 			if (v <= 0) throw new ObjectsError(`${w}.${k}: more than 0, please`);
 			out[k] = f(pyRound(v, ROUND));
 		}
+	if (m.number !== undefined && m.number !== null) {
+		const n = num(m.number);
+		if (!isInt(m.number) || n === null || n < 0 || n > NUMBER_MAX) throw new ObjectsError(`${w}.number: a whole number, 0 to ${NUMBER_MAX}`);
+		const size = _num(m.size ?? NUMBER_SIZE, `${w}.size`);
+		if (size <= 0) throw new ObjectsError(`${w}.size: more than 0, please`);
+		Object.assign(out, { number: n, size: f(pyRound(size, ROUND)) });
+	}
 	return out;
 }
 

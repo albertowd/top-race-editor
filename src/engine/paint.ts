@@ -1112,6 +1112,8 @@ export interface Mark {
 	style?: string;
 	dash?: number;
 	gap?: number;
+	number?: number;
+	size?: number;
 }
 
 /** np.arange(start, stop, step) */
@@ -1136,6 +1138,7 @@ export function paintable(mk: Mark): Paintable {
 		style: mk.style ?? "solid",
 		dash: mk.dash,
 		gap: mk.gap,
+		...(mk.number === undefined ? {} : { number: mk.number, size: mk.size }),
 	};
 }
 
@@ -1181,8 +1184,8 @@ function paintTiles(
 	pieces: Vec2[][],
 	keep: (x: number, z: number) => boolean,
 	floor: (x: number, z: number) => number,
+	tiles = new Map<string, { P: number[]; F: number[] }>(),
 ): Map<string, { P: number[]; F: number[] }> {
-	const tiles = new Map<string, { P: number[]; F: number[] }>();
 	for (const piece of pieces) {
 		const ring = cornersOf(piece);
 		if (ring.length < 3) continue;
@@ -1220,7 +1223,7 @@ function tileParts(tiles: Map<string, { P: number[]; F: number[] }>): { P: numbe
 /** Lines of paint laid (each named, its paint): the lines they make (paintChains: those of one paint whose ends meet one line, its corners mitred, round to its
  * first where they close a ring; dotted, in its dashes), each widened, all of a colour that meet one shape (where they overlap, painted once; a colour's under
  * a later line's of another colour, cut away), each shape a mesh named as its first line is (one of more than PAINT_MOST points, a mesh each PAINT_TILE square
- * of it, the first its name, the rest _2, _3...). Cut in cells MARK_STEP square, a piece only where keep says (its middle), each point of it LINE_LIFT over the
+ * of it, the first its name, the rest _2, _3...); the numbers of a colour in a PAINT_TILE square one mesh. Cut in cells MARK_STEP square, a piece only where keep says (its middle), each point of it LINE_LIFT over the
  * floor's height there (none: the floor's at the piece's middle). */
 async function paintLines(
 	items: { name: string; paint: Paintable }[],
@@ -1242,11 +1245,25 @@ async function paintLines(
 		MARK_STEP,
 	);
 	const out: PaintMesh[] = [];
+	// (the numbers, by colour and the square they are in, each named as its first: a digit is a shape, too small for a mesh of its own)
+	const numbers = new Map<string, { first: number; colour: string; t: { P: number[]; F: number[] } }>();
 	for (const shape of shapes) {
-		const tiles = paintTiles(shape.pieces, keep, floor);
 		const first = Math.min(...shape.strokes.flatMap((k) => chains[k]?.marks ?? []));
-		const name = items[first]?.name ?? `PAINT_${first + 1}`;
 		const colour = chains[shape.strokes[0] as number]?.colour ?? "white";
+		const tiles = paintTiles(shape.pieces, keep, floor);
+		if (shape.strokes.every((k) => chains[k]?.number)) {
+			for (const [tile, part] of tiles) {
+				const key = `${colour},${tile}`;
+				const n = numbers.get(key) ?? { first, colour, t: { P: [], F: [] } };
+				numbers.set(key, n);
+				n.first = Math.min(n.first, first);
+				const base = n.t.P.length / 3;
+				for (const v of part.P) n.t.P.push(v);
+				for (const i of part.F) n.t.F.push(i + base);
+			}
+			continue;
+		}
+		const name = items[first]?.name ?? `PAINT_${first + 1}`;
 		const parts = tileParts(tiles);
 		let k = 0;
 		for (const t of parts) {
@@ -1255,6 +1272,16 @@ async function paintLines(
 			k++;
 			out.push({ name: k === 1 ? name : `${name}_${k}`, colour, P: Float64Array.from(t.P), F: Int32Array.from(t.F) });
 		}
+	}
+	const named = new Map<string, number>();
+	for (const [, { first, colour, t }] of [...numbers].sort(([a], [b]) => byCodePoint(a, b))) {
+		if (!t.F.length) continue;
+		facingUp(t.P, t.F);
+		const name = items[first]?.name ?? `PAINT_${first + 1}`;
+		// (a number over two squares may be both's first)
+		const k = (named.get(name) ?? 0) + 1;
+		named.set(name, k);
+		out.push({ name: k === 1 ? name : `${name}_${k}`, colour, P: Float64Array.from(t.P), F: Int32Array.from(t.F) });
 	}
 	return out;
 }

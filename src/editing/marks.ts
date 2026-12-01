@@ -3,6 +3,7 @@
 
 import { DASH, GAP } from "../domain/constants";
 import type { LineColour, LineStyle, PaintMark, RubberMark, RubberWear, Vec2, WallNode } from "../domain/types";
+import { numberStrokes } from "./digits";
 import { nearestOnWall, wallPath, wallPieces } from "./walls";
 
 export const MARK_WIDTH = 0.1;
@@ -12,9 +13,13 @@ export const MARK_LENGTH = 1;
 export const MARK_SNAP = Math.PI / 12;
 /** metres between the points a mark's curve is painted along */
 export const MARK_PATH_STEP = 0.1;
-/** metres: two lines' ends this near each other (or within half their width) meet: of one paint, painted as one line; of two (another colour, width or style),
+/** metres: two lines' ends this near each other (or within half the narrower's width, MEET_MOST at most) meet: of one paint, painted as one line; of two (another colour, width or style),
  * joined by a mitred seam, each its half of the corner */
 export const MARK_MEET = 0.1;
+/** metres: the farthest apart two lines' ends meet, however wide the lines */
+const MEET_MOST = 0.25;
+/** a line so many times as wide as another is a block of paint by it (a start line by a lane's line), not a line going on into it: no seam between them */
+const SEAM_WIDER = 5;
 /** a seam's corner no longer than this many times its lines' half width (as GEOS's mitre limit) */
 const SEAM_LIMIT = 5;
 /** two marks meeting that turn back on each other more than this (radians: 150 degrees) overlap, not one line */
@@ -71,7 +76,7 @@ export function legacyCurve(m: { p: Vec2; heading: number; length: number }): Wa
 
 /** What a line of paint is painted of: a mark's curve, or the points of one (a road's edge line), and its paint. */
 export type Paintable = Partial<Pick<PaintMark, "curve">> &
-	Pick<PaintMark, "closed" | "width" | "dash" | "gap"> & {
+	Pick<PaintMark, "closed" | "width" | "dash" | "gap" | "number" | "size"> & {
 		points?: readonly Vec2[];
 		colour: string;
 		style: string;
@@ -118,9 +123,25 @@ export const markMiddle = (m: Pick<PaintMark, "curve" | "closed">): Vec2 => {
 	return pointAlong(path, path.length / 2);
 };
 
-/** How far (x, z) is off a mark's curve. */
-export const offMark = (m: Pick<PaintMark, "curve" | "closed">, x: number, z: number): number =>
-	m.curve.length > 1 ? nearestOnWall(m, x, z).d : Math.hypot((m.curve[0]?.p[0] ?? 0) - x, (m.curve[0]?.p[1] ?? 0) - z);
+/** metres a number's digits are high, unless it says */
+export const NUMBER_SIZE = 0.6;
+
+/** How far (x, z) is off a mark's curve (a number's: off its digits). */
+export const offMark = (m: Pick<PaintMark, "curve" | "closed" | "number" | "size">, x: number, z: number): number => {
+	const d = m.curve.length > 1 ? nearestOnWall(m, x, z).d : Math.hypot((m.curve[0]?.p[0] ?? 0) - x, (m.curve[0]?.p[1] ?? 0) - z);
+	return m.number === undefined ? d : Math.max(0, d - (m.size ?? NUMBER_SIZE) / 2);
+};
+
+/** The strokes a mark's number is painted as (none: it has no number, or its ends are one point), read looking the way its left to right has before it. */
+export function markNumber(m: Pick<Paintable, "curve" | "width" | "number" | "size">): { points: Vec2[]; closed: boolean }[] {
+	const a = m.curve?.[0]?.p;
+	const b = m.curve?.at(-1)?.p;
+	if (m.number === undefined || !a || !b) return [];
+	const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+	if (len < 1e-9) return [];
+	const right: Vec2 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+	return numberStrokes(m.number, m.size ?? NUMBER_SIZE, m.width, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], right, [right[1], -right[0]]);
+}
 
 // ---------------------------------------------------------------- the lines painted
 
@@ -135,6 +156,8 @@ export interface PaintChain {
 	style: string;
 	dash: number;
 	gap: number;
+	/** a stroke of a mark's number */
+	number?: boolean;
 	/** where it meets a line of another paint end to end: its end carried on past the seam (in its points), and the side of each seam it keeps (the line through
 	 * a and b; keep, a point on its side) */
 	cuts?: Seam[];
@@ -204,7 +227,13 @@ export function paintChains(marks: readonly Paintable[]): PaintChain[] {
 	const out: PaintChain[] = [];
 	const pts = marks.map(pointsOf);
 	const open: number[] = [];
+	// (a number's strokes, as they are: joined to nothing)
+	const numbers: PaintChain[] = [];
 	marks.forEach((m, i) => {
+		if (m.number !== undefined) {
+			for (const s of markNumber(m)) numbers.push({ ...chainOf(m, [i], s.points, s.closed), style: "solid", number: true });
+			return;
+		}
 		const P = pts[i] as Vec2[];
 		if (P.length < 2) return;
 		if (m.points ? !!m.closed && P.length > 2 : m.curve && isRing({ curve: m.curve, closed: m.closed })) {
@@ -227,9 +256,10 @@ export function paintChains(marks: readonly Paintable[]): PaintChain[] {
 		if (r.closed && r.points.length < 3) r.closed = false;
 		out.push(chainOf(m, r.idx, r.points, r.closed));
 	}
-	out.sort((a, b) => Math.min(...a.marks) - Math.min(...b.marks));
+	const byMark = (a: PaintChain, b: PaintChain) => Math.min(...a.marks) - Math.min(...b.marks);
+	out.sort(byMark);
 	seams(out);
-	return out;
+	return numbers.length ? [...out, ...numbers].sort(byMark) : out;
 }
 
 /** A line painted as the mark m is: the marks it is made of (idx), its points, closed or not. */
@@ -260,6 +290,9 @@ interface Run {
 /** A run of points' end (0 its first, 1 its last). */
 const endOf = (P: readonly Vec2[], e: 0 | 1) => (e ? P.at(-1) : P[0]) as Vec2;
 
+/** How near each other the ends of two lines meet, the narrower of them so wide. */
+const meetOf = (width: number): number => Math.min(MEET_MOST, Math.max(MARK_MEET, width / 2));
+
 /** What each end of the open marks (mark i, end e: key i * 2 + e) is joined to: of those of one paint, the nearest first, then the straightest. */
 function endLinks(marks: readonly Paintable[], pts: readonly Vec2[][], open: readonly number[]): Map<number, number> {
 	const byKey = new Map<string, number[]>();
@@ -269,7 +302,7 @@ function endLinks(marks: readonly Paintable[], pts: readonly Vec2[][], open: rea
 	}
 	const link = new Map<number, number>();
 	for (const group of byKey.values()) {
-		const meet = Math.max(MARK_MEET, ((marks[group[0] as number] as Paintable).width ?? 0) / 2);
+		const meet = meetOf((marks[group[0] as number] as Paintable).width ?? 0);
 		for (const { a, b } of groupPairs(pts, group, meet)) {
 			if (link.has(a) || link.has(b)) continue;
 			link.set(a, b);
@@ -367,7 +400,7 @@ function crossing(p: Vec2, u: Vec2, q: Vec2, v: Vec2): Vec2 | null {
 	return [p[0] + u[0] * t, p[1] + u[1] * t];
 }
 
-/** The lines of different paint whose ends meet (within MARK_MEET, or half the wider's width; the nearest first, not one turning back over the other): each end
+/** The lines of different paint whose ends meet (seamPairs; the nearest first, not one turning back over the other): each end
  * carried on to the corner their edges make, and cut along the seam from where their inner edges cross to where their outer ones do (going on straight: square
  * across), each keeping its own side; a corner sharper than SEAM_LIMIT allows, cut off there. */
 function seams(chains: PaintChain[]): void {
@@ -386,7 +419,8 @@ function seams(chains: PaintChain[]): void {
 	}
 }
 
-/** The ends of different lines that meet (within MARK_MEET, or half the wider's width; not one turning back over the other), the nearest first. */
+/** The ends of different lines that meet (meetOf the narrower; neither a block of paint by the other, SEAM_WIDER; not one turning back over the other), the
+ * nearest first. */
 function seamPairs(chains: readonly PaintChain[], ends: readonly { c: number; e: 0 | 1 }[]) {
 	const at = (x: { c: number; e: 0 | 1 }) => endOf((chains[x.c] as PaintChain).points, x.e);
 	const pairs: { x: number; y: number; d: number }[] = [];
@@ -398,7 +432,8 @@ function seamPairs(chains: readonly PaintChain[], ends: readonly { c: number; e:
 			const ca = chains[A.c] as PaintChain;
 			const cb = chains[B.c] as PaintChain;
 			const d = Math.hypot(at(A)[0] - at(B)[0], at(A)[1] - at(B)[1]);
-			if (d > Math.max(MARK_MEET, Math.max(ca.width, cb.width) / 2)) continue;
+			const [thin, wide] = [Math.min(ca.width, cb.width), Math.max(ca.width, cb.width)];
+			if (wide > thin * SEAM_WIDER || d > meetOf(thin)) continue;
 			const ua = wayOut(ca.points, A.e);
 			const ub = wayOut(cb.points, B.e);
 			if (Math.acos(Math.min(1, Math.max(-1, -(ua[0] * ub[0] + ua[1] * ub[1])))) > DOUBLES_BACK) continue;

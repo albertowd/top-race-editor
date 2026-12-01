@@ -11,6 +11,7 @@ import { roadShapes } from "../geometry/shapes";
 import { meshDeps, sameDeps, wiredRoads } from "../store/meshes";
 import type { EditorState, MeshEntry, SurfaceCheck } from "../store/state";
 import { drawBumps } from "./bumps";
+import { litEdge, NightLayer, objectLamps } from "./night";
 import { drawLining, drawObjectsScreen, drawObjectsWorld } from "./objects";
 import { paintInView, paintOf, strokePaint } from "./paint";
 import { type Cell, contextCells, pathOf, roadPaths, surfaceCells, wireCells } from "./paths";
@@ -28,6 +29,8 @@ export class RenderCache {
 	private surfaceOf: unknown = null;
 	private surface: Cell[] = [];
 	private readonly wires = new WeakMap<MeshEntry, Cell[]>();
+
+	constructor(readonly night = new NightLayer()) {}
 
 	contextCells(s: EditorState): Cell[] {
 		const key = s.roads.map((r) => r.name).join("\n");
@@ -124,7 +127,9 @@ export function drawFrame(f: Frame): string {
 	L.worldT();
 	drawGround(L, cat, fade, roadsAlpha);
 	const objects = objectsFrameOf(L);
-	if (objects) byKinds(g, cat, fade, (kinds) => drawObjectsWorld({ ...objects, kinds }));
+	const draw = (kinds: ReadonlySet<(typeof OBJECT_KINDS)[number]>) => objects && drawObjectsWorld({ ...objects, kinds });
+	// (the light poles worked on: the track at night, what they light up; they over it)
+	byKinds(g, cat, fade, draw, () => drawNight(L));
 	drawLining(g, s.lining, L.ppm);
 	L.screenT();
 	drawScreenMarks(L, cat, roadsAlpha, shape);
@@ -184,6 +189,7 @@ function byKinds(
 	cat: (typeof CATEGORIES)[keyof typeof CATEGORIES],
 	fade: number,
 	draw: (kinds: ReadonlySet<(typeof OBJECT_KINDS)[number]>) => void,
+	between?: () => void,
 ) {
 	const mine = new Set(cat.kinds);
 	const rest = new Set(OBJECT_KINDS.filter((k) => !mine.has(k)));
@@ -192,7 +198,25 @@ function byKinds(
 		draw(rest);
 		g.globalAlpha = 1;
 	}
+	between?.();
 	if (mine.size) draw(mine);
+}
+
+/** The track as it is at night, while the light poles are worked on (unless the night is hidden): all drawn so far darkened, but where the lamps shine. */
+function drawNight({ g, f, s, ppm, screenT, worldT }: Layer) {
+	if (s.focus !== "poles" || !s.layers.night || !s.objects || !s.catalogue) return;
+	screenT();
+	f.cache.night.draw(g, s.view, f.size, [s.objects, s.layout, s.catalogue, s.lightSeries, s.standingLights]);
+	worldT();
+	// (the pole picked: the edge of what it lights up by itself)
+	const it = s.obj?.kind === "poles" ? s.objects.objects[s.obj.i] : undefined;
+	const edge = it ? litEdge(objectLamps(it, s.catalogue, s.lightSeries).filter((l) => l.strength > 0 && l.range > l.up)) : [];
+	if (!edge.length) return;
+	g.setLineDash([6 / ppm, 4 / ppm]);
+	g.strokeStyle = "rgba(255,236,120,0.9)";
+	g.lineWidth = 1.5 / ppm;
+	g.stroke(pathOf(edge, true));
+	g.setLineDash([]);
 }
 
 /** What is drawn in pixels under the objects' names: the surface checked, the start lines' names, the roads' names, the selected road's handles. */
@@ -290,6 +314,9 @@ function drawWrongFaces({ g, s, find, ppm }: Layer) {
 	}
 }
 
+/** the paint's colours, on the map (white: none said) */
+const PAINT_SHOWN: Record<string, string> = { yellow: "#ffd21f", concrete: "#a08c7d", black: "#2c2c2c" };
+
 /** Every road's rumbles in view, over all the roads; then the edge lines as painted, over them. */
 function drawPaint({ g, s, find, b, ppm }: Layer, kerbsAlpha = 1, linesAlpha = 1) {
 	if (!kerbsAlpha && !linesAlpha) return;
@@ -297,8 +324,7 @@ function drawPaint({ g, s, find, b, ppm }: Layer, kerbsAlpha = 1, linesAlpha = 1
 	if (s.layers.kerbs && kerbsAlpha) drawKerbs(g, s.roads, find, b);
 	g.globalAlpha = linesAlpha;
 	if (s.layers.lines && linesAlpha) {
-		for (const { chain: c } of paintInView(paintOf(s.roads, s.objects?.marks, find), b, true))
-			strokePaint(g, c, c.colour === "yellow" ? "#ffd21f" : "#ffffff", 1 / ppm);
+		for (const { chain: c } of paintInView(paintOf(s.roads, s.objects?.marks, find), b, true)) strokePaint(g, c, PAINT_SHOWN[c.colour] ?? "#ffffff", 1 / ppm);
 	}
 	g.globalAlpha = 1;
 }

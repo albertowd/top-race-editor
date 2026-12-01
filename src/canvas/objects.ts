@@ -7,6 +7,7 @@ import type {
 	ObjectKind,
 	ObjectPick,
 	PlacedObject,
+	Protector,
 	RacingLine,
 	RubberMark,
 	Spot,
@@ -15,8 +16,8 @@ import type {
 	WallNode,
 } from "../domain/types";
 import { FORK, forkAndMerge, LINE_KINDS, MERGE } from "../editing/lines";
-import { boxMarks, isPaint, lineUp } from "../editing/lineup";
-import { isRing, markPath } from "../editing/marks";
+import { boxMarks, boxNumbers, isPaint, lineUp } from "../editing/lineup";
+import { isRing, markNumber, markPath } from "../editing/marks";
 import { along, inLayout, isCurve, kindOfModel, OBJECT_SIZES, objectsOf, poseOf, spacingOf } from "../editing/objects";
 import { handleAt, TYRE_R, wallPath, wallStacks } from "../editing/walls";
 import { objectLit } from "../engine/lightoptions";
@@ -51,7 +52,7 @@ export const OBJECT_COLOURS: Record<ObjectKind, string> = {
 };
 
 /** A mark's paint. */
-const PAINT = { white: "#f2f2f2", yellow: "#ffd400" } as const;
+const PAINT = { white: "#f2f2f2", yellow: "#ffd400", concrete: "#a08c7d", black: "#2c2c2c" } as const;
 
 const PICKED = "#4fa3ff";
 /** a picked curve's handles and their arms, as a road's (renderer.ts) */
@@ -117,6 +118,28 @@ const drawn = (f: ObjectsFrame, kind: ObjectKind) => !f.kinds || f.kinds.has(kin
 /** An object as it is drawn: its curve's points, where its copies stand (and the way each looks), its box; kept while the object is the same. */
 const shapes = new WeakMap<PlacedObject, { path: Vec2[]; at: [number, number, number][]; box: Box }>();
 
+/** Where an object's copies stand, and the way each looks. */
+export const placesOf = (it: PlacedObject): readonly (readonly [number, number, number])[] => shapeOf(it).at;
+
+/** Where a bent curve's copies are, each at its middle and facing the way the build has its front (laying.ts's objectBent: as many as fit it whole, end to
+ * end, its length along the curve). */
+function bentAt(it: PlacedObject): [number, number, number][] {
+	const size = modelInfo(it.model)?.size ?? [1, 1, 1];
+	const scaled = [0, 2].map((k) => (size[k] as number) * (it.scale?.[k] ?? 1));
+	const long = Math.max(...scaled, 0.1);
+	const p = wallPath(it, 0.1);
+	const n = Math.max(Math.round(p.length / long), 1);
+	let k = 0;
+	return Array.from({ length: n }, (_, i) => {
+		const s = ((i + 0.5) * p.length) / n;
+		while (k < p.P.length - 2 && (p.s[k + 1] as number) < s) k++;
+		const a = p.P[k] as Vec2;
+		const b = p.P[k + 1] ?? a;
+		const f = (s - (p.s[k] as number)) / ((p.s[k + 1] ?? 0) - (p.s[k] as number) || 1);
+		return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2];
+	});
+}
+
 function shapeOf(it: PlacedObject) {
 	let d = shapes.get(it);
 	if (!d) {
@@ -126,11 +149,14 @@ function shapeOf(it: PlacedObject) {
 		if (isCurve(it)) {
 			const w = { ...it, spacing: spacingOf(it) };
 			path = wallPath(w, 0.25).P;
-			at = wallStacks(w).map((q, i, all) => {
-				const next = all[i + 1] ?? q;
-				const prev = all[i - 1] ?? q;
-				return [q[0], q[1], Math.atan2(next[0] - prev[0], next[1] - prev[1]) + Math.PI / 2];
-			});
+			at =
+				it.fit === "bend"
+					? bentAt(it)
+					: wallStacks(w).map((q, i, all) => {
+							const next = all[i + 1] ?? q;
+							const prev = all[i - 1] ?? q;
+							return [q[0], q[1], Math.atan2(next[0] - prev[0], next[1] - prev[1]) + Math.PI / 2];
+						});
 			for (const n of it.curve) {
 				grow(box, n.p[0] + n.in[0], n.p[1] + n.in[1]);
 				grow(box, n.p[0] + n.out[0], n.p[1] + n.out[1]);
@@ -319,7 +345,7 @@ function drawLights(f: ObjectsFrame, it: PlacedObject, x: number, z: number, hea
 	g.strokeStyle = LIGHT;
 	g.lineWidth = 1.5 * px;
 	for (const l of lights) {
-		const [ar, ay, af] = l.at;
+		const [ar, ay, af] = l.at.map((v, k) => v * (it.scale?.[k] ?? 1)) as typeof l.at;
 		const [dr, dy, df] = l.facing ?? [0, -1, 0];
 		const lx = x + rx * ar + fx * af;
 		const lz = z + rz * ar + fz * af;
@@ -383,8 +409,31 @@ function drawPlacedOne(f: ObjectsFrame, it: PlacedObject, i: number, kind: Retur
 	pathOf(g, path, false);
 	g.stroke();
 	if (!away) g.setLineDash([]);
+	if (it.protector) drawProtector(f, it, path);
 	if (me) drawCurveMarks(f, it);
 	else drawCurvePoints(f, it, kind);
+}
+
+/** the protectors' colours, on the map */
+const PROTECTOR_COLOURS: Record<Protector["colour"], string> = { white: "#fff", black: "#111", yellow: "#ffd400", blue: "#2f7fe0" };
+
+/** A tyre wall's protector: a line of its colour along the side (or both) it hangs over. */
+function drawProtector(f: ObjectsFrame, it: PlacedObject, path: readonly Vec2[]) {
+	const { g, ppm } = f;
+	const wide = (Math.max(1, it.rows ?? 1) - 1) * spacingOf(it);
+	const sides = { left: [-TYRE_R], right: [wide + TYRE_R], both: [-TYRE_R, wide + TYRE_R] }[it.protector?.side ?? "both"];
+	g.strokeStyle = PROTECTOR_COLOURS[it.protector?.colour ?? "white"];
+	g.lineWidth = Math.max(0.12, 2 / ppm);
+	for (const off of sides) {
+		const line = path.map(([x, z], i): Vec2 => {
+			const a = path[Math.max(i - 1, 0)] ?? [x, z];
+			const b = path[Math.min(i + 1, path.length - 1)] ?? [x, z];
+			const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+			return [x + ((b[1] - a[1]) / l) * off, z - ((b[0] - a[0]) / l) * off];
+		});
+		pathOf(g, line, false);
+		g.stroke();
+	}
 }
 
 /** A curve object not picked: each of its points in view a small square in its kind's colour. */
@@ -640,8 +689,11 @@ function drawMarks(f: ObjectsFrame) {
 		g.strokeStyle = PICKED;
 		g.lineWidth = Math.max(me.width, 1.5 * px) + 4 * px;
 		const P = markPath(me).P;
-		pathOf(g, isRing(me) ? P.slice(0, -1) : P, isRing(me));
-		g.stroke();
+		const drawn = me.number === undefined ? [{ points: isRing(me) ? P.slice(0, -1) : P, closed: isRing(me) }] : markNumber(me);
+		for (const s of drawn) {
+			pathOf(g, s.points, s.closed);
+			g.stroke();
+		}
 	}
 	// (and a line of a road's with the picked mark in it again, over its outline)
 	for (const { chain: c } of paintInView(all, b, false, me ? (picked?.i ?? -1) : -1)) strokePaint(g, c, PAINT[c.colour as LineColour] ?? PAINT.white, 1.5 * px);
@@ -883,7 +935,7 @@ export function drawLining(g: CanvasRenderingContext2D, lining: Lining, ppm: num
 	const spots = lineUp(plans[kind], a, b);
 	const box = plans[kind].box;
 	if (isPaint(kind) && box) {
-		g.strokeStyle = box.colour === "yellow" ? "#ffd400" : "#f2f2f2";
+		g.strokeStyle = PAINT[box.colour];
 		g.lineWidth = Math.max(box.line, 2 * px);
 		g.lineCap = "butt";
 		g.lineJoin = "miter";
@@ -892,6 +944,11 @@ export function drawLining(g: CanvasRenderingContext2D, lining: Lining, ppm: num
 			pathOf(g, isRing(m) ? P.slice(0, -1) : P, isRing(m));
 			g.stroke();
 		}
+		for (const m of boxNumbers(spots, box, ""))
+			for (const s of markNumber(m)) {
+				pathOf(g, s.points, s.closed);
+				g.stroke();
+			}
 		g.lineJoin = "round";
 		return;
 	}

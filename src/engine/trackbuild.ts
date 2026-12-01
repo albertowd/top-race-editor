@@ -25,14 +25,14 @@ import type { RoadDesc } from "./roads";
 import { floorOf, surfaceOf } from "./roadshost";
 import { layRubber } from "./rubber";
 import type { Surface } from "./surface";
-import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, loadTemplate, type TemplatePart } from "./templates";
+import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, loadTemplate, PROTECTOR, type TemplatePart } from "./templates";
 import { changeTrack, readPart, trackRoads } from "./trackdoc";
 import { settingsOf, settingsPaths, type TrackSettings } from "./trackfiles";
 import { buildFloor, type FloorMade, GROUND } from "./trackfloor";
 import { type ModelLight, writeLines, writeObjects } from "./trackobjects";
 import { TREE_KINDS, type TreesWritten, writeTrees } from "./tracktrees";
 import { loadTrees, type TreePlacement } from "./treesfile";
-import { giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
+import { CONCRETE_DIFFUSE, giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
 
 export interface TrackBuildOptions {
 	project: string;
@@ -213,9 +213,20 @@ async function paintRoads(
 	const paintModel = models[paintFile] as Kn5;
 	const wear = objects?.wear ?? {};
 	const paintWear = wear.paint ?? "new";
-	for (const c of ["white", "yellow"] as const)
-		await giveMaterial(paintModel, PAINT_WORN[c].material, PAINT_WORN[c].picture, () => paintPicture(c, paintWear), PAINT_DIFFUSE);
-	writeLines(paintModel, lines, models, { white: PAINT_WORN.white.material, yellow: PAINT_WORN.yellow.material });
+	for (const c of ["white", "yellow", "concrete", "black"] as const) {
+		// (the concrete's and the black's only where some is laid, dark as the road is)
+		const asRoad = c === "concrete" || c === "black";
+		if (asRoad && !lines.some((l) => l.colour === c)) continue;
+		await giveMaterial(
+			paintModel,
+			PAINT_WORN[c].material,
+			PAINT_WORN[c].picture,
+			() => paintPicture(c, asRoad ? "almost_new" : paintWear),
+			asRoad ? CONCRETE_DIFFUSE : PAINT_DIFFUSE,
+		);
+	}
+	const { white, yellow, concrete, black } = PAINT_WORN;
+	writeLines(paintModel, lines, models, { white: white.material, yellow: yellow.material, concrete: concrete.material, black: black.material });
 	log(`the paint: ${lines.length} lines into ${paintFile}, ${paintWear.replace("_", " ")}`);
 	return lines;
 }
@@ -269,7 +280,12 @@ async function catalogueOf(files: HostFiles, project: string, editorModels: stri
 		}
 		return t;
 	};
-	return { cat, partsOf };
+	let sheet: Promise<TemplatePart[]> | undefined;
+	const sheetOf = () => {
+		sheet ??= loadTemplate(csrc, PROTECTOR);
+		return sheet;
+	};
+	return { cat, partsOf, sheetOf };
 }
 
 /** What the objects and the trees are laid with: the models made, the layouts, the editor's catalogue (its models' parts), the library, the floor's height. */
@@ -278,6 +294,8 @@ interface Laying {
 	layoutNames: string[];
 	cat: Record<string, CatalogueModel>;
 	partsOf: (model: string) => Promise<TemplatePart[]>;
+	/** the tyre walls' protector's parts */
+	sheetOf: () => Promise<TemplatePart[]>;
 	library: MaterialLibrary;
 	top: Height;
 	log: Log;
@@ -301,7 +319,7 @@ async function layObjects(b: Laying, objects: ObjectsDoc | null): Promise<Object
 	for (const ob of objects.objects) {
 		const meta = cat[ob.model];
 		if (!meta || !ob.curve?.length) continue;
-		const l = layObject(ob, meta, await b.partsOf(ob.model), b.top);
+		const l = layObject(ob, meta, await b.partsOf(ob.model), b.top, ob.protector ? await b.sheetOf() : undefined);
 		// (a static gantry's collision round its feet, the way under it left free)
 		if (isGantry(l) && l.collision === "static") l.boxes = gantryFeet(l);
 		out.laid.push(l);
@@ -498,14 +516,16 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const rubber = objects?.rubber ?? [];
 	if (rubber.length) await layRubberMarks(rubber, roadsOnly, models[linesFile] as Kn5, models, log);
 	// (the objects, of the editor's catalogue)
-	const { cat, partsOf } = await catalogueOf(files, project, o.editorModels, library);
+	const { cat, partsOf, sheetOf } = await catalogueOf(files, project, o.editorModels, library);
 	const known = (m: string): boolean => m in cat;
-	const laying: Laying = { models, layoutNames, cat, partsOf, library, top, log };
+	const laying: Laying = { models, layoutNames, cat, partsOf, sheetOf, library, top, log };
 	const laid = await layObjects(laying, objects);
 	const { count, lights } = laid;
 	const planted = await plantTrees(laying, files, s, out, all, laid.laid);
 	// (the layouts' places, on the floor; the objects' lights with them)
-	const places: PlacesDoc = objects ? { ...layoutPlaces(objects as ObjectsIn, top, known, null, SPOT_LIFT), lights } : { version: 1, layouts: {}, lights };
+	const places: PlacesDoc = objects
+		? { ...layoutPlaces(objects as ObjectsIn, top, known, null, SPOT_LIFT, (m) => cat[m]?.stack?.pitch), lights }
+		: { version: 1, layouts: {}, lights };
 	// (written: every model, the places, what the merge made; the layouts' model lists with the shared model)
 	const written = await writeModels(files, project, out, models, library);
 	await files.write(`${out}/places.json`, new TextEncoder().encode(dumpPyJson(places, 1)));

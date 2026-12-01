@@ -102,6 +102,8 @@ export interface LightsData {
 	series: J;
 	lights: J[];
 	screens: J[];
+	/** when its night comes (lights.json's `night`): nightOf */
+	night?: J;
 }
 
 const readJson = async (files: HostFiles, p: string): Promise<J> =>
@@ -119,12 +121,30 @@ export async function lightsData(
 		series: { ...(src.series as J | undefined) },
 		lights: [...((src.lights as J[]) ?? [])],
 		screens: [...((src.screens as J[]) ?? [])],
+		...(isDict(src.night) ? { night: src.night } : {}),
 	};
 	const placed = places !== undefined ? ((places ?? {}) as J) : await readJson(files, `${made}/places.json`);
 	// (the buildings' lights_outside.json no longer: their lamps are their catalogue models' own, their screens source/lights.json's)
 	out.lights.push(...((placed.lights as J[] | undefined) ?? []));
 	out.screens.push(...((placed.screens as J[] | undefined) ?? []));
 	return out;
+}
+
+/** CSP's own night, where the track says nothing of its own: all at once, the sun 2 degrees up */
+const NIGHT = "NIGHT_SMOOTH";
+
+/** A track's night as it comes on (lights.json's `night`: the sun's height, degrees, where it starts and where it is all on), as a condition of AC's config of its
+ * own: its name, and it (none: CSP's own night). */
+function nightOf(dt: LightsData, what: "lights" | "materials", place: number): { name: string; rows: string[] } {
+	const at = dt.night?.[what];
+	if (!isList(at)) return { name: NIGHT, rows: [] };
+	const [from, full] = at.map(Number);
+	if (from === undefined || full === undefined || !(from <= 90 && full >= -90 && from >= full))
+		throw new Error(`lights.json's night.${what}: [the sun's height it starts at, the height it is all on at], degrees, the second no more than the first`);
+	const name = `TRACK_NIGHT_${what.toUpperCase()}`;
+	// (CSP's sun: degrees from straight overhead)
+	const lut = `(|0=0|${pyG(90 - from)}=0|${pyG(90 - full)}=1|180=1)`;
+	return { name, rows: [[`[CONDITION_${place}]`, `NAME = ${name}`, "INPUT = SUN", `LUT = ${lut}`, "LAG = 0.97"].join("\n")] };
 }
 
 /** what of a light its object may make its own (lightoptions.ts), its series' otherwise */
@@ -137,7 +157,7 @@ const ownKey = (L: J) => (OWN.some((k) => given(L[k])) ? JSON.stringify(OWN.map(
 
 /** Each light series as AC's LIGHT_SERIES, with its lights, in source/lights.json's order; then, series by series, the lights their objects made their own
  * (their colour, strength or range): a series of their own for each such values, as their series is but those. */
-function series(dt: LightsData): string[] {
+function series(dt: LightsData, night: string): string[] {
 	const entries = Object.entries(dt.series);
 	const out = entries.map(([name, s0], i) =>
 		section(
@@ -145,12 +165,13 @@ function series(dt: LightsData): string[] {
 			name,
 			s0 as J,
 			dt.lights.filter((L) => L.series === name && !ownKey(L)),
+			night,
 		),
 	);
 	for (const [name, s0] of entries)
 		for (const lights of ownGroups(dt.lights, name).values()) {
 			const { s, changed } = ownSeries(s0 as J, lights[0] as J);
-			out.push(section(out.length, `${name}, its own ${changed.join(", ")}`, s, lights));
+			out.push(section(out.length, `${name}, its own ${changed.join(", ")}`, s, lights, night));
 		}
 	return out;
 }
@@ -179,7 +200,7 @@ function ownSeries(s0: J, first: J): { s: J; changed: string[] } {
 }
 
 /** A series as AC's LIGHT_SERIES (its place among them i), with its lights. */
-function section(i: number, name: string, s: J, lights: J[]): string {
+function section(i: number, name: string, s: J, lights: J[], night: string): string {
 	const rows = [
 		`[LIGHT_SERIES_${i}]`,
 		"ACTIVE = 1",
@@ -191,7 +212,7 @@ function section(i: number, name: string, s: J, lights: J[]): string {
 	if ("sharpness" in s) rows.push(`SPOT_SHARPNESS = ${num(s.sharpness)}`);
 	rows.push(`RANGE = ${num(s.range ?? 50)}`);
 	for (const [k, v] of Object.entries(((s.targets as J | undefined)?.ac as J | undefined) ?? {})) rows.push(`${k} = ${isList(v) ? nums(v) : num(v)}`);
-	if (truthy(s.night_only)) rows.push("CONDITION = NIGHT_SMOOTH");
+	if (truthy(s.night_only)) rows.push(`CONDITION = ${night}`);
 	lights.forEach((L, k) => {
 		rows.push(`POSITION_${k} = ${(L.at as PyJson[]).map(f3).join(", ")}`);
 		if (truthy(L.facing)) rows.push(`DIRECTION_${k} = ${(L.facing as PyJson[]).map(f3).join(", ")}`);
@@ -205,7 +226,7 @@ const roundEven = (v: number) => {
 	return Math.abs(v % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r;
 };
 
-function adjustments(lib: J): string[] {
+function adjustments(lib: J, night: { lights: string; materials: string }): string[] {
 	const out: string[] = [];
 	for (const [name, m0] of Object.entries(lib)) {
 		const m = m0 as J;
@@ -217,7 +238,7 @@ function adjustments(lib: J): string[] {
 					"ACTIVE = 1",
 					`DESCRIPTION = ${name} glows at night`,
 					`MATERIALS = ${name}`,
-					"CONDITION = NIGHT_SMOOTH",
+					`CONDITION = ${night.lights}`,
 					"KEY_0 = ksEmissive",
 					`VALUE_0 = ${c.join(", ")}, ${pyG(Number(m.glow_strength ?? 1))}`,
 					"VALUE_0_OFF = 0, 0, 0",
@@ -227,23 +248,23 @@ function adjustments(lib: J): string[] {
 	}
 	const groups = new Map<string, { night: J; names: string[] }>();
 	for (const [name, m] of Object.entries(lib)) {
-		const night = (((m as J).targets as J | undefined)?.ac as J | undefined)?.night;
-		if (truthy(night)) {
-			const key = dumpPyJson(night);
-			const g = groups.get(key) ?? { night: night as J, names: [] };
+		const response = (((m as J).targets as J | undefined)?.ac as J | undefined)?.night;
+		if (truthy(response)) {
+			const key = dumpPyJson(response);
+			const g = groups.get(key) ?? { night: response as J, names: [] };
 			g.names.push(name);
 			groups.set(key, g);
 		}
 	}
-	for (const { night, names } of groups.values()) {
+	for (const { night: response, names } of groups.values()) {
 		const rows = [
 			"[MATERIAL_ADJUSTMENT_...]",
 			"ACTIVE = 1",
 			`DESCRIPTION = Night response: ${names.join(", ")}`,
 			`MATERIALS = ${names.join(", ")}`,
-			"CONDITION = NIGHT_SMOOTH",
+			`CONDITION = ${night.materials}`,
 		];
-		Object.entries(night).forEach(([k, v], i) => {
+		Object.entries(response).forEach(([k, v], i) => {
 			const [atNight, byDay] = v as PyJson[];
 			rows.push(`KEY_${i} = ${k}`, `VALUE_${i} = ${num(atNight)}`, `VALUE_${i}_OFF = ${num(byDay)}`);
 		});
@@ -355,11 +376,15 @@ export async function acLightsText(
 			[...new Set([...have, ...more])].join(", ") +
 			base.slice(m.index + m[0].length);
 	}
+	const on = nightOf(dt, "lights", 70);
+	const response = nightOf(dt, "materials", 71);
 	const parts = [
 		base,
 		"; ---- Lights, night materials and screens, from source/lights.json and materials.json ----",
-		...series(dt),
-		...adjustments(lib),
+		...on.rows,
+		...response.rows,
+		...series(dt, on.name),
+		...adjustments(lib, { lights: on.name, materials: response.name }),
 		...(await screens(files, scripts, dt, lib)),
 	];
 	return `${parts.join("\n\n")}\n`;

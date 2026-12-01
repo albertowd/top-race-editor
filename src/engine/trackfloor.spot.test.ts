@@ -41,7 +41,7 @@ describe.skipIf(!process.env.TOP_RACE_SPOT)("the Velopark floor round one place,
 		).roads;
 		const host = {
 			files,
-			cacheDir: `${process.env.APPDATA}/top-race-editor/cache`.replace(/\\/g, "/"),
+			cacheOf: (project: string) => `${project}/build/editor/cache`,
 			decodeGrey: async () => {
 				throw new Error("not in the cache");
 			},

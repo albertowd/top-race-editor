@@ -24,7 +24,13 @@ export interface HostEnv {
 	filler?: Filler;
 	outliner?: NonNullable<MergeOptions["outliner"]>;
 	/** the track open (its folder), where the engine keeps it (the desktop app's engine window): another opened */
-	project?: { get(): string | null; set(folder: string): void };
+	project?: {
+		get(): string | null;
+		/** opened (an error where another editor has it open) */
+		set(folder: string): void | Promise<void>;
+		/** whether another editor has a track open */
+		elsewhere?(folder: string): Promise<boolean>;
+	};
 }
 
 export interface Call {
@@ -93,7 +99,7 @@ const METHODS: Record<string, Method> = {
 				outliner: env.outliner,
 				place: env.place,
 				modelsDir: env.modelsDir,
-				...(env.project ? { open: (f: string) => env.project?.set(f) } : {}),
+				...(env.project ? { open: (f: string) => env.project?.set(f), elsewhere: env.project.elsewhere } : {}),
 				...env.apiHost,
 			},
 		);

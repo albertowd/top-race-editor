@@ -68,6 +68,8 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 - **Surface roughness** (in Roads' inspector): None, Light, Medium, Heavy or its own millimetres of long waves
   (8–20 m), bumps (1.5–4 m), ripple, and bends lower on their inside; **New Pattern** reseeds it. Optional per-place
   roughness map. Eases out 1 m past the roads; where roads meet, one road's roughness blends into the other's.
+- **Banking** (road form): points along the road `[s, degrees]` (the road's `banks`; + lower on its left), eased between; its high edge stays at the
+  ground's height, the ground beside its low edge eases down over 6 m; a road without any goes with a banked one beside it.
 - **Check Surface** (`C`): builds the ground in view as the build will and rings seam problems in red. Road meshes
   are checked for wrong faces (down-facing, edge-on, no area), shown red when the road is picked.
 - **Paved areas**: polygons with their own material (car parks, lanes); **Parking bays** paints a row of bays along
@@ -79,7 +81,8 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   width, dashes). Drag along the road; drag the orange end triangle to move an end.
 - **Paint Marks**: free paint as curves (start lines, grid boxes, pit box marks, lines across a road). **Place** and
   drag start to end; nodes snap to other marks' ends. **Paint Round** paints round a layout's grid slots or pit
-  boxes. **Paint a Line Across a Road**. **Start lines**: chequered or solid, every layout.
+  boxes; **Number each** (off by default) paints their numbers in front, **Only Number** adds them to boxes there
+  already (a mark with `number` and `size`). **Paint a Line Across a Road**. **Start lines**: chequered or solid, every layout.
 - Paint of one kind whose ends meet is painted as one line with mitred corners, closed into rings; overlaps are
   painted once; ends within 10 cm merge.
 - **Wear**: New, Almost new, Used, Very used for all the paint.
@@ -106,11 +109,16 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   road. Drag to move, drag the white handle to turn; `Shift` moves or turns all of that kind in the layout.
 - Form: position, heading, scale, model, collision (none, box, wall along it, knocked about), layouts it is in.
   **Find one in the list** searches by name.
-- Curved objects (tyre walls, fences, anything with copies): nodes and handles like a road; **Copies** with spacing,
+- Tyre walls: `tyres` (how many high, 1 to 10; none: 3), `protector` (`{side: left|right|both, colour: white|black|yellow|blue, tyres}`;
+  sides as seen going along the curve; its `tyres`: so many high only, along the wall's foot; none: all, over the top).
+- Loose tyres: model `tyre`, `collision: dynamic`; `tyres`: how many on one another, each its own physics object.
+- Curved objects (tyre walls, fences, a building whose catalogue `fits` has `bend`, as `grandstand_steps`; a bent model is longer (x) than deep (z), its
+  front the right-hand side going along): nodes and handles like a road; **Copies** with spacing,
   rows, and **Fit** (upright copies along it, or bent along it).
 - **Marker boards**: their **Text** is drawn on the card (`|` for a second line); empty uses the name
   (`BOARD_PIT` says PIT).
-- **Light poles**: lit at night or not; reset to their series' strength, reach and colour.
+- **Light poles**: while they are worked on the map is at night, the ground lit as the lamps in the layout light it (View, Night, in Light poles:
+  off). Lit at night or not; reset to their series' strength, reach and colour.
 - Cones and boards are a layout's own and knockable; everything else is for every layout. The start gantry is in
   Grid timing & lines.
 - Models come from the editor's catalogue ([models/catalogue.json](models/catalogue.json)); trees live in
@@ -120,6 +128,9 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 
 - **Shown**: original heights, filtered ground, ground with edits, the edits, or what the filters removed; relief,
   height colours, contours, points.
+- **Change map** (on unless unticked): the picked brushed edit over the roads at its own cell, up orange, down blue, contour
+  lines with their heights (step by itself, or 1 cm to 1 m); with layer Edits and no brushed edit picked, the lines of all
+  the edits.
 - **Filters**: rules to tell ground from tree and roof tops, plus areas that are or are not ground.
 - **Edits** in order: Flat, Raise, Smooth areas, and the **Brush** (raise, lower, smooth, flatten; `Alt`-click picks
   the height). **Save terrain** (`Ctrl+S` in Terrain).
@@ -150,6 +161,9 @@ npm run build-track -- --project <folder> [--games ac,beamng,rf2] [--install] [-
 "Top Race Editor.exe" --build --project <folder> --games ac,beamng,rf2   # the released app; run it from bash, PowerShell does not wait
 ```
 
+Different tracks build at the same time (all a build makes is in its own track's `build/`); a second build of the same track is
+refused.
+
 A track's own CI downloads the editor's release zip (its workflow's `EDITOR_VERSION`) and runs that.
 
 ## Making a new track
@@ -157,7 +171,7 @@ A track's own CI downloads the editor's release zip (its workflow's `EDITOR_VERS
 **New Track** wizard: place (search or click; becomes the origin), area in metres, picture source (Esri free,
 Mapbox, Google) and sharpness, heights source (AWS Terrain Tiles free, Mapbox, Google) and spacing, optional
 OpenStreetMap buildings, name and folder. It estimates requests first. API keys are only for the map pictures and
-heights, kept on this computer (`%APPDATA%/top-race-editor/keys.json` or `TOP_RACE_KEYS`), never in a track. The new
+heights, kept on this computer (the editor's `build/editor/keys.json`; installed, `%APPDATA%/top-race-editor`; or `TOP_RACE_KEYS`), never in a track. The new
 track has terrain and no roads.
 
 ## Lights, screens and materials (hand-edited data)
@@ -165,6 +179,11 @@ track has terrain and no roads.
 - `materials.json`: `glow`, `glow_strength`, `night_only` make a material glow (AC writes a night
   `MATERIAL_ADJUSTMENT`; the glow covers the material's whole texture, so put only what should light on its own
   material). `targets.ac.night` sets AC values by night and by day. `covers_grass` keeps grass off.
+- `lights.json` `night`: `{"lights": [18, 12], "materials": [12, 2]}`: the sun's height in degrees the lamps and lamp glasses start
+  to come on at and are all on at, and the same for the materials' night response (AC; left out: all at once at 2).
+- AC's `[RAIN_FX]` in `source/track/extension/ext_config.ini`: rumbles' materials kept out of `PUDDLES_MATERIALS` (CSP puts a
+  listed rumble's puddles on its top); `PUDDLES_MESHES = ?_DIPS` for floor rumbles' dips, which the AC build makes a mesh of
+  their own (`<rumble>_DIPS`).
 - `lights.json` screens' `shows`: `start_board`, `session_times`, `hotlap_times`, `prices` (with `data`). AC draws
   them with scripts in [models/scripts](models/scripts); rF2 gets still pictures; BeamNG its own board.
 

@@ -40,7 +40,7 @@ opens the Velopark if it sits next to the editor; after that, the track you had 
 <details>
 <summary>Running it from its source instead</summary>
 
-With [Node.js](https://nodejs.org) 20 or later:
+With [Node.js](https://nodejs.org) 26 (the LTS) or later:
 
 ```sh
 npm install
@@ -93,6 +93,8 @@ together, the one nearest the cursor is taken.
   the bumps in red (up) and blue (down). The build moves the merged surface by them, so the paint, rumbles, objects
   and racing lines follow, in every game. They are saved with the track (`source/bumps.json`); **Clear All Bumps**
   takes them away.
+- **Banking** (in the road's form) leans a road to one side: add points along it, each so many degrees (up to 30) and
+  which side is lower; it eases from one to the next. The high edge stays on the ground and the low one goes down.
 - **Check Surface** (`C`) builds the ground where you're looking, as the build will, and rings any seam problem in
   red.
 
@@ -106,7 +108,9 @@ colour.
 
 **Paint Marks** (in Paint) holds paint that isn't along one road: start lines, the grid's boxes and the pit
 boxes' marks, and lines across a road. **Paint Round** paints round a layout's grid slots or pit boxes as they
-stand.
+stand. Tick **Number each** to paint each one's number in front of it too, read by the driver in it; **Only Number** adds
+the numbers to boxes already painted. A number is one mark: move or turn it as any other, its number and height in its
+form.
 
 A paint mark is a curve, like a tyre wall: drag its nodes and handles, `A` adds a node, `S` smooths it. To paint one,
 **Place** and drag from its start to its end, then click on to carry it on; drag again for a new one. A node dragged
@@ -178,11 +182,25 @@ scale and its layouts.
 **To find one**, pick it on the map, or open **Find one in the list** and search by its name. The list stays shut
 until you need it, so what you picked has the room.
 
+**Light poles** are placed at night: while you work on them the map goes dark, and the ground is lit as the lamps of
+the layout light it (the buildings' and the track's other lamps too), so you see what the poles reach as you move
+them, turn them or change their lights. A pole picked has a dashed line round what it lights up by itself. Lamps cast
+no shadows here and the ground is taken as level, so it is close to the game, not the same. **View**, _Night, in Light
+poles_, turns it off.
+
 **Marker boards** say whatever you type in their **Text**, drawn as large as fits the card (`|` starts a second
 line). Left empty, a board says what its name does: `BOARD_PIT` says PIT.
 
-**Tyre walls and fences** are curves: drag their nodes and handles like a road's, `A` adds a node, and `S` smooths
+**Tyre walls, fences, low walls and grandstands** are curves: drag their nodes and handles like a road's, `A` adds a node, and `S` smooths
 it. The build lays the stacks or panels along the curve.
+
+A **tyre wall** has two settings of its own. **Tyres** is how many tyres high its stacks are (1 to 10; what is hit is as
+high). **Protector** hangs a sheet (white, black, yellow or blue) over its left side, its right side or both, as seen going from its
+first node to its last; the map shows it as a line along that side. **Covers** is how many tyres high it is: all of them
+(over the top), or fewer, a low strip along the wall's foot, its top tyres left bare. It wraps round the end stacks.
+
+A **Loose tyre**, among the tyre walls' models, lies by itself and a car knocks it about; its **Tyres** is how many stand
+on one another, each knocked by itself (in Assetto Corsa and rFactor 2; BeamNG leaves them out for now).
 
 ## The terrain
 
@@ -195,6 +213,9 @@ measured, the ground once trees and roofs are filtered out, the ground with your
   whatever the filters find.
 - **Edits** change the ground, each over the ones before it: **Flat**, **Raise** and **Smooth** areas, and the
   **Brush** (raise, lower, smooth, or flatten to a height; `Alt`-click takes the height under the cursor).
+- **Change map**: the brushed edit you have picked, drawn over the roads in its own detail as you paint. Orange is where it
+  raises the ground, blue where it lowers it, with contour lines at their heights (as far apart as suits the change, or
+  every 1 cm to 1 m). What it adds under the cursor is with the other heights, in **At the mouse**.
 - **Save terrain** (or `Ctrl`+`S` while in Terrain) keeps the terrain; the next build starts from it.
 
 **Ground** chooses the picture the games show on the ground: **The photo** (the satellite picture as it is) or

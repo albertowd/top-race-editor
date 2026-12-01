@@ -1162,7 +1162,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const boards: Board[] = [];
 		for (const ob of objects) {
 			const meta = cat[ob.model];
-			if (!meta) continue;
+			// (a loose tyre: no prop of its own in the level yet)
+			if (!meta || meta.kind === "tyres") continue;
 			const parts = await loadTemplate(src, meta);
 			const m = placeMatrix(ob.x, ob.y, ob.z, ob.heading);
 			const at = (V: Float64Array, k: number): V3 => {

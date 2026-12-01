@@ -1,5 +1,5 @@
 import { DEFAULT_MATERIAL } from "../domain/constants";
-import type { Road, Side, TextureMap } from "../domain/types";
+import type { Road, Side, TextureMap, Vec2 } from "../domain/types";
 import { geo, lookup } from "../geometry/roads";
 import { useEditor, useEditorShallow, useEditorState } from "../store/EditorContext";
 import { ExportName, Group, NumberField, type Options, Row, SelectField } from "./fields";
@@ -42,6 +42,44 @@ export function MeshCheck({ name }: Readonly<{ name: string }>) {
 				{text}
 			</span>
 		</Row>
+	);
+}
+
+/** How a road is banked along it: its points (how far along, degrees, lower on which side), one more where asked, each taken out. */
+function BankRows({ road, length, set }: Readonly<{ road: Road; length: number; set: (banks: Vec2[] | undefined) => void }>) {
+	const banks = road.banks ?? [];
+	const put = (next: Vec2[]) => set(next.length ? next.slice().sort((a, b) => a[0] - b[0]) : undefined);
+	const change = (i: number, b: Vec2) => put(banks.map((was, j) => (j === i ? b : was)));
+	const add = () => {
+		const last = banks.at(-1);
+		put([...banks, last ? [Math.min(last[0] + 10, length), last[1]] : [0, 0]]);
+	};
+	return (
+		<details className="export">
+			<summary>Banking{banks.length ? ` (${banks.length} points)` : ""}</summary>
+			{banks.map((b, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a point is its place in the list
+				<Row key={i} label={i ? "" : "At m, °"}>
+					<NumberField
+						label={`Bank ${i + 1}: metres along`}
+						step={1}
+						value={b[0]}
+						onCommit={(v) => v != null && change(i, [Math.min(Math.max(v, 0), length), b[1]])}
+					/>
+					<NumberField label={`Bank ${i + 1}: degrees`} step={0.5} value={b[1]} onCommit={(v) => v != null && Math.abs(v) <= 30 && change(i, [b[0], v])} />
+					<button type="button" className="small" title="Take this point out" onClick={() => put(banks.filter((_, j) => j !== i))}>
+						Remove
+					</button>
+				</Row>
+			))}
+			<button type="button" className="small" onClick={add}>
+				Add a Point
+			</button>
+			<p className="hint">
+				Degrees across the road, eased from point to point: + lower on its left (L), − lower on its right (R). Its high edge stays at the ground&apos;s height;
+				the ground beside its low edge eases down to it. The map shows it while Bumps is on.
+			</p>
+		</details>
 	);
 }
 
@@ -156,6 +194,18 @@ export function RoadForm() {
 							: "Leaves / joins: the roads this one forks off and merges into (its ends on their centre lines)."}
 					</p>
 				</>
+			)}
+			{road.along ? null : (
+				<BankRows
+					road={road}
+					length={o?.length ?? 0}
+					set={(banks) =>
+						set((x) => {
+							if (banks) x.banks = banks;
+							else delete x.banks;
+						})
+					}
+				/>
 			)}
 			<ExportName value={road.name} onCommit={ed.rename} />
 		</Group>

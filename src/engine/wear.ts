@@ -16,6 +16,10 @@ export const RUBBER_LIFT = 0.009;
 export const PAINT_WORN = {
 	white: { material: "PaintWhite", picture: "PaintWhite_worn.png", rgb: [198, 198, 192] },
 	yellow: { material: "PaintYellow", picture: "PaintYellow_worn.png", rgb: [212, 168, 40] },
+	// (a repair strip: old concrete, flush with the road)
+	concrete: { material: "PaintConcrete", picture: "PaintConcrete_worn.png", rgb: [150, 132, 118] },
+	// (a number on a white square: about the road's own grey)
+	black: { material: "PaintBlack", picture: "PaintBlack_worn.png", rgb: [58, 56, 54] },
 } as const;
 /** Whether a picture is the paint's (one of PAINT_WORN's). */
 export const isPaintPicture = (name: string): boolean => Object.values(PAINT_WORN).some((p) => p.picture.toLowerCase() === name.toLowerCase());
@@ -172,6 +176,8 @@ export async function giveMaterial(
 
 /** the paint's materials' diffuse: less than the library's old paint's (0.55), never glaring */
 export const PAINT_DIFFUSE = 0.42;
+/** a repair strip's: about the road's (0.2), so it is only as much lighter than it as its picture is */
+export const CONCRETE_DIFFUSE = 0.22;
 /** The rubber's light in AC: the road's (the library's tarmac: ambient and diffuse 0.2, its specular 0.4 and its exponent 25 times its maps' 0.22), so a mark
  * only darkens the road's colour and keeps its sheen as it is. Shinier than the road, smooth over it, it shows the sun as oil does; matt, it blots the road's
  * sheen out. */

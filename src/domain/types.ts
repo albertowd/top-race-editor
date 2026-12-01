@@ -25,7 +25,8 @@ export interface CurveNode {
 	joint?: Joint;
 }
 
-export type LineColour = "white" | "yellow";
+/** a line's colour; concrete (a paint mark's only): a repair strip of it, worn flush with the road; black (a paint mark's only): a number on a white square */
+export type LineColour = "white" | "yellow" | "concrete" | "black";
 export type LineStyle = "solid" | "dotted";
 
 /** A painted line along a road's edge, from / to metres along the road (to: null for its end). */
@@ -98,6 +99,8 @@ export interface Road {
 	ease?: number;
 	/** a run-off's width along its road: [s, width] */
 	profile?: Vec2[];
+	/** how it is banked along it: [s, degrees], + lower on its left, - on its right, eased from point to point (none: flat across) */
+	banks?: Vec2[];
 	/** the roads it leaves and joins (a branch) */
 	joins?: (string | null)[];
 	start_left?: Vec2;
@@ -127,7 +130,7 @@ export const NO_SELECTION: Selection = Object.freeze({ r: -1, n: -1, line: -1, k
 
 export type Mode = "select" | "add" | "new" | "measure" | "place" | "bumps";
 
-export type LayerName = "sat" | "ctx" | "draw" | "wire" | "lines" | "kerbs" | "names" | "surface" | "objects";
+export type LayerName = "sat" | "ctx" | "draw" | "wire" | "lines" | "kerbs" | "names" | "surface" | "objects" | "night";
 export type Layers = Record<LayerName, boolean>;
 
 /** A box in the world: x and z, from and to. */
@@ -201,6 +204,13 @@ export type WallNode = Pick<CurveNode, "p" | "in" | "out" | "corner">;
 /** How copies of a model go along a curve: upright, turned along it (place), or the model bent along it (bend). */
 export type ObjectFit = "place" | "bend";
 
+/** A tyre wall's protector: a sheet over one side of it or both, its top with it; tyres: so many of them high only, along the wall's foot. */
+export interface Protector {
+	side: "left" | "right" | "both";
+	colour: "white" | "black" | "yellow" | "blue";
+	tyres?: number;
+}
+
 /** What a car hits of an object: nothing; a box round it (static); it, knocked about (dynamic, as AC's cones); along a curve of them, a band (wall). */
 export type ObjectCollision = "none" | "static" | "dynamic" | "wall" | "model";
 
@@ -224,6 +234,10 @@ export interface PlacedObject {
 	/** its model's lights not as their series are (off, or their strength, colour, range their own), by each light's place among its model's lights
 	 * (engine/lightoptions.ts) */
 	lights?: LightOptions;
+	/** a tyre stack's: how many tyres high (none: as its model is) */
+	tyres?: number;
+	/** a tyre wall's rubber protector: the side of it it hangs over (as seen going along its curve), its colour */
+	protector?: Protector;
 	/** a board's: what its card says, drawn as large as fits it (none: what its name says, BOARD_PIT_2 says PIT) */
 	text?: string;
 }
@@ -240,6 +254,10 @@ export interface PaintMark {
 	style: LineStyle;
 	dash?: number;
 	gap?: number;
+	/** a number painted in its line's place (a grid slot's, a pit box's): its digits size metres high round the line's middle, read along it from its first node
+	 * to its last, its width their strokes' */
+	number?: number;
+	size?: number;
 }
 
 /** A layout's models (the track file's `layouts`): their names in the order a game loads them, and the layout it was made from (its AC files and its own model

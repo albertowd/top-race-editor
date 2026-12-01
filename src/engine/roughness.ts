@@ -27,6 +27,9 @@ const EASE = 1;
 const SOFT = 0.5;
 /** metres a cell of the rows' index is */
 const CELL = 4;
+/** metres past a banked road's low edge its slope goes on (its rumble), and metres more the ground eases back to its own height over */
+const BANK_ON = 1.4;
+const BANK_EASE = 6;
 /** metres from a point of the roughness map it counts; how much it may scale the roughness, at least and at most */
 const MAP_REACH = 6;
 const MAP_LEAST = 0.3;
@@ -102,6 +105,21 @@ interface Row {
 	wr: number;
 	k: number;
 	end: -1 | 0 | 1;
+	/** its slope across (the tangent of its bank: + lower on its left); whether its road is banked at all */
+	bank: number;
+	banked: boolean;
+}
+
+/** A road's bank (degrees, + lower on its left) how far along it: its points', eased from one to the next; as its first before it, as its last after. */
+export function bankAt(banks: readonly (readonly number[])[] | undefined, s: number): number {
+	const p = [...(banks ?? [])].sort((a, b) => (a[0] as number) - (b[0] as number)) as [number, number][];
+	const i = p.findIndex((q) => q[0] > s);
+	if (i < 0) return p.at(-1)?.[1] ?? 0;
+	const b = p[i] as [number, number];
+	const a = p[i - 1];
+	if (!a) return b[1];
+	const t = (s - a[0]) / Math.max(b[0] - a[0], 1e-9);
+	return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t);
 }
 
 /** Which open end of its road the k-th of its rows is at (last: the last row's k): -1 its first, unless joined there; 1 its last, unless joined there; else 0. */
@@ -130,6 +148,7 @@ function rowsOf(road: RoadDesc, place: number): Row[] {
 		return j;
 	};
 	const joins = (road as { joins?: (string | null)[] }).joins ?? [];
+	const banked = !!road.banks?.length;
 	return pick.map((i, k) => {
 		const a = along(i, -BEND);
 		const b = along(i, BEND);
@@ -150,6 +169,8 @@ function rowsOf(road: RoadDesc, place: number): Row[] {
 			// (the turn from a to b over the way between: its cross product's sine over the length)
 			k: ds > 1e-6 ? (ta[0] * tb[1] - ta[1] * tb[0]) / ds : 0,
 			end: endOf(k, pick.length - 1, joins),
+			bank: banked ? Math.tan((bankAt(road.banks, f.at[i] as number) * Math.PI) / 180) : 0,
+			banked,
 		} satisfies Row;
 	});
 }
@@ -202,13 +223,33 @@ function onEarlier(rows: Row[], cells: Map<string, number[]>, row: Row): boolean
 	return nearestByRoad(rows, cells, row.x, row.z, row.road).some((i) => placed(rows[i] as Row, row.x, row.z).past === 0);
 }
 
+/** How far the banked roads near (x, z) lower the floor there: each from its high edge down to its low one, on past it under its rumble, easing back to the
+ * ground's own height. A road not banked has no say: one running into a banked road, or a strip beside it, goes with it. */
+function bankedDown(near: { r: Row; o: number; out: number; past: number }[]): number {
+	let sum = 0;
+	let weights = 0;
+	const on = near.filter((p) => p.r.banked && p.past < BANK_ON + BANK_EASE);
+	const least = Math.min(...on.map((p) => p.out));
+	for (const { r, o, out, past } of on) {
+		const t = Math.min(1, Math.max(0, (past - BANK_ON) / BANK_EASE));
+		const mask = 1 - t * t * (3 - 2 * t);
+		// (from its high edge: none there nor past it)
+		const from = r.bank > 0 ? o + r.wr : r.wl - o;
+		const down = Math.abs(r.bank) * Math.min(r.wl + r.wr + BANK_ON, Math.max(0, from));
+		const weight = Math.exp(-(out - least) / SOFT);
+		sum += weight * mask * down;
+		weights += weight;
+	}
+	return weights > 0 ? sum / weights : 0;
+}
+
 /** The roughness of the roads described (run-offs left out: they go with their road), in metres at (x, z); null where the track has none. */
 export function roughnessOf(roads: RoadDesc[], s: SurfaceRoughness | undefined): ((x: number, z: number) => number) | null {
 	const waves = (s?.waves ?? 0) / 1000;
 	const bumps = (s?.bumps ?? 0) / 1000;
 	const ripple = (s?.ripple ?? 0) / 1000;
 	const camber = (s?.camber ?? 0) / 1000;
-	if (!(waves || bumps || ripple || camber)) return null;
+	if (!(waves || bumps || ripple || camber) && !roads.some((r) => r.banks?.some((b) => b[1]))) return null;
 	const seed = s?.seed ?? 1;
 	const rough = mapOf(s?.map);
 	const order = priority(Object.fromEntries(roads.map((r) => [r.name, r])));
@@ -219,12 +260,10 @@ export function roughnessOf(roads: RoadDesc[], s: SurfaceRoughness | undefined):
 	const cells = cellsOf(rows);
 	return (x, z) => {
 		// (the roads near it, each by its nearest row, the further in it the more it counts)
-		const near = nearestByRoad(rows, cells, x, z).flatMap((i) => {
-			const r = rows[i] as Row;
-			const p = placed(r, x, z);
-			return p.past < EASE ? [{ r, ...p }] : [];
-		});
-		if (!near.length) return 0;
+		const about = nearestByRoad(rows, cells, x, z).map((i) => ({ r: rows[i] as Row, ...placed(rows[i] as Row, x, z) }));
+		const tilt = bankedDown(about);
+		const near = about.filter((p) => p.past < EASE);
+		if (!near.length) return tilt ? -tilt : 0;
 		const least = Math.min(...near.map((p) => p.out));
 		// (as rough here as the videos say: the bumps and ripple by it, the long waves by its square root)
 		const k = rough(x, z);
@@ -247,6 +286,6 @@ export function roughnessOf(roads: RoadDesc[], s: SurfaceRoughness | undefined):
 			sum += weight * mask * (n - down);
 			weights += weight;
 		}
-		return weights > 0 ? sum / weights : 0;
+		return (weights > 0 ? sum / weights : 0) - tilt;
 	};
 }

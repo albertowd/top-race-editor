@@ -222,6 +222,8 @@ export function fakeEngine(roads: Road[] = threeRoads()): FakeEngine {
 					return { ok: true, trees: fe.trees };
 				}
 				return { trees: fe.trees };
+			case "/api/lights":
+				return { series: { "Pole flood beams": { colour: [1, 0.93, 0.82], strength: 1.69, range: 125, spot: 170 } }, lights: [] };
 			case "/api/objects/catalogue":
 				return {
 					models: {

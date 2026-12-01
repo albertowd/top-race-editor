@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { LineColour, TrackObjects, Vec2 } from "../domain/types";
-import { type BoxPaint, BRACKET_ARM, isPaint, type LineUp, type LineUpKind, PAINT_PREFIX, paintAt } from "../editing/lineup";
+import { BOX_NUMBER, type BoxNumber, type BoxPaint, BRACKET_ARM, isPaint, type LineUp, type LineUpKind, PAINT_PREFIX, paintAt } from "../editing/lineup";
 import { useEditor, useEditorShallow } from "../store/EditorContext";
 import { Group, NumberField, Row, Segmented } from "./fields";
 
@@ -71,6 +71,18 @@ function liningNote({
 	return `For every layout (paint is the track's): replaces the ${what} paint laid out before where these boxes go${here}${round}; the paint elsewhere is kept. The positions are the layout's own (Grid, timing & lines).`;
 }
 
+/** A box's number's: how high its digits are, how far in front of the box. */
+function NumberFields({ number, set }: Readonly<{ number: BoxNumber; set: (n: BoxNumber) => void }>) {
+	return (
+		<>
+			<NumberField label="Numbers' height" value={number.size} onCommit={(v) => v != null && v > 0 && set({ ...number, size: v })} />
+			<span>m high,</span>
+			<NumberField label="Metres from the box's front to its number" value={number.gap} onCommit={(v) => v != null && v >= 0 && set({ ...number, gap: v })} />
+			<span>m ahead</span>
+		</>
+	);
+}
+
 /** The paint of each box laid out: its shape, its size, a bracket's ends, its lines' width and colour. */
 function BoxRows({ box, setBox }: Readonly<{ box: BoxPaint; setBox: (patch: Partial<BoxPaint>) => void }>) {
 	return (
@@ -118,6 +130,13 @@ function BoxRows({ box, setBox }: Readonly<{ box: BoxPaint; setBox: (patch: Part
 					}
 					onChange={(colour) => setBox({ colour })}
 				/>
+			</Row>
+			<Row label="Numbers">
+				<label title="Each one's number, from 1, painted in front of it">
+					<input type="checkbox" checked={!!box.number} onChange={(e) => setBox({ number: e.target.checked ? BOX_NUMBER : undefined })} />
+					<span>Number each</span>
+				</label>
+				{box.number ? <NumberFields number={box.number} set={(number) => setBox({ number })} /> : null}
 			</Row>
 		</>
 	);
@@ -229,6 +248,11 @@ export function LiningPanel({ paint = false }: Readonly<{ paint?: boolean }>) {
 				{isPaint(kind) && own.length ? (
 					<button type="button" onClick={() => ed.paintRoundSpots()}>
 						Paint Round {layout}'s {own.length}
+					</button>
+				) : null}
+				{isPaint(kind) && box?.number && own.length ? (
+					<button type="button" title="Only the numbers, in front of the boxes painted there before" onClick={() => ed.paintRoundSpots(true)}>
+						Only Number {layout}'s {own.length}
 					</button>
 				) : null}
 			</div>

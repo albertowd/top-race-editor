@@ -9,39 +9,42 @@
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/react": "^16.3.3",
 		"@testing-library/user-event": "^14.6.13",
-		"@types/node": "^26.6.7",
-		"@types/react": "^19.3.1",
+		"@types/node": "^26.6.11",
+		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.0",
 		"@vitest/coverage-v8": "^5.1.1",
 		"clipper2-js": "^1.2.4",
 		"electron": "45.5.0",
 		"electron-builder": "^26.18.0",
-		"immer": "^11.2.10",
+		"immer": "^11.2.14",
 		"jiti": "^2.7.0",
-		"jsdom": "^29.1.1",
+		"jsdom": "^31.0.1",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"triangle-wasm": "^1.0.0",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.8",
+		"vite": "^8.4.0",
 		"vitest": "^5.1.1",
 		"zustand": "^5.1.0"
 	},
 	"engines": {
-		"node": ">=20"
+		"node": ">=26"
 	},
 	"main": "desktop/main.mjs",
 	"name": "top-race-editor",
 	"private": true,
 	"scripts": {
 		"build": "tsc -p tsconfig.json && vite build",
-		"build-track": "npm run build && node desktop/launch.mjs --build",
+		"build-track": "npm run typecheck && node desktop/launch.mjs --build",
 		"check": "npm run typecheck && npm run lint && npm run test",
-		"desktop": "npm run build && node desktop/launch.mjs",
+		"desktop": "npm run typecheck && node desktop/launch.mjs",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
+		"model:hotlap-building": "jiti scripts/hotlap-building.ts",
 		"model:south-warehouse": "jiti scripts/south-warehouse.ts",
+		"model:taruma": "jiti scripts/taruma.ts",
+		"model:tyre-walls": "jiti scripts/tyre-walls.ts",
 		"package": "npm run build && electron-builder --win --x64 --publish never",
 		"pictures": "node scripts/model-pictures.mjs",
 		"sonar": "npm run test:coverage && node scripts/sonar-reports.mjs && docker compose --profile scan run --rm scanner",
@@ -54,5 +57,5 @@
 		"typecheck": "tsc -p tsconfig.json"
 	},
 	"type": "module",
-	"version": "0.1.1"
+	"version": "0.2.0"
 }

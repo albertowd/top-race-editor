@@ -489,6 +489,36 @@ describe("the objects panel", () => {
 		await userEvent.click(screen.getByLabelText(/closed/));
 		await userEvent.selectOptions(screen.getByLabelText("Collision"), "none");
 		expect(ed.get().objects?.objects[0]).toMatchObject({ closed: true, collision: "none" });
+		// (a tyre wall's stacks' height: as its model is, none kept; and its protector)
+		const tyres = screen.getByLabelText("Tyres high");
+		await userEvent.clear(tyres);
+		await userEvent.type(tyres, "5{Enter}");
+		expect(ed.get().objects?.objects[0].tyres).toBe(5);
+		expect(screen.getByText("high (1 m)")).toBeInTheDocument();
+		await userEvent.clear(tyres);
+		await userEvent.type(tyres, "99{Enter}");
+		expect(ed.get().objects?.objects[0].tyres).toBe(10);
+		await userEvent.clear(tyres);
+		await userEvent.type(tyres, "3{Enter}");
+		expect(ed.get().objects?.objects[0].tyres).toBeUndefined();
+		expect(screen.queryByLabelText("Protector colour")).toBeNull();
+		await userEvent.selectOptions(screen.getByLabelText("Protector"), "left");
+		expect(ed.get().objects?.objects[0].protector).toEqual({ side: "left", colour: "white" });
+		await userEvent.selectOptions(screen.getByLabelText("Protector colour"), "black");
+		await userEvent.selectOptions(screen.getByLabelText("Protector"), "both");
+		expect(ed.get().objects?.objects[0].protector).toEqual({ side: "both", colour: "black" });
+		// (so many tyres high only: as many as the wall has, or more, the whole of it)
+		const covers = screen.getByLabelText("Protector tyres high");
+		expect(screen.getByText("tyres: all, over the top")).toBeInTheDocument();
+		await userEvent.clear(covers);
+		await userEvent.type(covers, "2{Enter}");
+		expect(ed.get().objects?.objects[0].protector).toEqual({ side: "both", colour: "black", tyres: 2 });
+		expect(screen.getByText("tyres, along its foot")).toBeInTheDocument();
+		await userEvent.clear(covers);
+		await userEvent.type(covers, "8{Enter}");
+		expect(ed.get().objects?.objects[0].protector).toEqual({ side: "both", colour: "black" });
+		await userEvent.selectOptions(screen.getByLabelText("Protector"), "none");
+		expect(ed.get().objects?.objects[0].protector).toBeUndefined();
 		act(() => ed.selectObject({ kind: "marks", i: 0, j: -1 }));
 		expect(screen.getByRole("heading")).toHaveTextContent("Paint mark 1 of 1");
 		expect(screen.getByText(/2 nodes, 4 m long/)).toBeInTheDocument();

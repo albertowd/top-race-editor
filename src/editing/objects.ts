@@ -619,7 +619,10 @@ const PREFIX: Partial<Record<ModelKind, string>> = {
 	poles: "POLE_",
 	tyres: "TYRES_",
 };
-const prefixOf = (kind: ModelKind, model: string) => PREFIX[kind] ?? `${model.toUpperCase()}_`;
+const prefixOf = (kind: ModelKind, model: string) => (loose(model) ? null : PREFIX[kind]) ?? `${model.toUpperCase()}_`;
+
+/** Whether a tyre stands loose (a model of its kind knocked about unless said otherwise). */
+const loose = (model: string) => kindOfModel(model) === "tyres" && modelInfo(model)?.collision?.[0] === "dynamic";
 
 /** What a new one of a kind is hit as: a cone or a board knocked about; one tyre stack a box; the rest not. */
 const COLLISION: Partial<Record<ModelKind, ObjectCollision>> = { cones: "dynamic", boards: "dynamic", tyres: "static" };
@@ -635,6 +638,9 @@ function collisionFor(it: PlacedObject): ObjectCollision {
 
 /** The kinds a new node is added to with one of them picked: those laid along a curve. */
 export const CURVED_KINDS: ReadonlySet<ModelKind> = new Set(["tyres", "fences"]);
+
+/** Whether a model may be laid along a curve: one of those kinds, or one its catalogue has bent along one (a grandstand, a wall). */
+export const laidAlong = (model: string): boolean => CURVED_KINDS.has(kindOfModel(model)) || !!modelInfo(model)?.fits?.includes("bend");
 
 function median(v: number[]): number {
 	const s = [...v].sort((a, b) => a - b);
@@ -681,7 +687,8 @@ function addModelAt(o: TrackObjects, layout: string, kind: ModelKind, [x, z]: Ve
 		if (isCurve(w)) {
 			w.closed ??= false;
 			w.rows ??= 1;
-			w.fit ??= "place";
+			// (a building or the like laid along a curve is bent along it)
+			w.fit ??= CURVED_KINDS.has(kind) ? "place" : "bend";
 			delete w.heading;
 		}
 		return { kind, i: extra.within, j };
@@ -692,7 +699,7 @@ function addModelAt(o: TrackObjects, layout: string, kind: ModelKind, [x, z]: Ve
 		model,
 		curve: [{ p: [x, z], in: [0, 0], out: [0, 0] }],
 		heading: wrap(heading),
-		collision: COLLISION[kind] ?? "none",
+		collision: loose(model) ? "dynamic" : (COLLISION[kind] ?? "none"),
 	};
 	if (kind === "tyres") {
 		const walls = o.objects.filter((t) => kindOfModel(t.model) === "tyres" && t.spacing);

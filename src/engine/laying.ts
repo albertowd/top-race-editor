@@ -35,6 +35,17 @@ export interface PlacedObject {
 	scale?: [number, number, number];
 	/** its lights not as their series are (lightoptions.ts) */
 	lights?: LightOptions;
+	/** how many a stack's model is high (tyres; none: as its model is) */
+	tyres?: number;
+	/** the sheet over a tyre wall: over which side of it (as seen going along its curve), its colour */
+	protector?: Protector;
+}
+
+/** A tyre wall's protector: the side it hangs over (its top with it), its colour; tyres: so many of them high only, along the wall's foot. */
+export interface Protector {
+	side: "left" | "right" | "both";
+	colour: "white" | "black" | "yellow" | "blue";
+	tyres?: number;
 }
 
 /** A place a copy stands: x, z, heading. */
@@ -105,6 +116,67 @@ export function wallStacks(w: PlacedObject & { spacing?: number }): Place[] {
 
 /** Where an object's copies stand ('place'): as a tyre wall's stacks, no farther apart than its spacing (its model's depth unless it says). */
 export const objectPlaces = (o: PlacedObject, size: number[]): Place[] => wallStacks({ ...o, spacing: o.spacing || (size[2] as number) });
+
+/** The pieces of a part (its faces that share a point, one piece): each face's piece, and each piece's lowest point. */
+function piecesOf(p: TemplatePart): { of: (face: number) => number; low: Map<number, number> } {
+	const parent = Int32Array.from({ length: p.V.length / 11 }, (_, i) => i);
+	const root = (a: number): number => {
+		let r = a;
+		while (parent[r] !== r) {
+			parent[r] = parent[parent[r] as number] as number;
+			r = parent[r] as number;
+		}
+		return r;
+	};
+	for (let f = 0; f < p.F.length; f += 3) for (const k of [1, 2]) parent[root(p.F[f + k] as number)] = root(p.F[f] as number);
+	const low = new Map<number, number>();
+	for (let v = 0; v < parent.length; v++) {
+		const r = root(v);
+		low.set(r, Math.min(low.get(r) ?? Infinity, p.V[v * 11 + 1] as number));
+	}
+	return { of: (face) => root(p.F[face] as number), low };
+}
+
+/** metres a tyre's lowest point may be under where its place in the stack starts */
+const STACK_SLACK = 0.004;
+
+/** A stack's model so many high: its top one on top, the others under it those of the model in turn, each a pitch up from the one before. As it is where it is
+ * no stack, or as high as its model is. */
+export function stacked(meta: CatalogueModel, template: TemplatePart[], tyres: number | undefined): { parts: TemplatePart[]; size: number[] } {
+	const st = meta.stack;
+	const n = Math.max(Math.trunc(tyres ?? st?.count ?? 1), 1);
+	if (!st || n === st.count) return { parts: template, size: meta.size };
+	const parts = template.map((p) => {
+		const pieces = piecesOf(p);
+		const placeOf = (face: number) => {
+			const at = Math.floor(((pieces.low.get(pieces.of(face)) ?? 0) + STACK_SLACK) / st.pitch);
+			return Math.min(Math.max(at, 0), st.count - 1);
+		};
+		const V: number[] = [];
+		const F: number[] = [];
+		for (let i = 0; i < n; i++) {
+			const from = i === n - 1 ? st.count - 1 : i % Math.max(st.count - 1, 1);
+			const up = (i - from) * st.pitch;
+			const at = new Map<number, number>();
+			for (let f = 0; f < p.F.length; f += 3) {
+				if (placeOf(f) !== from) continue;
+				for (const k of [0, 1, 2]) {
+					const v = p.F[f + k] as number;
+					let j = at.get(v);
+					if (j === undefined) {
+						j = V.length / 11;
+						at.set(v, j);
+						for (let q = 0; q < 11; q++) V.push((p.V[v * 11 + q] as number) + (q === 1 ? up : 0));
+					}
+					F.push(j);
+				}
+			}
+		}
+		return { ...p, V: Float64Array.from(V), F: Int32Array.from(F) };
+	});
+	const [x, y, z] = meta.size as [number, number, number];
+	return { parts, size: [x, y + (n - st.count) * st.pitch, z] };
+}
 
 /** An object's model as it lays it (place_objects.shaped): scaled (its normals and tangents kept square to it) and, bent along a curve, turned so its length
  * lies along it (a model wider than deep, as a fence panel). */
@@ -293,7 +365,7 @@ export function objectPlaced(o: PlacedObject, parts: TemplatePart[], places: Pla
 
 /** An object's model bent along its curve ('bend'; place_objects.object_bent): as many copies end to end as fit it whole, each stretched to fill its share, its
  * points across it out to its right, on the floor there. */
-export function objectBent(o: PlacedObject, parts: TemplatePart[], size: number[], floor: Floor): TemplatePart[] {
+export function objectBent(o: PlacedObject, parts: TemplatePart[], size: number[], floor: Floor, footing?: "front"): TemplatePart[] {
 	const { P, s } = curveOf(o);
 	const T = gradient2(P).map(([a, b]) => {
 		const m = Math.max(Math.hypot(a as number, b as number), 1e-12);
@@ -311,6 +383,9 @@ export function objectBent(o: PlacedObject, parts: TemplatePart[], size: number[
 			z0 = Math.min(z0, p.V[i] as number);
 			z1 = Math.max(z1, p.V[i] as number);
 		}
+	// (its front, turned along the curve: the least across)
+	let front = Infinity;
+	for (const p of vis) for (let i = 0; i < p.V.length; i += 11) front = Math.min(front, p.V[i] as number);
 	const Lm = Math.max(z1 - z0, 1e-6);
 	const L = s.at(-1) as number;
 	const n = Math.max(roundEven(L / Lm), 1);
@@ -328,6 +403,7 @@ export function objectBent(o: PlacedObject, parts: TemplatePart[], size: number[
 		rows: Math.max(Math.trunc(o.rows ?? 1), 1),
 		across: o.spacing || (size[0] as number),
 		floor,
+		...(footing === "front" ? { front } : {}),
 	};
 	return vis.map((p) => bentPart(bend, p));
 }
@@ -348,6 +424,8 @@ interface Bend {
 	rows: number;
 	across: number;
 	floor: Floor;
+	/** how far across its front is: all of it stands on the ground there (none: each point on the ground under it) */
+	front?: number;
 }
 
 /** A part's copies bent along the curve, row after row, end to end along each. */
@@ -381,7 +459,8 @@ function bentCopy(b: Bend, p: TemplatePart, V: Float64Array, first: number, r: n
 		for (let j = 0; j < 11; j++) V[d + j] = p.V[o0 + j] as number;
 		V[d] = interp(at, s, b.px) + rx * off;
 		V[d + 2] = interp(at, s, b.pz) + rz * off;
-		V[d + 1] = b.floor(V[d] as number, V[d + 2] as number) + (p.V[o0 + 1] as number) - b.sink;
+		const under = b.front === undefined ? off : b.front + r * b.across;
+		V[d + 1] = b.floor(interp(at, s, b.px) + rx * under, interp(at, s, b.pz) + rz * under) + (p.V[o0 + 1] as number) - b.sink;
 		for (const [ia, ib] of [
 			[3, 5],
 			[8, 10],
@@ -392,6 +471,223 @@ function bentCopy(b: Bend, p: TemplatePart, V: Float64Array, first: number, r: n
 			V[d + ib] = rz * va + fz * vb;
 		}
 	}
+}
+
+/** The way along a line at each of its points (a ring's round from the point before its first to the one after its last, each point once, its last joined to
+ * its first). */
+function waysAlong(line: number[][], ring: boolean): number[][] {
+	const n = line.length;
+	const ways = ring
+		? line.map((_, j) => {
+				const a = line[(j + n - 1) % n] as number[];
+				const b = line[(j + 1) % n] as number[];
+				return [(b[0] as number) - (a[0] as number), (b[1] as number) - (a[1] as number)];
+			})
+		: gradient2(line);
+	return ways.map(([a, b]) => {
+		const m = Math.max(Math.hypot(a as number, b as number), 1e-12);
+		return [(a as number) / m, (b as number) / m];
+	});
+}
+
+/** metres a protector hangs off the tyres */
+const SHEET_OFF = 0.02;
+/** metres its top stands over the tyres besides, so its edge clears their shoulders */
+const SHEET_CROWN = 0.01;
+/** metres over the ground its foot hangs */
+const SHEET_FOOT = 0.02;
+/** metres it is drawn in between two stacks, half way from one to the next */
+const SHEET_SLACK = 0.024;
+/** points of it from one stack to the next */
+const SHEET_STEPS = 4;
+/** how far round its end stacks it wraps (degrees), and the points it does it by */
+const SHEET_WRAP = 150;
+const SHEET_TURN = 15;
+/** metres of it, along a wall and up it, its picture covers */
+const SHEET_TILE = 2;
+
+/** A protector's section from its foot up (out from the middle of the stacks, up): over the top to their middle; or (cover: how high it is) so high only, its
+ * edge turned in to the tyres. half: from their middle to their edge; high: their top. */
+function sheetSection(half: number, high: number, cover: number | null): [number, number][] {
+	const out = half + SHEET_OFF;
+	if (cover !== null)
+		return [
+			[out, SHEET_FOOT],
+			[out, cover],
+			[half - 0.03, cover + 0.004],
+		];
+	return [
+		[out, SHEET_FOOT],
+		[out, high],
+		[half - 0.04, high + SHEET_OFF + SHEET_CROWN],
+		[0, high + SHEET_OFF + SHEET_CROWN],
+	];
+}
+
+/** Where a protector's section stands along a wall: the middle of its stacks there, the way along, metres along it, and how far it is drawn in (and by how much
+ * that grows along the way). */
+interface SheetStation {
+	x: number;
+	z: number;
+	t: [number, number];
+	along: number;
+	slack: number;
+	grows: number;
+}
+
+/** A protector's stations from stack to stack of a row, drawn in between them (a ring's last joined to its first, so not given twice). */
+function sheetAlong(line: number[][], ways: number[][], ring: boolean): SheetStation[] {
+	const stations: SheetStation[] = [];
+	let along = 0;
+	const n = line.length;
+	const spans = ring ? n : n - 1;
+	for (let i = 0; i < spans; i++) {
+		const [a, b] = [line[i], line[(i + 1) % n]] as [[number, number], [number, number]];
+		const [ta, tb] = [ways[i], ways[(i + 1) % n]] as [[number, number], [number, number]];
+		const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		const steps = SHEET_STEPS + (!ring && i === spans - 1 ? 1 : 0);
+		for (let k = 0; k < steps; k++) {
+			const f = k / SHEET_STEPS;
+			const way = [ta[0] + (tb[0] - ta[0]) * f, ta[1] + (tb[1] - ta[1]) * f] as [number, number];
+			const m = Math.max(Math.hypot(...way), 1e-12);
+			stations.push({
+				x: a[0] + (b[0] - a[0]) * f,
+				z: a[1] + (b[1] - a[1]) * f,
+				t: [way[0] / m, way[1] / m],
+				along: along + long * f,
+				slack: (SHEET_SLACK * (1 - Math.cos(2 * Math.PI * f))) / 2,
+				grows: ((SHEET_SLACK * Math.PI) / Math.max(long, 1e-6)) * Math.sin(2 * Math.PI * f),
+			});
+		}
+		along += long;
+	}
+	return stations;
+}
+
+/** A protector's stations round an end stack's far side, from the row on: turned about the stack's middle, so many degrees; spin: 1 or -1, the way it turns. */
+function sheetRound(s: SheetStation, spin: number, round: number, metres: number): SheetStation[] {
+	const all: SheetStation[] = [];
+	for (let d = SHEET_TURN; d <= round; d += SHEET_TURN) {
+		const r = (d * Math.PI) / 180;
+		const [c, w] = [Math.cos(r), spin * Math.sin(r)];
+		all.push({ ...s, t: [c * s.t[0] - w * s.t[1], c * s.t[1] + w * s.t[0]], along: s.along + metres * r, slack: 0, grows: 0 });
+	}
+	return all;
+}
+
+/** The sheet over a tyre wall, or so many of its tyres high along its foot: along its outermost rows, wrapped round their end stacks; its points and faces, of
+ * its colour's material (sheet: the protector's parts); none over one stack alone. pitch: metres from a tyre to the next up. */
+export function protectorSheet(
+	o: PlacedObject,
+	stacks: Place[],
+	size: number[],
+	floor: Floor,
+	sheet: TemplatePart[] | undefined,
+	pitch: number,
+): TemplatePart | null {
+	const asked = o.protector;
+	const made = asked && sheet?.find((p) => p.part === asked.colour);
+	const rows = Math.max(Math.trunc(o.rows ?? 1), 1);
+	const line = stacks.slice(0, Math.trunc(stacks.length / rows)).map(([x, z]) => [x, z]) as [number, number][];
+	if (!asked || !made || line.length < 2) return null;
+	const ring = !!o.closed && line.length > 2;
+	const t = waysAlong(line, ring) as [number, number][];
+	const half = (size[0] as number) / 2;
+	const high = (size[1] as number) - (SINKS[o.model] ?? 0);
+	const cover = asked.tyres !== undefined && asked.tyres * pitch < high - pitch / 2 ? asked.tyres * pitch : null;
+	const wide = (rows - 1) * (o.spacing ?? SPACING);
+	const section = sheetSection(half, high, cover);
+	const V: number[] = [];
+	const F: number[] = [];
+	const rowAt = (off: number) =>
+		line.map(([x, z], i): [number, number] => {
+			const [a, b] = t[i] as [number, number];
+			return [x + b * off, z - a * off];
+		});
+	for (const sign of [-1, 1] as const) {
+		if (asked.side === (sign < 0 ? "right" : "left")) continue;
+		let stations = sheetAlong(rowAt(sign < 0 ? 0 : wide), t, ring);
+		if (!ring) {
+			const round = asked.side === "both" || rows > 1 ? 90 : SHEET_WRAP;
+			const metres = half + SHEET_OFF;
+			const [from, to] = [stations[0] as SheetStation, stations[stations.length - 1] as SheetStation];
+			stations = [...sheetRound(from, -sign, round, -metres).reverse(), ...stations, ...sheetRound(to, sign, round, metres)];
+		}
+		sweep(V, F, section, stations, sign, half, ring, floor);
+	}
+	// (over the rows between the outermost ones)
+	if (asked.side === "both" && cover === null && wide > 0) {
+		const first = V.length / 11;
+		const y = high + SHEET_OFF + SHEET_CROWN;
+		const [near, far] = [rowAt(0), rowAt(wide)];
+		let along = 0;
+		line.forEach((p, i) => {
+			const [a, b] = t[i] as [number, number];
+			const was = line[i - 1];
+			if (was) along += Math.hypot(p[0] - was[0], p[1] - was[1]);
+			for (const [[x, z], v] of [
+				[near[i], 0],
+				[far[i], wide],
+			] as [[number, number], number][])
+				V.push(x, floor(x, z) + y, z, 0, 1, 0, along / SHEET_TILE, -(y + v) / SHEET_TILE, a, 0, b);
+		});
+		strips(V, F, first, line.length, ring);
+	}
+	return { ...made, part: "protector", V: Float64Array.from(V), F: Int32Array.from(F) };
+}
+
+/** A protector's section swept along its stations onto V and F; sign: -1 out to their left, 1 to their right. */
+function sweep(V: number[], F: number[], section: [number, number][], stations: SheetStation[], sign: -1 | 1, half: number, ring: boolean, floor: Floor) {
+	let up = SHEET_FOOT;
+	for (let k = 1; k < section.length; k++) {
+		const [ra, ya] = section[k - 1] as [number, number];
+		const [rb, yb] = section[k] as [number, number];
+		const len = Math.hypot(rb - ra, yb - ya);
+		const [no, ny] = [(yb - ya) / len, (ra - rb) / len];
+		const first = V.length / 11;
+		for (const s of stations) {
+			const [a, b] = s.t;
+			const ground = floor(s.x, s.z);
+			// (its slack turns its face a little along the way)
+			const lean = s.grows * no;
+			const m = Math.hypot(1, lean);
+			const n = [(sign * b * no + a * lean) / m, ny / m, (-sign * a * no + b * lean) / m] as const;
+			for (const [r, y, v] of [
+				[ra, ya, up],
+				[rb, yb, up + len],
+			] as const) {
+				const off = sign * (r > half - 0.035 ? r - s.slack : r);
+				V.push(s.x + b * off, ground + y, s.z - a * off, ...n, s.along / SHEET_TILE, -v / SHEET_TILE, a, 0, b);
+			}
+		}
+		strips(V, F, first, stations.length, ring);
+		up += len;
+	}
+}
+
+/** The faces of a strip of n pairs of points from first on (a ring's: its last to its first). */
+function strips(V: number[], F: number[], first: number, n: number, ring: boolean) {
+	for (let j = 0; j < (ring ? n : n - 1); j++) {
+		const q = first + j * 2;
+		const r = first + ((j + 1) % n) * 2;
+		for (const [a, b, c] of [
+			[q, r, r + 1],
+			[q, r + 1, q + 1],
+		] as const) {
+			// (round an end's middle: no face where its points meet)
+			const meet = (i: number, j: number) => [0, 1, 2].every((k) => Math.abs((V[i * 11 + k] as number) - (V[j * 11 + k] as number)) < 1e-9);
+			if (!meet(a, b) && !meet(b, c) && !meet(a, c)) F.push(...facing(V, a, b, c));
+		}
+	}
+}
+
+/** A triangle of points (eleven numbers each) turned to face as its first one's normal does. */
+function facing(V: number[], a: number, b: number, c: number): [number, number, number] {
+	const at = (i: number, k: number) => V[i * 11 + k] as number;
+	const u = [0, 1, 2].map((k) => at(b, k) - at(a, k)) as [number, number, number];
+	const v = [0, 1, 2].map((k) => at(c, k) - at(a, k)) as [number, number, number];
+	const out = (u[1] * v[2] - u[2] * v[1]) * at(a, 3) + (u[2] * v[0] - u[0] * v[2]) * at(a, 4) + (u[0] * v[1] - u[1] * v[0]) * at(a, 5);
+	return out < 0 ? [a, c, b] : [a, b, c];
 }
 
 /** A wall's collision: one closed solid round its stacks (from half out of the outermost rows on one side to half out of them on the other), from WALL_DOWN
@@ -411,18 +707,7 @@ export function wallBand(w: PlacedObject, stacks: Place[], half: number, high: n
 	} else line = first.map(([x, z]) => [x, z]);
 	const ring = !!w.closed && line.length > 2;
 	const n = line.length;
-	// (the way along at each point: a ring's round from the point before its first to the one after its last, each point once, its last joined to its first)
-	const ways = ring
-		? line.map((_, j) => {
-				const a = line[(j + n - 1) % n] as number[];
-				const b = line[(j + 1) % n] as number[];
-				return [(b[0] as number) - (a[0] as number), (b[1] as number) - (a[1] as number)];
-			})
-		: gradient2(line);
-	const t = ways.map(([a, b]) => {
-		const m = Math.max(Math.hypot(a as number, b as number), 1e-12);
-		return [(a as number) / m, (b as number) / m];
-	});
+	const t = waysAlong(line, ring);
 	const sp = w.spacing ?? SPACING;
 	const P: number[] = [];
 	const F: number[] = [];
@@ -493,13 +778,16 @@ export interface LaidObject {
 	wall?: { P: Float64Array; F: Int32Array };
 	/** a static one's boxes, each eight points (x, y, z) in the world */
 	boxes?: number[][];
+	/** as it is scaled (its lights where its scaled model has them) */
+	scale?: [number, number, number];
 	/** its lights not as their series are (lightoptions.ts) */
 	lights?: LightOptions;
 }
 
-/** An object laid on the floor (place_objects.objects' game-neutral part). */
-export function layObject(o: PlacedObject, meta: CatalogueModel, template: TemplatePart[], floor: Floor): LaidObject {
-	const { parts, size } = shaped(o, template, meta.size);
+/** An object laid on the floor (place_objects.objects' game-neutral part); sheet: the protector's parts, for a tyre wall's that has one. */
+export function layObject(o: PlacedObject, meta: CatalogueModel, template: TemplatePart[], floor: Floor, sheet?: TemplatePart[]): LaidObject {
+	const stack = stacked(meta, template, o.tyres);
+	const { parts, size } = shaped(o, stack.parts, stack.size);
 	const single = o.curve.length === 1;
 	const coll = o.collision || "none";
 	const places: Place[] = single
@@ -514,10 +802,13 @@ export function layObject(o: PlacedObject, meta: CatalogueModel, template: Templ
 		size,
 		parts: [],
 		...(o.lights ? { lights: o.lights } : {}),
+		...(o.scale ? { scale: o.scale } : {}),
 	};
 	if (coll === "dynamic" && single) return out;
-	const laid = o.fit === "bend" && !single ? objectBent(o, parts, size, floor) : objectPlaced(o, parts, places, floor);
+	const laid = o.fit === "bend" && !single ? objectBent(o, parts, size, floor, meta.footing) : objectPlaced(o, parts, places, floor);
 	out.parts = laid.map((p) => ({ ...p, lod: meta.lods?.[p.part] ?? meta.draw }));
+	const over = meta.stack ? protectorSheet({ ...o, spacing: o.spacing || (size[2] as number) }, places, size, floor, sheet, meta.stack.pitch) : null;
+	if (over) out.parts.push({ ...over, lod: meta.draw });
 	if (coll === "wall" && !single) out.wall = wallBand(o, places, (size[0] as number) / 2, (size[1] as number) + COLLISION_OVER, floor);
 	else if (coll === "static" || coll === "wall") out.boxes = staticBoxes(parts, places, floor);
 	return out;

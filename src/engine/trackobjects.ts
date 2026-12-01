@@ -341,7 +341,9 @@ function writeLaid(o: LaidObject, w: Writing, lightsOf: (model: string) => Model
 	if (o.wall) solid.push(o.places.map(([x, z]) => [x, z]));
 	for (const b of o.boxes ?? []) solid.push([0, 1, 5, 4].map((i) => [b[i * 3] as number, b[i * 3 + 2] as number]));
 	// (its model's lights as it has them: those it has off out, its own values with the rest)
-	const lights = objectLit(lightsOf(o.model) ?? [], o.lights);
+	const sc = o.scale ?? [1, 1, 1];
+	const scaled = (L: ModelLight): ModelLight => ({ ...L, at: L.at.map((v, k) => v * (sc[k] ?? 1)) as ModelLight["at"] });
+	const lights = objectLit(lightsOf(o.model) ?? [], o.lights).map(scaled);
 	if (lights.length) for (const q of o.places) lit.push([lights, q]);
 }
 

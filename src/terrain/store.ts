@@ -30,6 +30,10 @@ export interface Show {
 	why: Record<string, boolean>;
 	/** the picture of the ground round the track, under the rest */
 	picture: boolean;
+	/** the change worked on shown as a map of its own over the roads (the brushed edit picked, at its own cell; the edits, where they are the layer shown) */
+	changeMap: boolean;
+	/** metres between its contour lines (0: chosen by how much is changed) */
+	changeStep: number;
 	/** shown in the other categories too */
 	everywhere: boolean;
 }
@@ -141,6 +145,8 @@ export function createTerrain(api: TerrainApi, options: TerrainOptions = {}) {
 			points: false,
 			why: Object.fromEntries(Object.keys(WHY_COLOURS).map((k) => [k, true])),
 			picture: true,
+			changeMap: true,
+			changeStep: 0,
 			everywhere: false,
 		},
 		tool: "select",

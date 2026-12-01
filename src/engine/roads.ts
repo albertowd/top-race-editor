@@ -49,6 +49,8 @@ export interface RoadDesc {
 	along?: { road: string; side: "left" | "right"; from: number; to: number };
 	width?: number;
 	profile?: number[][];
+	/** how it is banked along it: [s, degrees], + lower on its left */
+	banks?: number[][];
 	ease?: number;
 	joins?: (string | null)[];
 }

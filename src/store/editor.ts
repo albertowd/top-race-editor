@@ -34,7 +34,19 @@ import { addNode, addProfilePoint, autoHandles, newRoad, reverseRoad, snapEnds a
 import { joinNearest as joinEnds, renameInJoints, touch, unjoin as unjoinEnds } from "../editing/joints";
 import { addLayout, removeLayout, renameLayout } from "../editing/layouts";
 import { FORK, keepPitOn, lineFromRoads, MERGE, pitFromRoads } from "../editing/lines";
-import { type BoxPaint, boxMarks, isPaint, type LineUp, type LineUpKind, lastPaintNumber, lineUp, PAINT_PREFIX, paintAt } from "../editing/lineup";
+import {
+	type BoxPaint,
+	boxMarks,
+	boxNumbers,
+	isPaint,
+	type LineUp,
+	type LineUpKind,
+	lastPaintNumber,
+	lineUp,
+	NUMBER_PREFIX,
+	PAINT_PREFIX,
+	paintAt,
+} from "../editing/lineup";
 import { markThrough, rubberWidth } from "../editing/marks";
 import {
 	addObject,
@@ -813,8 +825,19 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 	}
 
 	/** The category worked on: the tools it lacks put down, what it cannot pick let go, what it places chosen. */
+	/** The track's lights read again (source/lights.json, which its tools and people change), for the track seen at night. */
+	async function readLights() {
+		try {
+			const { series, lights } = await api.lights();
+			set({ lightSeries: series, standingLights: lights });
+		} catch {
+			// (as they were read with the catalogue)
+		}
+	}
+
 	function setFocus(focus: Category) {
 		const s = get();
+		if (focus === "poles" && s.focus !== "poles") void readLights();
 		const c = CATEGORIES[focus];
 		const sel =
 			c.roads === "none"
@@ -1026,20 +1049,23 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		const { a, b } = lines[kind];
 		const spots = a && b ? lineUp(plans[kind], a, b) : [];
 		const box = plans[kind].box;
-		return { spots, marks: isPaint(kind) && box ? boxMarks(spots, box, PAINT_PREFIX[kind]) : [] };
+		if (!isPaint(kind) || !box) return { spots, marks: [] };
+		return { spots, marks: [...boxMarks(spots, box, PAINT_PREFIX[kind]), ...boxNumbers(spots, box, PAINT_PREFIX[kind])] };
 	}
 
 	/** A box of a paint kind painted round each spot: the paint of that kind laid out before there gone (elsewhere kept: another layout's grid on another
-	 * straight), the new marks numbered on from the highest kept. */
-	function repaint(kind: "gridPaint" | "pitPaint", spots: readonly Spot[], box: BoxPaint) {
+	 * straight), the new marks numbered on from the highest kept; numbersOnly: the boxes' numbers alone, the boxes' own paint as it is. */
+	function repaint(kind: "gridPaint" | "pitPaint", spots: readonly Spot[], box: BoxPaint, numbersOnly = false) {
 		const prefix = PAINT_PREFIX[kind];
 		let made = 0;
 		let replaced = 0;
 		changeObjects((d) => {
-			const gone = new Set(paintAt(d.marks, spots, box, prefix).map((m) => m.name));
+			const there = paintAt(d.marks, spots, box, prefix).filter((m) => !numbersOnly || m.number !== undefined);
+			const gone = new Set(there.map((m) => m.name));
 			replaced = gone.size;
 			const kept = d.marks.filter((m) => !gone.has(m.name));
-			const marks = boxMarks(spots, box, prefix, lastPaintNumber(kept, prefix));
+			const boxes = numbersOnly ? [] : boxMarks(spots, box, prefix, lastPaintNumber(kept, prefix));
+			const marks = [...boxes, ...boxNumbers(spots, box, prefix, lastPaintNumber(kept, prefix + NUMBER_PREFIX))];
 			made = marks.length;
 			d.marks = [...kept, ...castDraft(marks)];
 		}, "marks");
@@ -1073,14 +1099,15 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		status(`${spots.length} ${kind === "grid" ? "grid slots" : "pit boxes"} laid out on ${s.layout}; not saved yet`);
 	}
 
-	/** The paint (the kind laid out's) round each of the layout's own grid slots or pit boxes, as they are. */
-	function paintRoundSpots() {
+	/** The paint (the kind laid out's) round each of the layout's own grid slots or pit boxes, as they are; numbersOnly: only their numbers, in front of the
+	 * boxes painted there before. */
+	function paintRoundSpots(numbersOnly = false) {
 		const s = get();
 		const { kind, plans } = s.lining;
 		const box = plans[kind].box;
 		const spots = s.objects?.layouts[s.layout]?.[kind === "pitPaint" ? "pits" : "grid"];
 		if (!isPaint(kind) || !box || !spots?.length) return;
-		repaint(kind, spots, box);
+		repaint(kind, spots, box, numbersOnly);
 	}
 
 	// ---------------------------------------------------------------- nodes and roads

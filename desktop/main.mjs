@@ -10,43 +10,32 @@
 //   npm run build-track -- --project <folder> [...]
 //                                             a saved track built for the games with no window shown, its log
 //                                             printed (desktop/buildcli.mjs: its options); for a CI tool
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, BrowserWindow, dialog, Menu, MessageChannelMain, net, protocol, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, net, protocol, shell } from "electron";
 import { buildArgs, engineCaller, runBuild, USAGE, UsageError } from "./buildcli.mjs";
+import instances from "./instances.cjs";
+import opened from "./opened.cjs";
+
+const { firstTrack, heldBy, holdOwn, home, isTrack, namedTrack, ownDir, TRACK_FILE } = instances;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
-/** the built page: beside the app when packaged, else this folder's */
-const DIST = app.isPackaged ? join(process.resourcesPath, "dist") : join(ROOT, "dist");
+/** this app's own folder, held for it by what started it (launch.mjs), with the page built for it */
+const OWN = process.env.TOP_RACE_OWN ? resolve(process.env.TOP_RACE_OWN) : null;
+/** the built page: beside the app when packaged, else its own, else this folder's */
+const DIST = app.isPackaged ? join(process.resourcesPath, "dist") : OWN ? join(OWN, "page") : join(ROOT, "dist");
 const BACKGROUND = "#1c1c1e";
 /** the app's own pages (the built page), served by the app itself */
 const APP = "app://top-race";
-const TRACK_FILE = join("tools", "reference", "track.json");
+/** where the wizard's keys and the tracks opened before are kept */
+const HOME = home(ROOT, app.isPackaged);
 
 let quitting = false;
 
-/** Where the app keeps what it keeps on this computer (the wizard's keys, the tracks opened before). */
-function appData() {
-	const keys = process.env.TOP_RACE_KEYS;
-	if (keys) return dirname(keys);
-	if (process.platform === "win32" && process.env.APPDATA) return join(process.env.APPDATA, "top-race-editor");
-	return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "top-race-editor");
-}
-
-const isTrack = (f) => !!f && existsSync(join(f, TRACK_FILE));
-
-/** The track opened last (the engine window keeps them, the last first), if it is still there. */
-function lastTrack() {
-	try {
-		const recent = JSON.parse(readFileSync(join(appData(), "recent.json"), "utf-8"));
-		return recent.find((f) => typeof f === "string" && isTrack(f)) ?? null;
-	} catch {
-		return null;
-	}
-}
+const slashes = (p) => p.split(sep).join("/");
 
 /** The arguments given the app (after main.mjs, or the packaged app's own). */
 function givenArgs() {
@@ -55,16 +44,6 @@ function givenArgs() {
 
 /** Built from the command line (--build): no window but the engine's. */
 const BUILD = givenArgs().includes("--build");
-
-/** The track to open: the one named (--project), else the one opened last, else the Velopark next to the editor. */
-function firstTrack() {
-	const given = givenArgs();
-	const i = given.indexOf("--project");
-	const named = i >= 0 ? given[i + 1] : given.find((a) => a.startsWith("--project="))?.slice("--project=".length);
-	if (named) return resolve(named);
-	const velopark = join(ROOT, "..", "kart-velopark");
-	return lastTrack() ?? (isTrack(velopark) ? resolve(velopark) : null);
-}
 
 function menu() {
 	const mac = process.platform === "darwin";
@@ -125,11 +104,44 @@ function serveApp() {
 	});
 }
 
+/** the editor's window */
+let editorWindow = null;
+/** The track open, taken by this app: its folder, the way to let it go. */
+let openTrack = null;
+
+/** The editor's window brought to the front (another app was asked for the track it has open). */
+function toFront() {
+	if (!editorWindow || editorWindow.isDestroyed()) return;
+	if (editorWindow.isMinimized()) editorWindow.restore();
+	// (Windows lets a program in the back only flash, unless its window is on top a moment)
+	editorWindow.setAlwaysOnTop(true);
+	editorWindow.show();
+	editorWindow.focus();
+	editorWindow.setAlwaysOnTop(false);
+}
+
+/** A track taken by this app, the one it had let go of: whether it was (not where another editor has it open; front: that one's window brought to the front). */
+async function takeTrack(folder, front = true) {
+	if (openTrack && opened.trackId(folder) === openTrack.id) return true;
+	const taken = await opened.take(folder, toFront);
+	if (!taken) {
+		if (front) await opened.isOpen(folder, { front: true });
+		return false;
+	}
+	void openTrack?.release();
+	openTrack = { ...taken, folder };
+	return true;
+}
+// (asked by the engine window alone: the track menu's and the wizard's tracks are opened there)
+const engineAsks = (e) => e.sender === engineWindow?.webContents;
+ipcMain.handle("take-track", (e, folder) => engineAsks(e) && takeTrack(String(folder)));
+ipcMain.handle("open-elsewhere", async (e, folder) => engineAsks(e) && opened.trackId(String(folder)) !== openTrack?.id && opened.isOpen(String(folder)));
+
 let engineWindow = null;
 let engineLoaded = null;
 
 /** The engine window: never shown; the engine's TypeScript, Node's files and the computer open to it; the track open handed to it. Made again if it goes, on
- * the track opened last. */
+ * the track open. */
 function startEngineWindow(project) {
 	engineWindow = new BrowserWindow({
 		show: false,
@@ -140,7 +152,7 @@ function startEngineWindow(project) {
 			contextIsolation: false,
 			sandbox: false,
 			backgroundThrottling: false,
-			additionalArguments: project ? [`--top-race-project=${project.split(sep).join("/")}`] : [],
+			additionalArguments: [`--top-race-home=${slashes(HOME)}`, ...(project ? [`--top-race-project=${slashes(project)}`] : [])],
 		},
 	});
 	engineWindow.webContents.on("render-process-gone", (_e, d) => {
@@ -153,7 +165,7 @@ function startEngineWindow(project) {
 		console.log(`[engine window] gone (${d.reason}): opened again`);
 		if (!quitting) {
 			engineWindow.destroy();
-			startEngineWindow(lastTrack() ?? project);
+			startEngineWindow(openTrack?.folder ?? project);
 			for (const w of BrowserWindow.getAllWindows()) if (w !== engineWindow) void connectEngine(w);
 		}
 	});
@@ -203,7 +215,7 @@ async function buildFromCli() {
 	let stop = false;
 	for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => (stop = true));
 	console.log(`building ${project} for ${asked.body.games.join(", ")}`);
-	const code = await runBuild(engineCaller(port2), project.split(sep).join("/"), asked.body, (l) => console.log(l), {
+	const code = await runBuild(engineCaller(port2), slashes(project), asked.body, (l) => console.log(l), {
 		stop: () => stop,
 	}).catch((e) => {
 		console.error(`the build failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -221,7 +233,12 @@ async function start() {
 		app.quit();
 		return;
 	}
-	const project = firstTrack();
+	const project = await firstTrack(givenArgs(), ROOT, HOME, opened.isOpen);
+	if (project && !(await takeTrack(project))) {
+		console.error(`${project} is open in the editor already: its window is brought to the front`);
+		app.exit(1);
+		return;
+	}
 	startEngineWindow(project);
 	const win = new BrowserWindow({
 		width: 1440,
@@ -238,6 +255,7 @@ async function start() {
 			preload: join(HERE, "preload.cjs"),
 		},
 	});
+	editorWindow = win;
 	win.once("ready-to-show", () => win.show());
 	// (closing the editor's window ends the app, its engine window too)
 	win.on("closed", () => app.quit());
@@ -278,20 +296,40 @@ async function start() {
 // (to drive it from outside, as its tests do: Chromium's debugging port)
 if (process.env.TOP_RACE_DEBUG_PORT) app.commandLine.appendSwitch("remote-debugging-port", process.env.TOP_RACE_DEBUG_PORT);
 
-// (as many apps at a time as are opened. Chromium's data folder is not shared between processes: the first app has the usual one, one opened while it runs a
-// folder of its own, removed as far as Chromium lets go of it when the app quits)
-if (!app.requestSingleInstanceLock()) {
-	const own = mkdtempSync(join(tmpdir(), "top-race-editor-"));
-	app.setPath("userData", own);
-	app.on("quit", () => {
+/** This app's own folder: the one it was started with; else one held in its track's build folder; else (no track, or its folder not to be written) a passing
+ * one, taken out when it quits as far as Chromium lets go of it. Its Chromium data is there: nothing is kept in the user's. */
+async function ownFolder() {
+	if (OWN) return OWN;
+	const track = BUILD ? namedTrack(givenArgs()) : await firstTrack(givenArgs(), ROOT, HOME, opened.isOpen);
+	if (isTrack(track)) {
 		try {
-			rmSync(own, { recursive: true, force: true, maxRetries: 3 });
+			const mine = holdOwn(ownDir(track), BUILD);
+			if (mine.held) {
+				console.error(heldBy(track, mine.held));
+				return null;
+			}
+			process.on("exit", () => mine.release());
+			return mine.folder;
+		} catch (e) {
+			console.log(`${ownDir(track)} cannot be written (${e.message}): a passing folder instead`);
+		}
+	}
+	const passing = mkdtempSync(join(tmpdir(), "top-race-editor-"));
+	process.on("exit", () => {
+		try {
+			rmSync(passing, { recursive: true, force: true, maxRetries: 3 });
 		} catch {
 			// (what Chromium still holds stays in the temp folder)
 		}
 	});
+	return passing;
 }
-app.whenReady().then(start);
+
+// (as many apps at a time as are opened, each with its own Chromium data)
+const own = await ownFolder();
+if (own === null) app.exit(1);
+else app.setPath("userData", join(own, "chromium"));
+if (own !== null) app.whenReady().then(start);
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
 	quitting = true;

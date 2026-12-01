@@ -340,10 +340,31 @@ interface Cutting {
 	pieces: Pt[][];
 }
 
+/** What of a geometry is in a rectangle (0: none could be had). Its quick clip, which trips on some slivers (a ring of three points, an exception of GEOS's):
+ * there the exact intersection. */
+function clipTo(g: Geos, geom: number, x0: number, z0: number, x1: number, z1: number): number {
+	try {
+		return g.GEOSClipByRect(geom, x0, z0, x1, z1);
+	} catch {
+		const corners: Pt[] = [
+			[x0, z0],
+			[x1, z0],
+			[x1, z1],
+			[x0, z1],
+		];
+		const rect = g.GEOSGeom_createPolygon(ringOf(g, corners), 0, 0);
+		try {
+			return g.GEOSIntersection(geom, rect);
+		} finally {
+			g.GEOSGeom_destroy(rect);
+		}
+	}
+}
+
 /** A cell's piece of a shape: its polygons; one with a hole, the cell cut in four again (CELL_SPLITS times at most). */
 function cutCell(c: Cutting, geom: number, cx: number, cz: number, size: number, depth: number): void {
 	const { g } = c;
-	const part = g.GEOSClipByRect(geom, cx, cz, cx + size, cz + size);
+	const part = clipTo(g, geom, cx, cz, cx + size, cz + size);
 	if (!part) return;
 	try {
 		if (g.GEOSisEmpty(part) === 1) return;
@@ -380,7 +401,7 @@ function halveCells(c: Cutting, geom: number, i0: number, j0: number, ni: number
 		[h, (across ? ni : nj) - h],
 	] as const) {
 		const [ia, ja, na, ma] = across ? [i0 + a, j0, n, nj] : [i0, j0 + a, ni, n];
-		const part = g.GEOSClipByRect(geom, ia * cell, ja * cell, (ia + na) * cell, (ja + ma) * cell);
+		const part = clipTo(g, geom, ia * cell, ja * cell, (ia + na) * cell, (ja + ma) * cell);
 		if (!part) continue;
 		try {
 			if (g.GEOSisEmpty(part) !== 1) halveCells(c, part, ia, ja, na, ma);

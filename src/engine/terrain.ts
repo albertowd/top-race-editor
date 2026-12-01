@@ -392,7 +392,7 @@ async function filtersOf(host: PlaceHost, project: string, doc: TerrainDoc, keep
 		memo.delete(at);
 		memo.set(at, got);
 	} else {
-		const cache = placeCache(host);
+		const cache = placeCache(host, project);
 		got = (async () => {
 			const had = await cache.get(key);
 			const kept = had ? unpackLayers(had) : null;

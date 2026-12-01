@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: "24"
+  # (the newest LTS there is)
+  NODE_VERSION: "lts/*"
 
 jobs:
   check:

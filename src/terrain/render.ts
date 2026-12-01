@@ -5,13 +5,13 @@ import type { Size, View } from "../canvas/viewport";
 import { toScreen, viewBox } from "../canvas/viewport";
 import type { Vec2 } from "../domain/types";
 import { gridBox } from "./codec";
+import { type Box, contourStep, contours, rangeOf } from "./contours";
 import { inRing } from "./rings";
 import type { Show, TerrainPick, TerrainState } from "./store";
 import { WHY_COLOURS } from "./store";
-import type { Grid, TerrainDoc } from "./types";
+import type { Grid, Raster, TerrainDoc } from "./types";
 
 type Ctx = CanvasRenderingContext2D;
-type Box = { xmin: number; zmin: number; xmax: number; zmax: number };
 
 /** the ground's colours, low to high */
 const RAMP: readonly [number, [number, number, number]][] = [
@@ -23,6 +23,12 @@ const RAMP: readonly [number, [number, number, number]][] = [
 ];
 const UP: [number, number, number] = [229, 72, 77];
 const DOWN: [number, number, number] = [59, 130, 246];
+/** a change's map: its colours up and down, metres of it shown as nothing, its picture's most points, the pixels between two labels of one line */
+const MAP_UP: [number, number, number] = [255, 122, 48];
+const MAP_DOWN: [number, number, number] = [64, 140, 255];
+const MAP_NONE = 0.002;
+const MAP_POINTS = 1_000_000;
+const LABEL_APART = 260;
 /** metres of change shown fully coloured, at least */
 const CHANGE_FULL = 0.25;
 const SUN: [number, number, number] = (() => {
@@ -200,6 +206,49 @@ class LayerImage {
 	}
 }
 
+/** A change (metres added) as a map of its own: its picture at its own cell, its contour lines where they are looked at. */
+export interface ChangeMap {
+	raster: Raster;
+	/** its picture (none: only its lines, the layer under shows it) */
+	canvas: HTMLCanvasElement | null;
+	/** cells of the raster a point of the picture is */
+	stride: number;
+	step: number;
+	lines: Map<number, number[]>;
+}
+
+/** What of the ground is being changed, as a map of its own: the brushed edit picked; else, where the edits are the layer shown, all of them (own: false, their
+ * picture is that layer's). */
+export function changeShown(s: Pick<TerrainState, "doc" | "pick" | "rasters" | "grids" | "show">): { raster: Raster; own: boolean } | null {
+	if (!s.show.changeMap) return null;
+	const e = s.pick?.kind === "edit" ? s.doc?.edits[s.pick.i] : undefined;
+	const r = e?.type === "raster" ? s.rasters[e.file] : undefined;
+	if (r) return { raster: r, own: true };
+	return s.show.layer === "change" && s.grids.change ? { raster: s.grids.change, own: false } : null;
+}
+
+/** A change's picture: orange up, blue down, clear where there is none; a point every stride of its cells. */
+function changePicture(r: Raster, most: number, stride: number): HTMLCanvasElement | null {
+	if (typeof document === "undefined") return null;
+	const w = Math.ceil(r.nx / stride);
+	const h = Math.ceil(r.nz / stride);
+	const c = document.createElement("canvas");
+	c.width = w;
+	c.height = h;
+	const g = c.getContext("2d");
+	if (!g) return null;
+	const data = g.createImageData(w, h);
+	for (let j = 0; j < h; j++)
+		for (let i = 0; i < w; i++) {
+			const y = r.v[j * stride * r.nx + i * stride];
+			if (Math.abs(y) < MAP_NONE) continue;
+			const t = Math.min(1, Math.abs(y) / most);
+			data.data.set([...(y > 0 ? MAP_UP : MAP_DOWN), Math.round(40 + 170 * t)], ((h - 1 - j) * w + (w - 1 - i)) * 4);
+		}
+	g.putImageData(data, 0, 0);
+	return c;
+}
+
 /** What the terrain's drawing keeps between frames: the layer's picture, the wide picture of the ground. */
 export class TerrainRenderCache {
 	private layer: LayerImage | null = null;
@@ -218,6 +267,37 @@ export class TerrainRenderCache {
 			this.layer.key = key;
 		} else if (touched) this.layer.repaint(touched);
 		return this.layer;
+	}
+
+	private change: ChangeMap | null = null;
+	private changePainted = "";
+	private changeKey = "";
+
+	/** The map of the change worked on (changeShown), its lines within a box; made again where it was painted, its lines where it is looked at elsewhere. */
+	changeMap(s: TerrainState, box: Box, ppm: number): ChangeMap | null {
+		const shown = changeShown(s);
+		if (!shown) return null;
+		const { raster: r, own } = shown;
+		const painted = `${own} ${s.painted}`;
+		const key = `${s.show.changeStep} ${ppm} ${box.xmin} ${box.zmin} ${box.xmax} ${box.zmax}`;
+		const was = this.change?.raster === r && this.changePainted === painted ? this.change : null;
+		if (was && this.changeKey === key) return was;
+		const { lo, hi } = rangeOf(r.v);
+		const most = Math.max(-lo, hi);
+		const stride = Math.max(1, Math.ceil(Math.sqrt((r.nx * r.nz) / MAP_POINTS)));
+		const step = s.show.changeStep || contourStep(most);
+		const picture = () => (own && most > 0 ? changePicture(r, most, stride) : null);
+		this.change = {
+			raster: r,
+			canvas: was ? was.canvas : picture(),
+			stride,
+			step,
+			// (no finer than two pixels a cell)
+			lines: most > 0 ? contours(r, step, box, Math.max(1, Math.floor(2 / (r.cell * ppm)))) : new Map(),
+		};
+		this.changePainted = painted;
+		this.changeKey = key;
+		return this.change;
 	}
 
 	pictureOf(url: string): HTMLImageElement | null {
@@ -287,13 +367,72 @@ function ringPath(g: Ctx, ring: readonly Vec2[], scr: (x: number, z: number) => 
 
 const samePick = (a: TerrainPick | null, kind: TerrainPick["kind"], i: number) => a?.kind === kind && a.i === i;
 
+/** The change worked on as a map of its own, over the roads: its picture, its contour lines (every fifth one wider), their heights on them. */
+function drawChange({ g, view, size, s, cache }: TerrainDraw) {
+	const m = cache.changeMap(s, viewBox(view, size, 4), view.ppm);
+	if (!m) return;
+	const { raster: r, canvas, stride, step, lines } = m;
+	g.save();
+	if (canvas) {
+		const c = r.cell * stride;
+		const [sx, sy] = toScreen(view, size, r.x0 + (canvas.width - 0.5) * c, r.z0 + (canvas.height - 0.5) * c);
+		g.globalAlpha = s.show.opacity;
+		g.imageSmoothingEnabled = true;
+		g.drawImage(canvas, sx, sy, canvas.width * c * view.ppm, canvas.height * c * view.ppm);
+		g.globalAlpha = 1;
+	}
+	for (const [k, pieces] of lines) {
+		g.beginPath();
+		for (let i = 0; i < pieces.length; i += 4) {
+			const [ax, ay] = toScreen(view, size, pieces[i], pieces[i + 1]);
+			const [bx, by] = toScreen(view, size, pieces[i + 2], pieces[i + 3]);
+			g.moveTo(ax, ay);
+			g.lineTo(bx, by);
+		}
+		g.strokeStyle = k > 0 ? "#ffe45c" : "#9fd0ff";
+		g.lineWidth = k % 5 === 0 ? 2 : 1;
+		g.stroke();
+	}
+	g.font = "11px system-ui, sans-serif";
+	g.textAlign = "center";
+	g.textBaseline = "middle";
+	const labels: Vec2[] = [];
+	for (const [k, pieces] of lines) drawLabels(g, view, size, pieces, changeLabel(k * step, step), labels);
+	g.restore();
+}
+
+/** A contour line's height as written on it, to as many decimals as its step has. */
+export function changeLabel(y: number, step: number): string {
+	const digits = [0, 1, 2].find((d) => Math.abs(step * 10 ** d - Math.round(step * 10 ** d)) < 1e-6) ?? 3;
+	return `${y > 0 ? "+" : ""}${y.toFixed(digits)}`;
+}
+
+/** A line's height written on it, where no other is near (labels: those written so far, its own put to them). */
+function drawLabels(g: Ctx, view: View, size: Size, pieces: readonly number[], text: string, labels: Vec2[]) {
+	const own: Vec2[] = [];
+	for (let i = 0; i < pieces.length; i += 4) {
+		const at = toScreen(view, size, pieces[i], pieces[i + 1]);
+		if (own.some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) < LABEL_APART)) continue;
+		if (labels.some((p) => Math.abs(p[0] - at[0]) < 44 && Math.abs(p[1] - at[1]) < 16)) continue;
+		own.push(at);
+		labels.push(at);
+		g.lineWidth = 3;
+		g.strokeStyle = "rgba(20,24,32,0.85)";
+		g.strokeText(text, at[0], at[1]);
+		g.fillStyle = "#ffffff";
+		g.fillText(text, at[0], at[1]);
+	}
+}
+
 /** The points, the rings, the ring being drawn, the brush: over the rest (drawn in pixels). */
-export function drawTerrainOver({ g, view, size, s, focused, mouse }: TerrainDraw) {
+export function drawTerrainOver(d: TerrainDraw) {
+	const { g, view, size, s, focused, mouse } = d;
 	const { doc, show, pick, points } = s;
 	if (!doc) return;
 	const scr = (x: number, z: number) => toScreen(view, size, x, z);
 	if (show.points && points && focused) drawPoints(g, view, size, s);
 	if (!focused) return;
+	drawChange(d);
 	g.save();
 	g.lineWidth = 1.5;
 	doc.filters.areas.forEach((a, i) => {

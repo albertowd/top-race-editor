@@ -9,11 +9,11 @@ import { builderOf, normalPath, type SystemHost, toolsOf } from "./build";
 import { loadBumps, saveBumps } from "./bumpsfile";
 import { trackContext } from "./context";
 import { acPictures, type PictureHost } from "./layoutmap";
-import { lightSeriesOf } from "./lightoptions";
+import { lightSeriesOf, standingLightsOf } from "./lightoptions";
 import { libraryOf } from "./materials";
 import type { Filler, MergeOptions } from "./merge";
 import { byCodePoint } from "./order";
-import type { HostFiles, PlaceHost } from "./placehost";
+import { type HostFiles, type PlaceHost, placeOf } from "./placehost";
 import { roadPreview, surfacePreview } from "./previews";
 import { Keys, type WizardHost } from "./providers";
 import { dumpPyJson, type PyJson, plain } from "./pyjson";
@@ -54,7 +54,9 @@ export interface ApiHost {
 	/** the new-track wizard's: the network, pictures decoded and made JPEG; the file its keys are kept in */
 	wizard?: { host: WizardHost; keys: string };
 	/** another track opened, where the engine keeps the track open (the desktop app's engine window) */
-	open?(folder: string): void;
+	open?(folder: string): void | Promise<void>;
+	/** whether another editor has a track open */
+	elsewhere?(folder: string): Promise<boolean>;
 	/** a triangulator on the engine's own thread (the far ground's) */
 	triangle?: () => Promise<Triangle>;
 	/** what makes the merge's outlines (the engine window's workers) */
@@ -253,11 +255,12 @@ const GET: Record<string, Route> = {
 		const here = s.project;
 		const recent = await recentFolders(files, host.recent);
 		const next = await foldersNextTo(files, here);
-		const out: { name: string; folder: string; open: boolean }[] = [];
+		const out: { name: string; folder: string; open: boolean; elsewhere?: boolean }[] = [];
 		for (const folder of [here, ...recent, ...next]) {
 			const t = await trackOf(files, folder);
 			if (t && !out.some((o) => same(o.folder, t.folder))) out.push({ ...t, open: same(t.folder, here) });
 		}
+		for (const t of out) if (!t.open && (await host.elsewhere?.(t.folder))) t.elsewhere = true;
 		return {
 			open: { name: settingsPaths(s).name, folder: here },
 			tracks: out,
@@ -321,7 +324,25 @@ const GET: Record<string, Route> = {
 		),
 		series: await lightSeriesOf(files, s.project),
 	}),
+	// (the light series as they are now, and the lights standing alone: what shows the track at night)
+	"/api/lights": async (files, s, _q, _b, host) => ({
+		series: await lightSeriesOf(files, s.project),
+		lights: await standingLights(files, s.project, host),
+	}),
 };
+
+/** The track's lights standing alone, each as high as it is over its ground (the terrain's; as it is where there is none to be had). */
+async function standingLights(files: HostFiles, project: string, host: ApiHost) {
+	const lights = await standingLightsOf(files, project);
+	if (!lights.length || !host.place) return lights;
+	try {
+		const { ground } = await placeOf(host.place, project);
+		const ys = ground.ys(lights.flatMap((l) => [l.at[0], l.at[2]]));
+		return lights.map((l, i) => ({ ...l, at: [l.at[0], l.at[1] - (ys[i] as number), l.at[2]] }));
+	} catch {
+		return lights;
+	}
+}
 
 /** A track's folder as it is kept: whole, its separators /, no . or .. (tracks.py's resolve). */
 const absolute = (p: string) => /^([A-Za-z]:)?[\\/]/.test(p);
@@ -353,8 +374,8 @@ const POST: Record<string, Route> = {
 		const folder = normalPath(given);
 		const t = await trackOf(files, folder);
 		if (!t) throw new Error(`${folder} has no track file (tools/reference/track.json)`);
+		await open(t.folder);
 		await remember(files, host.recent, t.folder);
-		open(t.folder);
 		return { ok: true, ...t };
 	},
 	// (the wizard's: a key kept or forgotten, a plan estimated, made, stopped)

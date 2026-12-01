@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# the editor's own, run from its source with no track open (desktop/instances.cjs): its page, its Chromium data, the wizard's keys
+/build/
 coverage/
 .scannerwork/
 *.tsbuildinfo

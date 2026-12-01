@@ -99,7 +99,7 @@ export function writeTrees(
 	let offFloor = 0;
 	const planted: TreesWritten["planted"] = [];
 	// (each square's parts, by part, in the order first planted; its walls, of their hulls' material)
-	const tiles = new Map<string, { at: [number, number]; parts: Map<string, { material: string; copies: Copy[] }> }>();
+	const tiles = new Map<string, { at: [number, number]; parts: Map<string, { material: string; from?: Kn5; copies: Copy[] }> }>();
 	const walls = new Map<string, { at: [number, number]; material: string; copies: Copy[] }>();
 	const lods = new Map<string, [number, number] | undefined>();
 	trees.forEach((t, i) => {
@@ -130,7 +130,7 @@ export function writeTrees(
 				walls.set(key, w);
 				continue;
 			}
-			const g = tile.parts.get(p.part) ?? { material: p.material, copies: [] };
+			const g = tile.parts.get(p.part) ?? { material: p.material, from: p.from, copies: [] };
 			g.copies.push([V, p.F]);
 			tile.parts.set(p.part, g);
 			if (!lods.has(p.part)) lods.set(p.part, meta.lods?.[p.part] ?? drawOf(meta.draw));
@@ -145,7 +145,9 @@ export function writeTrees(
 		for (const [part, g] of [...tile.parts].sort(([a], [b]) => byCodePoint(a, b)))
 			merged(g.copies).forEach(({ V, F }, i) => {
 				const name = `${TREE_PREFIX}${part.toUpperCase()}_${tx}_${tz}_${i}`;
-				k.root.children.push(objectNode(k, name, V, F, g.material, materials, { lod: lods.get(part) }));
+				// (a tree of its own materials: its model's with the others)
+				const from = g.from ? { ...materials, [`template:${part}`]: g.from } : materials;
+				k.root.children.push(objectNode(k, name, V, F, g.material, from, { lod: lods.get(part) }));
 				made++;
 			});
 	}

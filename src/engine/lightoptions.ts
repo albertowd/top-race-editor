@@ -27,6 +27,18 @@ export interface LightSeries {
 	sharpness?: number;
 	facing?: number[];
 	night_only?: boolean;
+	/** each game's own values */
+	targets?: { ac?: Record<string, unknown> };
+}
+
+/** A light of the track standing alone (source/lights.json's `lights`): where it is, the way it faces (none: its series'), its own values. */
+export interface StandingLight {
+	series: string;
+	at: [number, number, number];
+	facing?: [number, number, number];
+	strength?: number;
+	colour?: [number, number, number];
+	range?: number;
 }
 
 /** a series' strength and range where it does not say (the AC config's) */
@@ -156,4 +168,15 @@ export async function lightSeriesOf(
 	if (!(await files.exists(at))) return {};
 	const doc = JSON.parse(new TextDecoder().decode(await files.read(at))) as { series?: Record<string, LightSeries> };
 	return doc.series ?? {};
+}
+
+/** The track's lights standing alone (source/lights.json's `lights`), as plain numbers; none where it has no such file. */
+export async function standingLightsOf(
+	files: { exists(p: string): Promise<boolean>; read(p: string): Promise<Uint8Array> },
+	project: string,
+): Promise<StandingLight[]> {
+	const at = `${project}/source/lights.json`;
+	if (!(await files.exists(at))) return [];
+	const doc = JSON.parse(new TextDecoder().decode(await files.read(at))) as { lights?: StandingLight[] };
+	return doc.lights ?? [];
 }

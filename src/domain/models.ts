@@ -21,7 +21,20 @@ export interface ModelInfo {
 	top?: number;
 	/** a tree the track has placed that the catalogue has not (no pictures of it) */
 	track?: boolean;
+	/** a stack of things (tyres): how many its model is, metres from one to the next */
+	stack?: { count: number; pitch: number };
+	/** the collisions it may have */
+	collision?: readonly string[];
+	/** how it may be placed: one where clicked (place), panels along a curve (bend) */
+	fits?: readonly string[];
 }
+
+/** tyres a stack is high at most (the objects' file's) */
+export const TYRES_MAX = 10;
+
+/** How high a model stands (m), a stack so many tyres high. */
+export const heightOf = (m: Pick<ModelInfo, "size" | "stack">, tyres?: number): number =>
+	(m.size[1] as number) + (m.stack ? ((tyres ?? m.stack.count) - m.stack.count) * m.stack.pitch : 0);
 
 export const MODELS: readonly ModelInfo[] = catalogue.models;
 

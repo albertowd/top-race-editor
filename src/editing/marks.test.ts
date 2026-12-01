@@ -324,3 +324,29 @@ describe("a rubber mark", () => {
 		expect(none.rubber).toBeUndefined();
 	});
 });
+
+describe("a block of paint by a thin line", () => {
+	const line = (a: Vec2, b: Vec2, width: number): PaintMark => markThrough("M", [a, b], { width, colour: "white" });
+	// (a start line across, 2 m wide, and a lane's line along ending near its end)
+	const start = line([0, 0], [6, 0], 2);
+
+	it("is not joined to it, near as its end is", () => {
+		for (const off of [0, 0.05, 0.47]) {
+			const lane = line([0, -20], [0, -off], 0.12);
+			const chains = paintChains([start, lane]);
+			expect(chains).toHaveLength(2);
+			expect(chains.every((c) => !c.cuts?.length)).toBe(true);
+			expect(chains[0]?.points[0]).toEqual([0, 0]);
+		}
+	});
+
+	it("joins another only where their ends meet, not a metre off", () => {
+		expect(paintChains([start, line([6.05, 0], [12, 0], 2)])).toHaveLength(1);
+		expect(paintChains([start, line([6.8, 0], [12, 0], 2)])).toHaveLength(2);
+	});
+
+	it("leaves lines of like widths their seam", () => {
+		const chains = paintChains([line([0, 0], [6, 0], 0.15), line([6, 0], [6, 6], 0.1)]);
+		expect(chains.every((c) => c.cuts?.length === 1)).toBe(true);
+	});
+});

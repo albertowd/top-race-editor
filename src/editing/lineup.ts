@@ -3,7 +3,8 @@
 // its own: a box painted round each (paint marks, for every layout), apart from the layout's slots and boxes.
 
 import type { LineColour, PaintMark, Spot, Vec2 } from "../domain/types";
-import { markMiddle, markThrough } from "./marks";
+import { numberWidth } from "./digits";
+import { markMiddle, markThrough, NUMBER_SIZE } from "./marks";
 
 /** the grid's slots, the pit boxes (a layout's), or the paint of each (every layout's) */
 export type LineUpKind = "grid" | "pits" | "gridPaint" | "pitPaint";
@@ -22,7 +23,17 @@ export interface BoxPaint {
 	/** metres: its lines' width */
 	line: number;
 	colour: LineColour;
+	/** its place's number painted in front of it (none: not numbered) */
+	number?: BoxNumber;
 }
+
+/** A box's number: metres its digits are high, and from the box's front to them. */
+export interface BoxNumber {
+	size: number;
+	gap: number;
+}
+
+export const BOX_NUMBER: BoxNumber = { size: NUMBER_SIZE, gap: 0.2 };
 
 export interface LineUp {
 	/** how many */
@@ -174,10 +185,30 @@ export function boxMarks(spots: readonly Spot[], box: BoxPaint, prefix: string, 
 	return out;
 }
 
+/** What the numbers' names have after their kind's prefix. */
+export const NUMBER_PREFIX = "NO_";
+
+/** The marks painting each spot's number (its place in the list, from 1) in front of its box, read the way it faces; none unless the box is numbered. Named
+ * prefix, NUMBER_PREFIX and their number from after + 1. */
+export function boxNumbers(spots: readonly Spot[], box: BoxPaint, prefix: string, after = 0): PaintMark[] {
+	const { number } = box;
+	if (!number) return [];
+	const ahead = box.length / 2 + box.line / 2 + number.gap + number.size / 2;
+	return spots.map((s, i) => {
+		const f: Vec2 = [Math.sin(s.heading), Math.cos(s.heading)];
+		const half = numberWidth(i + 1, number.size) / 2;
+		// (its line through its middle, from its left to its right)
+		const at = (u: number): Vec2 => [r3(s.x + f[0] * ahead + f[1] * u), r3(s.z + f[1] * ahead - f[0] * u)];
+		const mark = markThrough(`${prefix}${NUMBER_PREFIX}${after + i + 1}`, [at(half), at(-half)], { width: box.line, colour: box.colour });
+		return { ...mark, number: i + 1, size: number.size };
+	});
+}
+
 /** The paint of a kind (its marks, by their names) where these spots' boxes go: within a box's diagonal of one of them. What painting them again replaces; the
  * paint elsewhere (another layout's grid, on another straight) is kept. */
 export function paintAt(marks: readonly PaintMark[], spots: readonly Spot[], box: BoxPaint, prefix: string): PaintMark[] {
-	const reach = Math.hypot(box.width, box.length);
+	const n = box.number ?? BOX_NUMBER;
+	const reach = Math.max(Math.hypot(box.width, box.length), box.length / 2 + n.gap + n.size);
 	return marks.filter((m) => {
 		if (!m.name.startsWith(prefix)) return false;
 		const [x, z] = markMiddle(m);

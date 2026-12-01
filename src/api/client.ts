@@ -11,6 +11,7 @@ import type {
 	ContextResponse,
 	Drawings,
 	FitResponse,
+	LightsResponse,
 	MeshResponse,
 	ObjectsResponse,
 	ObjectsSaveResponse,
@@ -168,6 +169,11 @@ export class EngineClient {
 	/** The track's own catalogue of models (their lights, fits, collisions). */
 	catalogue(): Promise<CatalogueResponse> {
 		return this.call("/api/objects/catalogue");
+	}
+
+	/** The track's lights as they are now (source/lights.json). */
+	lights(): Promise<LightsResponse> {
+		return this.call("/api/lights");
 	}
 
 	saveObjects(objects: TrackObjects): Promise<ObjectsSaveResponse> {
