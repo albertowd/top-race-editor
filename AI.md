@@ -211,5 +211,6 @@ track has terrain and no roads.
   DEVELOPMENT.md).
 - Checks: `npm run check` (types, Biome at 160 columns, Vitest). On Windows run Vitest from an upper-case `D:\`
   path or every suite fails. Tests that need the Velopark or rF2's ModDev skip when those are absent.
-- Release: push a `v<version>` tag; the workflow checks, packages and publishes.
+- Release: push a `v<version>` tag; the workflow checks, packages and publishes. A push to `main` only checks
+  and packages; other branches aren't built.
 - UI text and docs speak of race tracks in general, not one kind of vehicle.

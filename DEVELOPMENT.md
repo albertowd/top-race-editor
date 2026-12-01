@@ -106,8 +106,8 @@ The workflow then:
 3. makes a GitHub release of that tag, with the installer, the zip and notes generated from the changes since the
    last release.
 
-Run by hand from the Actions tab, it runs the checks and the package only, and keeps the package as the run's
-artifact for 14 days.
+On a push to `main`, or run by hand on it from the Actions tab, it runs the checks and the package only, and keeps
+the package as the run's artifact for 14 days. Other branches and pull requests aren't built.
 
 The editor shows the roads, objects and drawings as soon as they are in. The track's models seen from above are read
 after, while the editor is used (the first time after the models change, that takes a while): a note at the top says
