@@ -123,7 +123,16 @@ describe("the generated ground in a track", () => {
 		materials: {
 			Background: {
 				colour: "GoogleMap.png",
-				targets: { ac: { shader: "ksPerPixel", textures: [["txDiffuse", 0, "GoogleMap.png"]] } },
+				targets: {
+					ac: {
+						shader: "ksPerPixel",
+						props: [
+							["ksAmbient", 0.2],
+							["ksDiffuse", 0.2],
+						],
+						textures: [["txDiffuse", 0, "GoogleMap.png"]],
+					},
+				},
 			},
 			Asphalt: { colour: "Asphalt.dds" },
 		},
@@ -180,7 +189,8 @@ describe("the generated ground in a track", () => {
 			["txDetailB", 4, "GroundDetailGravel.png"],
 			["txDetailA", 5, "GroundDetailGravel.png"],
 		]);
-		expect(Object.fromEntries(ac.props)).toMatchObject({ multR: 100 / 1.5, multG: 50, multB: 50, magicMult: 2 });
+		// (the photo's light as plain numbers, as the kn5 takes them)
+		expect(Object.fromEntries(ac.props)).toMatchObject({ ksAmbient: 0.2, ksDiffuse: 0.2, multR: 100 / 1.5, multG: 50, multB: 50, magicMult: 2 });
 		for (const f of ["GroundGenerated.png", "GroundGeneratedMask.png", "GroundDetailSand.png"]) expect(doc.textures[f]).toEqual({ ac: "DXT1", normal: false });
 		expect(f.store.has(`${P}/source/textures/GroundDetailGrass.png`)).toBe(true);
 		// (the photo itself untouched, for the editor to draw over)

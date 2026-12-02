@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- The generated ground is no longer black in Assetto Corsa and in the pictures on some tracks: its material keeps the photo's light.
+
 ## 0.2.1
 
 - The layouts' pictures have the track's real north up: AC's outlines and previews, BeamNG's previews, rFactor 2's maps and loading screens.

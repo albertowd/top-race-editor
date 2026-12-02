@@ -13,7 +13,7 @@ export const GENERATED_MATERIAL = "BackgroundGenerated";
 /** pixels the generated picture is a side */
 export const GROUND_SIZE = 4096;
 /** what the generator is: made again when it changes */
-const VERSION = 3;
+const VERSION = 4;
 
 /** the covers: grass (a canopy too), earth (dry ground, sand, dirt roads), paving (asphalt, concrete, roofs); unknown (a shadow) */
 export const GRASS = 0;
@@ -539,7 +539,8 @@ export async function generatedGround(
 	for (const d of DETAILS) await files.write(`${dir}/${detailFile(d)}`, await pngRgba(detailPicture(d), DETAIL_SIZE, DETAIL_SIZE));
 	// (its material: the photo's, its picture this one; in AC its covers' details over it up close (ksMultilayer: the picture times the details its mask mixes,
 	// doubled), each tiled its own metres)
-	const base = structuredClone(doc.materials[material] ?? {}) as Record<string, unknown>;
+	// (copied as the library has it: its numbers with their text, as numbers again when written)
+	const base = readPyJson(dumpPyJson(doc.materials[material] ?? {})) as Record<string, unknown>;
 	base.colour = file;
 	const ac = (base.targets as { ac?: AcTarget } | undefined)?.ac;
 	if (ac) {
