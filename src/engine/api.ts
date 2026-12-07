@@ -1,13 +1,17 @@
 // The editor's engine calls answered where the engine runs (the desktop app's engine window): each the page's client asks, by its path. A call there is no
 // route for, or one needing what the host does not have, fails saying so.
 
+import type { LayoutObjects } from "../domain/types";
 import { bumpsJson } from "../editing/bumps";
+import { acFolder } from "./acbuild";
 import { firstLines } from "./ailines";
 import { type BeamngHost, buildBeamng } from "./beamng/level";
 import { type BringSettings, bringIn, roadMeshesOffered } from "./bringin";
 import { builderOf, normalPath, type SystemHost, toolsOf } from "./build";
 import { loadBumps, saveBumps } from "./bumpsfile";
+import { placeCameras } from "./cameraplace";
 import { trackContext } from "./context";
+import { builtRoot, dropPictures, keepPictures, keptRoot, picturesOf, safeRel, shownPicture } from "./keptpictures";
 import { acPictures, type PictureHost } from "./layoutmap";
 import { lightSeriesOf, standingLightsOf } from "./lightoptions";
 import { libraryOf } from "./materials";
@@ -116,6 +120,7 @@ function builder(files: HostFiles, s: TrackSettings, host: ApiHost) {
 				editorModels: host.modelsDir,
 				log,
 				more: { outliner: host.outliner },
+				triangle: await host.triangle?.(),
 			});
 		},
 		makeAcPictures: beamng?.outline
@@ -224,8 +229,21 @@ async function foldersNextTo(files: HostFiles, here: string): Promise<string[]> 
 	}
 }
 
+/** The folder the games' builds of a track are named by (its name's, as the build names it). */
+const builtName = (s: TrackSettings): string => acFolder(String(s.track.name ?? s.project.split("/").pop() ?? "track"));
+
 const GET: Record<string, Route> = {
 	"/api/track": (files, s) => trackInfo(files, s),
+	// (the pictures the games' builds drew and the track keeps (keptpictures.ts); one of them as the page shows it: a TGA or DDS made a PNG)
+	"/api/pictures": async (files, s) => ({ pictures: await picturesOf(files, s.project, builtName(s)) }),
+	"/api/picture": async (files, s, q) => {
+		const { game, rel } = safeRel(q.get("game"), q.get("path"));
+		const at = q.get("kept") ? `${keptRoot(s.project, game)}/${rel}` : `${builtRoot(s.project, game, builtName(s))}/${rel}`;
+		if (!(await files.exists(at))) throw new Error(`no such picture: ${rel}`);
+		const shown = await shownPicture(rel, await files.read(at));
+		if (!shown) throw new Error(`${rel}: not a picture this can show`);
+		return shown;
+	},
 	"/api/roads": async (files, s) => {
 		const roads = await forPage(await trackRoads(files, s), fitCurve);
 		return { roads, ...(await trackInfo(files, s)) };
@@ -404,6 +422,17 @@ const POST: Record<string, Route> = {
 		});
 	},
 	"/api/build/cancel": async (files, s, _q, body, host) => builder(files, s, host).cancel(asText((body as { id?: unknown } | undefined)?.id ?? "")),
+	// (pictures a build drew kept in the track's source/pictures, the builds' from then on; or dropped, drawn again: each {game, path})
+	"/api/pictures/keep": async (files, s, _q, body) => {
+		const which = picturesAsked(body);
+		const kept = await keepPictures(files, s.project, builtName(s), which);
+		return { ok: true, kept, pictures: await picturesOf(files, s.project, builtName(s)) };
+	},
+	"/api/pictures/drop": async (files, s, _q, body) => {
+		const which = picturesAsked(body);
+		const dropped = await dropPictures(files, s.project, which);
+		return { ok: true, dropped, pictures: await picturesOf(files, s.project, builtName(s)) };
+	},
 	// (the looks at the roads as built, level: a road's mesh cut under those above it; the surface in a window)
 	"/api/mesh": async (_files, _s, _q, body) => {
 		const b = (body ?? {}) as { road?: RoadDesc; roads?: RoadDesc[] };
@@ -453,6 +482,15 @@ const POST: Record<string, Route> = {
 		if (given === undefined) throw new Error("needs: objects");
 		return { ok: true, objects: await saveTrackObjects(files, s, settingsPaths(s).backups, given) };
 	},
+	// (a layout's TV cameras placed (cameraplace.ts) from its last AC build, its objects as the page has them: not saved)
+	"/api/cameras/place": async (files, s, _q, body) => {
+		const b = (body ?? {}) as { layout?: unknown; objects?: unknown };
+		if (typeof b.layout !== "string" || !b.objects || typeof b.objects !== "object") throw new Error("needs: layout, objects (the layout's)");
+		const log: string[] = [];
+		const out = `${s.project}/build/ac/content/tracks/${builtName(s)}`;
+		const cameras = await placeCameras(files, out, b.layout, b.objects as LayoutObjects, (l) => log.push(l.trim()));
+		return { cameras: cameras as unknown as PyJson, log };
+	},
 	"/api/layouts": async (files, s, _q, body) => {
 		const given = (body as { layouts?: unknown } | undefined)?.layouts;
 		if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error("needs: layouts {name: {models}}");
@@ -479,6 +517,13 @@ const POST: Record<string, Route> = {
 		return { ok: true, changed, roads: await forPage(await trackRoads(files, s), fitCurve) };
 	},
 };
+
+/** The pictures a call names: its body's pictures, each {game, path}. */
+function picturesAsked(body: unknown): { game: unknown; path: unknown }[] {
+	const given = (body as { pictures?: unknown } | undefined)?.pictures;
+	if (!Array.isArray(given) || !given.length) throw new Error("needs: pictures [{game, path}]");
+	return given.map((p) => ({ game: (p as { game?: unknown })?.game, path: (p as { path?: unknown })?.path }));
+}
 
 /** A call of the page's answered (its folder's track's settings read each time: a track file edited is taken as it is); one the engine has no route for fails
  * saying so. */

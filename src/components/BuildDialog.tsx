@@ -3,6 +3,7 @@ import { engineChannel } from "../api/engineport";
 import type { BuildActivity, BuildGame, BuildInfo, BuildJob, BuildStage, GameId } from "../api/types";
 import type { EngineInfo } from "../engine/host";
 import { useEditor, useEditorState } from "../store/EditorContext";
+import { PicturesView } from "./PicturesView";
 
 const minutes = (s: number) => (s < 90 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
 /** seconds a build may say nothing before the dialog says why */
@@ -209,7 +210,7 @@ function BuildSetup({
 							{g.label}
 							{everyLayoutNote(g)}
 						</label>
-						<code className="game-archive">{g.available ? g.archive : "the editor's engine makes none here"}</code>
+						<code className="game-archive">{g.available ? g.archive : (g.why ?? "the editor's engine makes none here")}</code>
 						<InstallChoices id={g.id} info={info} x={installs} />
 					</div>
 				))}
@@ -270,6 +271,8 @@ export function BuildDialog() {
 	const [packAc, setPackAc] = useState(true);
 	const [all, setAll] = useState(false);
 	const [games, setGames] = useState<GameId[]>(["ac"]);
+	// (the pictures the builds drew, to keep in the track: PicturesView)
+	const [showPictures, setShowPictures] = useState(false);
 	const pick = (g: GameId, on: boolean) => setGames((was) => (on ? [...was, g] : was.filter((x) => x !== g)));
 	const log = useRef<HTMLPreElement>(null);
 	// (the computer as the engine window sees it, in the desktop app)
@@ -300,7 +303,13 @@ export function BuildDialog() {
 				</p>
 			) : null}
 			{job ? <BuildJobView job={job} logRef={log} /> : null}
+			{showPictures && !running ? <PicturesView api={ed.api} /> : null}
 			<div className="sheet-actions">
+				{running ? null : (
+					<button type="button" aria-pressed={showPictures} onClick={() => setShowPictures(!showPictures)}>
+						{showPictures ? "Hide the Pictures" : "Pictures…"}
+					</button>
+				)}
 				{running ? (
 					<button type="button" disabled={!!job?.stopping} onClick={() => void ed.cancelBuild()}>
 						{job?.stopping ? "Stopping…" : "Stop the Build"}

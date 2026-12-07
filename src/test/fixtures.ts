@@ -1,6 +1,6 @@
 import { EngineClient, type LocalEngine } from "../api/client";
 import type { MeshResponse, RoadMesh, RoadsResponse, SaveResponse, SurfaceResponse } from "../api/types";
-import type { CurveNode, Road, TrackObjects, Vec2 } from "../domain/types";
+import type { CurveNode, RacingLine, Road, TrackObjects, Vec2 } from "../domain/types";
 import type { BumpsJson } from "../editing/bumps";
 import type { TreePlacement } from "../editing/trees";
 import { createEditor } from "../store/editor";
@@ -312,4 +312,18 @@ export async function loadedEditor(roads: Road[] = threeRoads(), answers: Parame
 	const ed = createEditor(engine.client, { dialogs, meshDelay: 0 });
 	await ed.load();
 	return { ed, engine, dialogs };
+}
+
+/** a circle of radius 50 round (0, 0), from (0, -50) anticlockwise seen from above (+x then +z): about 314 m round */
+export function ring(r = 50): RacingLine {
+	const k = 0.5523 * r;
+	return {
+		closed: true,
+		curve: [
+			{ p: [0, -r], in: [-k, 0], out: [k, 0] },
+			{ p: [r, 0], in: [0, -k], out: [0, k] },
+			{ p: [0, r], in: [k, 0], out: [-k, 0] },
+			{ p: [-r, 0], in: [0, k], out: [0, -k] },
+		],
+	};
 }

@@ -325,7 +325,8 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 			ui.alert("Pick a layout first.");
 			return;
 		}
-		if (kind === "marks" && s.markAcross) {
+		// (the race's paint placed: a start line across the road clicked; its grid's and pit boxes' laid out along a line)
+		if (kind === "racepaint") {
 			placeAcross(wx, wz);
 			return;
 		}
@@ -359,7 +360,7 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		const near = roadNear(get().roads, wx, wz);
 		const g = near && near.d <= Math.max(near.at.l, near.at.r) + 1 ? gateAcross(wx, wz) : undefined;
 		if (!g) {
-			status("No road there: click on a road to paint a line across it");
+			status("No road there: click on a road to paint a start line across it");
 			return;
 		}
 		let i = -1;
@@ -376,10 +377,10 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 				),
 			);
 			i = d.marks.length - 1;
-		}, "marks");
+		}, "racepaint");
 		if (i < 0) return;
-		selectObject({ kind: "marks", i, j: -1 });
-		status("A line painted across the road; not saved yet");
+		selectObject({ kind: "racepaint", i, j: -1 });
+		status("A start line painted across the road; not saved yet");
 	}
 
 	function deleteObject(obj = get().obj) {
@@ -921,14 +922,13 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 	/** What placing adds (and placing on). */
 	function setPlace(kind: ObjectKind) {
 		if (!CATEGORIES[get().focus].kinds.includes(kind)) setFocus(categoryOf(kind));
-		set({ place: kind, markAcross: false });
+		set({ place: kind });
 		setMode("place");
 	}
 
-	/** Placing a line painted across the road clicked, edge to edge (a start line). */
+	/** Placing a start line painted across the road clicked, edge to edge. */
 	function paintAcross() {
-		setPlace("marks");
-		set({ markAcross: true });
+		setPlace("racepaint");
 	}
 
 	/** What a new rubber mark is: as dark as the track lays new rubber (used where it says none), as wide as such a band along the cars' racing line. */
@@ -1068,7 +1068,7 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 			const marks = [...boxes, ...boxNumbers(spots, box, prefix, lastPaintNumber(kept, prefix + NUMBER_PREFIX))];
 			made = marks.length;
 			d.marks = [...kept, ...castDraft(marks)];
-		}, "marks");
+		}, "racepaint");
 		set({ obj: null });
 		const there = replaced ? `, replacing ${replaced} there` : "";
 		status(`${made} paint marks laid out (${kind === "gridPaint" ? "the grid" : "the pit boxes"})${there}; not saved yet`);
@@ -1596,6 +1596,33 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		status("the fast line optimised: out wide, its apexes, out wide again; not saved yet");
 	}
 
+	/** The layout's TV cameras placed again from its last Assetto Corsa build (the engine casts rays through its models; the window waits): those kept where they
+	 * are kept, the others replaced; not saved. */
+	async function placeCameras() {
+		const s = get();
+		const lay = s.objects?.layouts[s.layout];
+		if (!lay) return;
+		if (!lay.lines?.fast?.closed) {
+			ui.alert("The layout needs its fast line first: the cameras are placed along it.");
+			return;
+		}
+		let res: Awaited<ReturnType<EngineClient["placeCameras"]>>;
+		try {
+			res = await task(`Placing ${s.layout}'s TV cameras`, true, () => api.placeCameras(s.layout, lay));
+		} catch (e) {
+			ui.alert(`The cameras could not be placed: ${errorText(e)}`);
+			return;
+		}
+		changeObjects((d) => {
+			const L = d.layouts[s.layout];
+			if (L) L.cameras = castDraft(res.cameras);
+		}, "cameras");
+		const kept = res.cameras.filter((c) => c.locked).length;
+		status(
+			`${res.cameras.length} TV cameras placed for ${s.layout}${kept ? ` (${kept} kept where they were)` : ""}; ${res.log.at(-1)?.replace(/^.*?cameras, /, "") ?? ""}; not saved yet`,
+		);
+	}
+
 	/** The line made along the roads clicked (for the layout shown): picked, to edit. */
 	function makeRouted() {
 		const s = get();
@@ -1712,6 +1739,7 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		setLayout,
 		setPlace,
 		optimiseFast,
+		placeCameras,
 		setBumpBrush,
 		bumpDabAt,
 		pickBumpPoint,

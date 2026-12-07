@@ -6,8 +6,9 @@
 // settings and the track's lights and screens (aclights.ts); each layout's pit boxes in its ui_track.json. Only what changed since the last build is made
 // again.
 
-import type { AiSettings } from "../domain/types";
+import type { AiSettings, TvCamera } from "../domain/types";
 import { writeAiFile } from "./acai";
+import { acCamerasText, camerasFileOf } from "./accameras";
 import { AC_LIGHTS, acLightsText, lightsData } from "./aclights";
 import { AI_WIDTH, CLEAR_MORE } from "./aiclear";
 import type { RacingLine, RacingLines } from "./ailines";
@@ -301,11 +302,13 @@ async function aiFromLines(
 	out: string,
 	layouts: string[],
 	log: (line: string) => void,
+	/** the layouts' cameras.ini written, put in here */
+	cameras: string[] = [],
 ): Promise<number> {
 	const settings = await settingsOf(files, project);
 	const doc = await readPart(files, settings, "objects");
 	const read = plain((doc ?? {}) as PyJson) as {
-		layouts?: Record<string, { lines?: RacingLines }>;
+		layouts?: Record<string, { lines?: RacingLines; cameras?: TvCamera[] }>;
 		ai?: AiSettings;
 	};
 	const lines = read.layouts ?? {};
@@ -329,13 +332,38 @@ async function aiFromLines(
 	const clear = (x: number, z: number) => !Number.isNaN(C.y(x, z)) || ramps(x, z);
 	const ground: AiGround = { y, onRoad, clear, margin };
 	let written = 0;
-	for (const l of want) written += await writeAiLines(files, out, l, lines[l]?.lines as RacingLines, ground, log);
+	for (const l of want) {
+		const L = lines[l]?.lines as RacingLines;
+		written += await writeAiLines(files, out, l, L, ground, log);
+		written += await writeCameras(files, out, l, L, lines[l]?.cameras ?? [], ground, cameras, log);
+	}
 	return written;
+}
+
+/** A layout's TV cameras written as AC's cameras.ini (accameras.ts), on the AI line made from its fast line, where it has any (none: source/track's, if it
+ * gives one): how many files written; the file put in made. */
+async function writeCameras(
+	files: HostFiles,
+	out: string,
+	l: string,
+	L: RacingLines,
+	cams: TvCamera[],
+	{ y, onRoad, clear, margin }: AiGround,
+	made: string[],
+	log: (line: string) => void,
+): Promise<number> {
+	if (!cams.length || !L.fast) return 0;
+	const fast = aiLineOf(L.fast, y, onRoad, STEP, undefined, clear, margin);
+	const text = acCamerasText(cams, { fast: L.fast, points: fast.points, along: fast.along, y });
+	if (!text) return 0;
+	made.push(camerasFileOf(l));
+	log(`  ${l}: its ${cams.length} TV cameras`);
+	return (await writeChanged(files, `${out}/${camerasFileOf(l)}`, new TextEncoder().encode(text))) ? 1 : 0;
 }
 
 /** The floor's meshes of the models (.glb) of a folder as triangles: all of them, the roads' (their kerbs with them), and the roads a car's AI keeps its
  * wheels on. */
-async function floorTriangles(
+export async function floorTriangles(
 	files: HostFiles,
 	models: string,
 	library: MaterialLibrary,
@@ -355,7 +383,7 @@ async function floorTriangles(
 }
 
 /** The surface of triangles in parts, put together. */
-function surfaceOf(parts: Float64Array[]): Surface {
+export function surfaceOf(parts: Float64Array[]): Surface {
 	const all = new Float64Array(parts.reduce((a, p) => a + p.length, 0));
 	let at = 0;
 	for (const p of parts) {
@@ -785,7 +813,8 @@ export async function buildAc(files: HostFiles, opts: AcBuildOptions): Promise<A
 	const lists = modelLists(track.layouts);
 	const copying = await copyTrackFiles(files, `${project}/source/track`, acMade, out, track.layouts, lists, log);
 	let copied = copying.copied;
-	if (opts.aiFromLines) copied += await aiFromLines(files, project, models, library, out, Object.keys(lists), log);
+	const cameras: string[] = [];
+	if (opts.aiFromLines) copied += await aiFromLines(files, project, models, library, out, Object.keys(lists), log, cameras);
 	copied += await writeModelLists(files, out, lists, stems, modelsDir);
 	const ini = new TextEncoder().encode(
 		await acLightsText(files, project, models, library, await lightsData(files, project, models, placesDoc), scriptsOf(src.editorModels)),
@@ -794,7 +823,7 @@ export async function buildAc(files: HostFiles, opts: AcBuildOptions): Promise<A
 	// (and what source/track has no more taken out, but the kn5s of the models and the build's own: sync's keep)
 	// (and the AI lines made here from the racing lines: a track new here has none in source/track)
 	const ai = opts.aiFromLines ? aiFilesOf(Object.keys(lists)) : [];
-	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...ai, ...stems.map((s) => `${s}.kn5`)]));
+	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...ai, ...cameras, ...stems.map((s) => `${s}.kn5`)]));
 	for (const [layout, here] of Object.entries(placed)) await setPitboxes(files, out, layout, raceKarts(here));
 	await files.write(stateFile, new TextEncoder().encode(JSON.stringify(state, null, 1)));
 	const ms = Math.round(performance.now() - t0);

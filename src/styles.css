@@ -1028,6 +1028,64 @@ dialog#helpbox {
 #buildbox p.wizard-failed {
 	color: var(--bad);
 }
+/* (the pictures the builds drew, to keep in the track: PicturesView) */
+.pictures {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.picture-games {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+.picture-grid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 8px;
+	max-height: 360px;
+	overflow-y: auto;
+}
+.picture-grid li {
+	border: 1px solid var(--separator, rgba(128, 128, 128, 0.3));
+	border-radius: 6px;
+	padding: 6px;
+	font-size: 11px;
+}
+.picture-grid li.picture-kept {
+	border-color: var(--accent, #3b82f6);
+}
+.picture-grid label {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 4px 6px;
+	align-items: start;
+	cursor: pointer;
+}
+.picture-grid img,
+.picture-grid .picture-none {
+	grid-column: 1 / -1;
+	width: 100%;
+	height: 84px;
+	object-fit: contain;
+	background: repeating-conic-gradient(rgba(128, 128, 128, 0.18) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--label-2);
+}
+.picture-path {
+	grid-column: 1 / -1;
+	font: 10px / 1.3 var(--mono);
+	overflow-wrap: anywhere;
+}
+.picture-state {
+	grid-column: 1 / -1;
+	color: var(--label-2);
+}
 /* (a build's messages: blue while it runs, yellow on a warning, red only on an error, green when it is done) */
 #buildbox p.build-running {
 	/* (the progress bar's blue, as the running stage's) */

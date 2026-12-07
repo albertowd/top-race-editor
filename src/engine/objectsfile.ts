@@ -575,6 +575,29 @@ function pitEnds(line: J, o: J, w: string) {
 	}
 }
 
+/** A TV camera checked and rounded (TRACK_FORMAT's "TV cameras"): its name, where it stands, how high over the ground, where its stretch of the fast line
+ * starts; its zoom, two fields of view (degrees); whether it is kept where it is. */
+function _camera(c: unknown, w: string): J {
+	if (!isObj(c)) throw new ObjectsError(`${w}: {x, z, height, from}`);
+	const out: J = {};
+	if (c.name !== undefined && c.name !== null) out.name = String(c.name);
+	out.x = f(pyRound(_num(c.x, `${w}.x`), ROUND));
+	out.z = f(pyRound(_num(c.z, `${w}.z`), ROUND));
+	out.height = f(pyRound(_num(c.height, `${w}.height`), ROUND));
+	const from = _num(c.from, `${w}.from`);
+	if (from < 0) throw new ObjectsError(`${w}.from: metres along the fast line, 0 or more`);
+	out.from = f(pyRound(from, ROUND));
+	if (c.fov !== undefined && c.fov !== null) {
+		const v = c.fov;
+		if (!Array.isArray(v) || v.length !== 2) throw new ObjectsError(`${w}.fov: [degrees, degrees]`);
+		const [a, b] = [_num(v[0], `${w}.fov`), _num(v[1], `${w}.fov`)];
+		if (!(a > 0 && b > 0 && a < 180 && b < 180)) throw new ObjectsError(`${w}.fov: degrees, between 0 and 180`);
+		out.fov = [f(pyRound(Math.min(a, b), 1)), f(pyRound(Math.max(a, b), 1))];
+	}
+	if (c.locked) out.locked = true;
+	return out;
+}
+
 /** Whether objects are of version 2 or before (objects.py's is_v2). */
 export function isV2(objects: unknown): boolean {
 	if (!isObj(objects)) return false;
@@ -582,7 +605,7 @@ export function isV2(objects: unknown): boolean {
 	return old || !("objects" in objects) || Math.trunc(num(objects.version) ?? 2) < VERSION;
 }
 
-/** A layout checked and rounded (version 3): its grid, pits, hotlap, safety car (rFactor 2's), timing, racing lines and start line. */
+/** A layout checked and rounded (version 3): its grid, pits, hotlap, safety car (rFactor 2's), timing, racing lines, start line and TV cameras. */
 function _layout(lay: unknown, w: string): J {
 	if (!isObj(lay)) throw new ObjectsError(`${w}: not an object`);
 	const hot = lay.hotlap;
@@ -600,6 +623,8 @@ function _layout(lay: unknown, w: string): J {
 	// (where rFactor 2's safety car waits; none: the build's guess, on the pit lane)
 	if (lay.safety_car !== null && lay.safety_car !== undefined) out.safety_car = _spot(lay.safety_car, `${w}.safety_car`);
 	if (lay.lines !== null && lay.lines !== undefined) out.lines = _lines(lay.lines, `${w}.lines`);
+	const cams = lay.cameras === null || lay.cameras === undefined ? [] : _list(lay.cameras, `${w}.cameras`);
+	if (cams.length) out.cameras = cams.map((c, i) => _camera(c, `${w}.cameras[${i}]`));
 	// (its start line painted across the road at the front of its grid: chequered, or a solid white line; none: none)
 	if (lay.start_line !== null && lay.start_line !== undefined) {
 		if (!START_LINE_STYLES.includes(lay.start_line as string))

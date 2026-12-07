@@ -7,31 +7,34 @@
 
 import type { AiSettings, RubberMark, SurfaceRoughness, TrackWear } from "../domain/types";
 import { loadBumps } from "./bumpsfile";
+import { farLand } from "./farland";
 import { meshNode } from "./floorwrite";
 import { GANTRIES, gantryFeet, gantryModel, startLine, stillMaterials, workingGantries, writeGantry } from "./gantries";
 import { GENERATOR, type MaterialLibrary, toGltf, writeGlb } from "./gltf";
-import { generatedGround } from "./groundpicture";
+import { generatedFar, generatedGround } from "./groundpicture";
 import type { Kn5 } from "./kn5tree";
 import { type LaidObject, layObject, type PlacedObject } from "./laying";
 import { libraryOf } from "./materials";
 import type { Filler, MergeOptions } from "./merge";
 import { byCodePoint } from "./order";
 import { layPaint, type Mark, type Roads, startLinePaint } from "./paint";
-import type { HostFiles, PlaceHost } from "./placehost";
+import type { TerrainDoc } from "./place";
+import { type HostFiles, type PlaceHost, placeOf, placeSource } from "./placehost";
 import { layoutPlaces, type ObjectsIn, type PlacesDoc, SPOT_LIFT } from "./places";
 import { earClip } from "./polygon";
-import { dumpPyJson, type PyJson, plain } from "./pyjson";
+import { dumpPyJson, type PyJson, plain, readPyJson } from "./pyjson";
 import type { RoadDesc } from "./roads";
 import { floorOf, surfaceOf } from "./roadshost";
 import { layRubber } from "./rubber";
 import type { Surface } from "./surface";
 import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, loadTemplate, PROTECTOR, type TemplatePart } from "./templates";
-import { changeTrack, readPart, trackRoads } from "./trackdoc";
+import { changeTrack, readPart, TERRAIN_DIR, trackRoads } from "./trackdoc";
 import { settingsOf, settingsPaths, type TrackSettings } from "./trackfiles";
-import { buildFloor, type FloorMade, GROUND } from "./trackfloor";
+import { buildFloor, type FarOptions, type FloorMade, GROUND } from "./trackfloor";
 import { type ModelLight, writeLines, writeObjects } from "./trackobjects";
 import { TREE_KINDS, type TreesWritten, writeTrees } from "./tracktrees";
 import { loadTrees, type TreePlacement } from "./treesfile";
+import type { Triangle } from "./triangle";
 import { CONCRETE_DIFFUSE, giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
 
 export interface TrackBuildOptions {
@@ -42,6 +45,8 @@ export interface TrackBuildOptions {
 	/** where the models are written (by default the track file's models: track/models) */
 	out?: string;
 	more?: Omit<MergeOptions, "cache" | "log">;
+	/** a triangulator: the far ground's, where the terrain has far land (none: no far ground) */
+	triangle?: Triangle;
 }
 
 export interface TrackBuilt {
@@ -145,6 +150,58 @@ async function groundPicture(files: HostFiles, project: string, s: TrackSettings
 	return await generatedGround(files, project, p0.satellite, photoMaterial, p0.span, log);
 }
 
+/** how much farther apart the far ground's points are, for each metre farther out (FarOptions' grow) */
+export const FAR_GROW = 0.03;
+
+/** The far ground's pictures' materials: FarGround, FarGround_2 and on, by the pictures' order. */
+export const farMaterial = (i: number) => (i ? `FarGround_${i + 1}` : "FarGround");
+
+/** The far ground of the terrain's far land, where it has one: its pictures painted from its photos (where they changed: generatedFar), each a material of the library
+ * (the track's picture's, drawn plain: its own picture, no ground of its own); its heights. Undefined where the terrain has none, or no triangulator is given. */
+async function farFloor(host: PlaceHost, project: string, s: TrackSettings, triangle: Triangle | undefined, log: Log): Promise<FarOptions | undefined> {
+	const saved = await readPart(host.files, s, "terrain");
+	const doc = (saved === null ? null : plain(saved)) as TerrainDoc | null;
+	if (!doc?.far) return undefined;
+	if (!triangle) {
+		log("the terrain's far land left out: no triangulator here");
+		return undefined;
+	}
+	const files = host.files;
+	const lib = `${project}/source/materials.json`;
+	const libDoc = readPyJson(text(await files.read(lib))) as { materials: Record<string, PyJson>; textures?: Record<string, PyJson> };
+	const before = dumpPyJson(libDoc as unknown as PyJson, 1);
+	const photoName = settingsPaths(s).satellite.split("/").pop() ?? "";
+	const photo = Object.values(libDoc.materials).find((m) => (m as { colour?: string }).colour === photoName) as { targets?: { ac?: Record<string, PyJson> } };
+	if (!photo) throw new Error(`the material library (source/materials.json) has no material of the track's picture (${photoName})`);
+	const pictures: NonNullable<FarOptions["pictures"]> = [];
+	for (const [i, p] of doc.far.pictures.entries()) {
+		const material = farMaterial(i);
+		// (painted from the photo as the ground's picture is: none of the photo's detail handed on)
+		const [[xa, xb]] = p.area_x_z;
+		const file = await generatedFar(files, project, p.file, material, xb - xa, log);
+		// (the track's picture's material, its own picture plain over it: no ground (it is only seen), no details)
+		const base = readPyJson(dumpPyJson(photo as unknown as PyJson)) as Record<string, unknown>;
+		base.colour = file;
+		delete base.surface;
+		const ac = (base.targets as { ac?: { shader?: string; textures?: unknown[] } } | undefined)?.ac;
+		if (ac) {
+			ac.shader = "ksPerPixel";
+			ac.textures = [["txDiffuse", 0, file]];
+		}
+		libDoc.materials[material] = base as PyJson;
+		if (libDoc.textures) libDoc.textures[file] = (libDoc.textures[photoName] ?? { ac: "DXT1", normal: false }) as PyJson;
+		pictures.push({ area: p.area_x_z, material });
+	}
+	if (dumpPyJson(libDoc as unknown as PyJson, 1) !== before)
+		await files.write(lib, new TextEncoder().encode(`${dumpPyJson(libDoc as unknown as PyJson, 1)}\n`));
+	const place = await placeOf(host, project);
+	const land = await farLand(doc, placeSource(host, project, TERRAIN_DIR), place.ground.y);
+	if (!land) return undefined;
+	const [[xa, xb], [za, zb]] = doc.far.area_x_z;
+	log(`the far land: ${xb - xa} by ${zb - za} m, ${pictures.length} pictures`);
+	return { area: doc.far.area_x_z, triangle, height: land.height, pictures, grow: FAR_GROW };
+}
+
 /** The material library's materials (source/materials.json), as the build reads them. */
 async function libraryDoc(files: HostFiles, project: string): Promise<LibraryDoc> {
 	return (
@@ -172,9 +229,24 @@ function groundMaterialOf(generated: string | null, lib: LibraryDoc, picture: st
 	return groundMaterial;
 }
 
-/** The floor as merged, all of it (the far ground too: trees stand on it). */
+/** metres from the middle (either way) the far ground's faces are of the floor things stand on: past it nothing does, and its faces filed by the floor's
+ * small cells would be more than a map holds */
+export const FAR_FLOOR = 2000;
+
+/** A mesh's faces all within reach of the middle (either way), with all its points. */
+function facesWithin(m: { P: Float64Array; F: Int32Array }, reach: number): { P: Float64Array; F: Int32Array } {
+	const near = (v: number) => Math.abs(m.P[v * 3] as number) <= reach && Math.abs(m.P[v * 3 + 2] as number) <= reach;
+	const F: number[] = [];
+	for (let f = 0; f < m.F.length; f += 3) {
+		const c = [m.F[f] as number, m.F[f + 1] as number, m.F[f + 2] as number];
+		if (c.every(near)) F.push(...c);
+	}
+	return { P: m.P, F: Int32Array.from(F) };
+}
+
+/** The floor as merged, all of it (the far ground too, within FAR_FLOOR: trees stand on it). */
 function wholeFloor(floor: FloorMade): Surface {
-	const parts = [...Object.values(floor.meshes), ...(floor.far ? [floor.far] : [])];
+	const parts = [...Object.values(floor.meshes), ...(floor.far ? [facesWithin(floor.far, FAR_FLOOR)] : [])];
 	const P = new Float64Array(parts.reduce((a, m) => a + m.P.length, 0));
 	const F = new Int32Array(parts.reduce((a, m) => a + m.F.length, 0));
 	let p = 0;
@@ -466,6 +538,7 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const s = await settingsOf(files, project);
 	const out = o.out ?? settingsPaths(s).models;
 	const generated = await groundPicture(files, project, s, log);
+	const far = await farFloor(host, project, s, o.triangle, log);
 	const library = (await libraryOf(files, project)) as MaterialLibrary;
 	if (!library) throw new Error("the track has no material library (source/materials.json)");
 	// (the models, every one made here: the floor, its rumbles, the paint, each layout's own; the objects' and the trees' after)
@@ -504,6 +577,7 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 			ground: { material: groundMaterial, uv: (x, z) => [0.5 - x / paths.span, 0.5 - z / paths.span] },
 			bumps: await loadBumps(files, project),
 			surface: objects?.surface,
+			far,
 		},
 		o.more,
 	);

@@ -142,6 +142,28 @@ describe("the catalogue", () => {
 		expect(asked.some((p) => p.startsWith(TRACK))).toBe(false);
 	});
 
+	it("is the page’s even with a track’s model it cannot read (a picture of it not in this track’s textures): that one without an outline", async () => {
+		const own: Record<string, Uint8Array> = {
+			[`${ED}/catalogue.json`]: enc({
+				models: [
+					{ id: "shed", file: "shed.glb", kind: "buildings", materials: "track", size: [4, 3, 4] },
+					{ id: "pole", file: "pole.glb", kind: "poles", materials: "library", size: [2, 17, 1], lights: [{ series: "Pole spill", at: [0, 16, 0] }] },
+				],
+			}),
+			[`${ED}/shed.glb`]: new Uint8Array([1, 2, 3]),
+		};
+		const bare: HostFiles = {
+			...files,
+			read: async (p) => own[p] ?? (await files.read(p)),
+			exists: async (p) => p in own,
+			size: async (p) => own[p]?.length ?? 0,
+		};
+		const page = await pageCatalogue(bare, ED, undefined, `${TRACK}/source/textures`);
+		expect(Object.keys(page)).toEqual(["shed", "pole"]);
+		expect(page.shed?.outline).toBeUndefined();
+		expect(page.pole?.lights).toHaveLength(1);
+	});
+
 	it("reads a library’s model’s parts as its file keeps them: each node’s name, its material’s, moved as it is", async () => {
 		const cat = await catalogue(src);
 		const parts = await loadTemplate(src, cat.board as NonNullable<(typeof cat)["board"]>);

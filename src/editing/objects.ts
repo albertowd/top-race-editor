@@ -24,34 +24,61 @@ import type {
 	WallNode,
 } from "../domain/types";
 import { addArea, addCorner, areaName, inside, middleOf, moveArea, nearestEdge, removeCorner } from "./areas";
+import { camerasOf, moveStretch, newCamera, STRETCH, stretchStart } from "./cameras";
 import { addLineNode, FORK, forkAndMerge, isLineKind, keepPitOn, lineOf, MERGE, moveForkOrMerge, moveLine, removeLineNode } from "./lines";
 import { markMiddle, moveMarkNode, newMark, newRubber, offMark } from "./marks";
 import { addWallNode, handleAt, moveWallHandle, nearestOnWall, TYRE_R, TYRE_SPACING } from "./walls";
 
-export const LAYOUT_KINDS: readonly LayoutKind[] = ["grid", "pits", "hotlap", "safety_car", "timing"];
+export const LAYOUT_KINDS: readonly LayoutKind[] = ["grid", "pits", "hotlap", "safety_car", "timing", "cameras"];
 
 /** a layout's kinds that are one spot at most: the hotlap's start, the safety car's */
 export type SingleSpotKind = "hotlap" | "safety_car";
 export const isSingleSpot = (k: ObjectKind): k is SingleSpotKind => k === "hotlap" || k === "safety_car";
-export const TRACK_KINDS: readonly TrackKind[] = ["marks", "rubber", "areas"];
+export const TRACK_KINDS: readonly TrackKind[] = ["marks", "racepaint", "rubber", "areas"];
 
 /** a rubber mark's width (m: a kart's band) and darkness where nothing says */
 export const NEW_RUBBER: Pick<RubberMark, "width" | "wear"> = { width: 1.5, wear: "used" };
 
 /** Whether a kind is laid along a curve on the roads: paint marks, rubber marks. */
-export const isMarkKind = (k: ObjectKind): k is MarkKind => k === "marks" || k === "rubber";
+export const isMarkKind = (k: ObjectKind): k is MarkKind => k === "marks" || k === "racepaint" || k === "rubber";
 
-/** A mark kind's marks as they are (the rubber: none yet, none). */
-export const marksOf = (o: TrackObjects, kind: MarkKind): readonly (PaintMark | RubberMark)[] => (kind === "marks" ? o.marks : (o.rubber ?? []));
+/** Whether a paint mark is the race's (Grid, timing & lines'): a grid box's, a pit box's (and their numbers, lineup.ts's PAINT_PREFIX), a start line's. */
+export const isRacePaint = (m: { name: string }): boolean => /^MARK_(GRID|START)_/.test(m.name) || /^MARK_PIT_(NO_)?\d+$/.test(m.name);
+
+/** Whether a mark of a kind's list is of that kind: the paint marks and the race's paint share one list (the track's marks), told by their names. */
+export const ownMark = (kind: MarkKind, m: { name: string }): boolean => kind === "rubber" || (kind === "racepaint") === isRacePaint(m);
+
+/** A mark kind's marks as they are: its list (the paint marks' and the race paint's the same, ownMark telling them; the rubber: none yet, none). */
+export const marksOf = (o: TrackObjects, kind: MarkKind): readonly (PaintMark | RubberMark)[] => (kind === "rubber" ? (o.rubber ?? []) : o.marks);
+
+/** The places in its list of a mark kind's own marks. */
+export function markIndices(o: TrackObjects, kind: MarkKind): number[] {
+	const out: number[] = [];
+	marksOf(o, kind).forEach((m, i) => {
+		if (ownMark(kind, m)) out.push(i);
+	});
+	return out;
+}
 
 /** A mark kind's list to change (the rubber's made where there is none yet). */
 function markList(o: TrackObjects, kind: MarkKind): (PaintMark | RubberMark)[] {
-	if (kind === "marks") return o.marks;
+	if (kind !== "rubber") return o.marks;
 	o.rubber ??= [];
 	return o.rubber;
 }
 export const MODEL_KINDS: readonly ModelKind[] = ["cones", "boards", "poles", "tyres", "trees", "fences", "sheds", "statics", "gantries", "karts"];
-export const OBJECT_KINDS: readonly ObjectKind[] = [...LAYOUT_KINDS, "cones", "boards", "poles", "tyres", "marks", "rubber", "areas", ...MODEL_KINDS.slice(4)];
+export const OBJECT_KINDS: readonly ObjectKind[] = [
+	...LAYOUT_KINDS,
+	"cones",
+	"boards",
+	"poles",
+	"tyres",
+	"marks",
+	"racepaint",
+	"rubber",
+	"areas",
+	...MODEL_KINDS.slice(4),
+];
 
 export const OBJECT_LABELS: Record<ObjectKind, { one: string; many: string; what: string }> = {
 	grid: { one: "Grid slot", many: "Grid", what: "the race's grid, first slot to last (AC_START_n)" },
@@ -63,6 +90,11 @@ export const OBJECT_LABELS: Record<ObjectKind, { one: string; many: string; what
 		what: "where rFactor 2's safety car waits for its start (none: on the pit lane before its exit)",
 	},
 	timing: { one: "Timing gate", many: "Timing", what: "the timing lines: a post either side (AC_TIME_n_L, _R)" },
+	cameras: {
+		one: "TV camera",
+		many: "TV cameras",
+		what: "the replays' TV cameras: each films its stretch of the fast line, from its start (drag it along the line) to the next one's",
+	},
 	cones: { one: "Cone", many: "Cones", what: "the loose cones" },
 	boards: { one: "Board", many: "Boards", what: "the distance and pit boards, facing the way they are read" },
 	poles: { one: "Light pole", many: "Poles", what: "the light poles, facing the way their lights look" },
@@ -71,6 +103,11 @@ export const OBJECT_LABELS: Record<ObjectKind, { one: string; many: string; what
 		one: "Paint mark",
 		many: "Marks",
 		what: "paint on the roads: a line along a curve; lines of one paint whose ends meet are painted as one",
+	},
+	racepaint: {
+		one: "Grid or start paint",
+		many: "Grid & start paint",
+		what: "the grid's and pit boxes' painted boxes and numbers, and the start lines, on the roads (in every layout): paint marks laid out in Lay Out Along a Line, or a line across a road",
 	},
 	rubber: {
 		one: "Rubber mark",
@@ -142,6 +179,9 @@ export const objectOf = (o: TrackObjects, p: ObjectPick): PlacedObject | undefin
 export const spacingOf = (it: PlacedObject): number =>
 	it.spacing ?? (kindOfModel(it.model) === "tyres" ? TYRE_SPACING : (modelInfo(it.model)?.size[2] ?? TYRE_SPACING) * (it.scale?.[2] ?? 1));
 
+/** metres from a TV camera within which the mouse is on it */
+const CAMERA_REACH = 1.2;
+
 /** metres from a racing line's fork or merge within which the mouse is on it (its nodes and curve: half) */
 const LINE_REACH = 1.5;
 
@@ -194,13 +234,14 @@ const wrap = (h: number) => Math.atan2(Math.sin(h), Math.cos(h));
 
 /** How many of a kind (a layout's, or the objects in it). */
 export function countOf(o: TrackObjects, layout: string, kind: ObjectKind): number {
-	if (isMarkKind(kind)) return marksOf(o, kind).length;
+	if (isMarkKind(kind)) return markIndices(o, kind).length;
 	if (kind === "areas") return o.areas?.length ?? 0;
 	if (isModelKind(kind)) return objectsOf(o, layout, kind).length;
 	const lay = o.layouts[layout];
 	if (!lay) return 0;
 	if (isLineKind(kind)) return lineOf(lay, kind) ? 1 : 0;
 	if (isSingleSpot(kind)) return lay[kind] ? 1 : 0;
+	if (kind === "cameras") return camerasOf(lay).length;
 	return lay[kind].length;
 }
 
@@ -252,6 +293,7 @@ export function positionOf(o: TrackObjects, layout: string, p: ObjectPick): Poin
 		return { x, z };
 	}
 	if (p.kind === "timing") return gatePosition(lay, p);
+	if (p.kind === "cameras") return cameraPosition(lay, p);
 	if (isLineKind(p.kind)) return linePosition(lay, p.kind, p);
 	const it = objectOf(o, p);
 	if (!it) return null;
@@ -282,6 +324,14 @@ function gatePosition(lay: LayoutObjects | undefined, p: ObjectPick): Point | nu
 	if (!g) return null;
 	if (p.j === 0) return g.left;
 	return p.j === 1 ? g.right : gateMiddle(g);
+}
+
+/** Where a TV camera picked is: where its stretch starts (j STRETCH), or the camera. */
+function cameraPosition(lay: LayoutObjects | undefined, p: ObjectPick): Point | null {
+	const c = camerasOf(lay)[p.i];
+	if (!c) return null;
+	const at = p.j === STRETCH ? stretchStart(lay, c) : null;
+	return at ? { x: at[0], z: at[1] } : { x: c.x, z: c.z };
 }
 
 /** Where a racing line picked is: the pit line's fork or merge, its node or handle, or its middle. */
@@ -364,6 +414,12 @@ export function objectAt(
 				consider(kind, i, 0, Math.hypot(g.left.x - wx, g.left.z - wz), OBJECT_SIZES.post);
 				consider(kind, i, 1, Math.hypot(g.right.x - wx, g.right.z - wz), OBJECT_SIZES.post);
 			});
+		} else if (kind === "cameras") {
+			camerasOf(lay).forEach((c, i) => {
+				consider(kind, i, -1, Math.hypot(c.x - wx, c.z - wz), CAMERA_REACH);
+				const at = picked?.kind === kind && picked.i === i ? stretchStart(lay, c) : null;
+				if (at) consider(kind, i, STRETCH, Math.hypot(at[0] - wx, at[1] - wz), LINE_REACH, undefined, 1);
+			});
 		} else if (kind === "areas") considerAreas(o, wx, wz, consider);
 		else if (isMarkKind(kind)) considerMarks(o, kind, picked, wx, wz, consider);
 		else if (isLineKind(kind)) considerLine(lay, kind, picked, wx, wz, consider);
@@ -410,6 +466,7 @@ function considerAreas(o: TrackObjects, wx: number, wz: number, consider: Consid
  * on it, near its nodes). */
 function considerMarks(o: TrackObjects, kind: MarkKind, picked: ObjectPick | null, wx: number, wz: number, consider: Consider) {
 	marksOf(o, kind).forEach((m, i) => {
+		if (!ownMark(kind, m)) return;
 		if (picked?.kind === kind && picked.i === i) considerHandles(m.curve, kind, i, 1, wx, wz, consider);
 		m.curve.forEach((n, j) => {
 			const end = j === 0 || j === m.curve.length - 1;
@@ -484,6 +541,10 @@ export function moveObject(o: TrackObjects, layout: string, p: ObjectPick, dx: n
 		moveGates(lay, p, dx, dz, whole);
 		return;
 	}
+	if (p.kind === "cameras") {
+		moveCameras(lay, p, dx, dz, whole);
+		return;
+	}
 	moveSpots(o, layout, p, dx, dz, whole);
 }
 
@@ -507,6 +568,16 @@ function moveGates(lay: LayoutObjects | undefined, p: ObjectPick, dx: number, dz
 		if (whole || p.j !== 1) shift(g.left, dx, dz);
 		if (whole || p.j !== 0) shift(g.right, dx, dz);
 	}
+}
+
+/** A TV camera picked moved by (dx, dz): its stretch's start, along the fast line to its point nearest where it is dragged to; else the camera; whole: all the
+ * layout's cameras. */
+function moveCameras(lay: LayoutObjects | undefined, p: ObjectPick, dx: number, dz: number, whole: boolean) {
+	const c = lay?.cameras?.[p.i];
+	if (!c) return;
+	const at = !whole && p.j === STRETCH ? stretchStart(lay, c) : null;
+	if (at) moveStretch(lay, c, at[0] + dx, at[1] + dz);
+	else for (const x of whole ? (lay?.cameras ?? []) : [c]) shift(x, dx, dz);
 }
 
 /** A mark picked moved by (dx, dz): its node, or the whole of it. */
@@ -560,7 +631,7 @@ export function turnAll(o: TrackObjects, layout: string, p: ObjectPick, d: numbe
 		[q.x, q.z] = turned(q.x, q.z, cx, cz, d);
 	};
 	if (isMarkKind(p.kind)) {
-		for (const m of markList(o, p.kind)) turnCurve(m.curve, d, cx, cz);
+		for (const m of markList(o, p.kind)) if (ownMark(p.kind, m)) turnCurve(m.curve, d, cx, cz);
 		return;
 	}
 	if (isModelKind(p.kind)) turnModels(o, layout, p.kind, p.i, d, cx, cz);
@@ -673,7 +744,7 @@ function addMarkAt(o: TrackObjects, kind: MarkKind, [x, z]: Vec2, heading: numbe
 	const m = extra.within === undefined ? undefined : list[extra.within];
 	if (m && extra.within !== undefined) return { kind, i: extra.within, j: addWallNode(m, x, z, extra.tol ?? 0.5) };
 	if (kind === "rubber") list.push(newRubber(extra.name ?? freeName("RUBBER_", names(o), 1), x, z, heading, extra.rubber ?? NEW_RUBBER));
-	else list.push(newMark(extra.name ?? freeName("MARK_", names(o), 1), x, z, heading));
+	else list.push(newMark(extra.name ?? freeName(kind === "racepaint" ? "MARK_START_" : "MARK_", names(o), 1), x, z, heading));
 	return { kind, i: list.length - 1, j: 1 };
 }
 
@@ -727,6 +798,11 @@ export function addObject(o: TrackObjects, layout: string, kind: ObjectKind, x: 
 		lay[kind] = spot();
 		return { kind, i: 0, j: -1 };
 	}
+	if (kind === "cameras") {
+		lay.cameras ??= [];
+		lay.cameras.push({ ...newCamera(lay, x, z), ...(extra.name ? { name: extra.name } : {}) });
+		return { kind, i: lay.cameras.length - 1, j: -1 };
+	}
 	if (kind === "timing") {
 		lay.timing.push(extra.gate ?? { left: { x: x - 4, z }, right: { x: x + 4, z } });
 		return { kind, i: lay.timing.length - 1, j: -1 };
@@ -753,6 +829,11 @@ export function removeObject(o: TrackObjects, layout: string, p: ObjectPick): bo
 		const had = !!lay.safety_car;
 		delete lay.safety_car;
 		return had;
+	}
+	if (p.kind === "cameras") {
+		const gone = (lay.cameras ?? []).splice(p.i, 1).length > 0;
+		if (!lay.cameras?.length) delete lay.cameras;
+		return gone;
 	}
 	return lay[p.kind].splice(p.i, 1).length > 0;
 }
@@ -789,19 +870,20 @@ function removeModel(o: TrackObjects, p: ObjectPick): boolean {
 
 /** A grid slot, pit box, gate, object... earlier (by -1) or later among its kind: their numbers are their order. The pick where it went, or null. */
 export function reorderObject(o: TrackObjects, layout: string, p: ObjectPick, by: number): ObjectPick | null {
-	if (isModelKind(p.kind)) {
-		const mine = objectsOf(o, layout, p.kind);
+	// (an object, a mark: with the next of its own kind in its list)
+	if (isModelKind(p.kind) || isMarkKind(p.kind)) {
+		const list: unknown[] = isModelKind(p.kind) ? o.objects : markList(o, p.kind);
+		const mine = isModelKind(p.kind) ? objectsOf(o, layout, p.kind) : markIndices(o, p.kind);
 		const at = mine.indexOf(p.i);
 		const j = mine[at + by];
 		if (at < 0 || j === undefined) return null;
-		[o.objects[p.i], o.objects[j]] = [o.objects[j] as PlacedObject, o.objects[p.i] as PlacedObject];
+		[list[p.i], list[j]] = [list[j], list[p.i]];
 		return { ...p, i: j };
 	}
 	let list: unknown[] | undefined;
 	if (isLineKind(p.kind)) return null;
 	if (p.kind === "areas") return null;
-	if (isMarkKind(p.kind)) list = markList(o, p.kind);
-	else if (!isSingleSpot(p.kind)) list = o.layouts[layout]?.[p.kind];
+	if (!isSingleSpot(p.kind)) list = o.layouts[layout]?.[p.kind];
 	const j = p.i + by;
 	if (!list || j < 0 || j >= list.length) return null;
 	[list[p.i], list[j]] = [list[j], list[p.i]];

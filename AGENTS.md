@@ -1,4 +1,4 @@
-# Top Race Editor: reference for AI assistants
+# Top Race Editor: guide for AI agents
 
 A dense map of everything the editor does, where it keeps it, and the rules that trip people up. Read it before
 helping someone use the editor, editing a track's files by hand, or changing the editor's code. The user guide is
@@ -23,18 +23,20 @@ Coordinates: metres, y up, x west, z north, origin the point picked when the tra
 from +z toward +x. Curves everywhere (roads, lines, walls, marks) are Bezier nodes `{p: [x, z], in, out}` with
 handles relative to the node.
 
-| File                                           | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Written by       |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `tools/reference/track.json`                   | the one file of what the editor edits: settings, `roads` (curves, widths, joints, branches, run-offs, lines, rumbles, material, build order), `objects` (every placed object; each layout's grid, pits, hotlap start, timing gates, safety car start, racing lines; paint marks; rubber; paved areas; `wear`, `ai.width`, `surface` roughness, `ground.picture`), `layouts` (each layout's model list), `trees`, `drawings`, `beamng.spawns`. An older track may still name `roads.json` / `objects.json` there by path | editor           |
-| `tools/reference/terrain/`                     | `terrain.json` (heights' sources, filters, edits) and raster edits (`.npz`)                                                                                                                                                                                                                                                                                                                                                                                                                                             | editor           |
-| `source/bumps.json`                            | hand-made bumps on the road surface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | editor           |
-| `source/materials.json`                        | material library (textures, alpha, glow, surface, per-game `targets`)                                                                                                                                                                                                                                                                                                                                                                                                                                                   | by hand / tools  |
-| `source/lights.json`                           | light series, free-standing lights, screens (start boards, timing TVs, fuel prices)                                                                                                                                                                                                                                                                                                                                                                                                                                     | by hand          |
-| `source/surfaces.json`                         | what each ground kind is to drive on, per game                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | by hand          |
-| `source/models/*.glb`, `source/textures/*.png` | hand-made models, textures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | by hand          |
-| `source/map/`                                  | the satellite picture and heights                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | new-track wizard |
-| `track/`                                       | made by the build (`track/models` not committed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | build            |
-| `build/`                                       | each game's output, `build/dist/*` archives, `build/cache`, `build/build.lock`                                                                                                                                                                                                                                                                                                                                                                                                                                          | build            |
+| File                                           | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Written by       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `tools/reference/track.json`                   | the one file of what the editor edits: settings, `roads` (curves, widths, joints, branches, run-offs, lines, rumbles, material, build order), `objects` (every placed object; each layout's grid, pits, hotlap start, timing gates, safety car start, racing lines, TV cameras; paint marks; rubber; paved areas; `wear`, `ai.width`, `surface` roughness, `ground.picture`), `layouts` (each layout's model list), `trees`, `drawings`, `beamng.spawns`. An older track may still name `roads.json` / `objects.json` there by path | editor           |
+| `tools/reference/terrain/`                     | `terrain.json` (heights' sources, filters, edits) and raster edits (`.npz`)                                                                                                                                                                                                                                                                                                                                                                                                                                                         | editor           |
+| `source/bumps.json`                            | hand-made bumps on the road surface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | editor           |
+| `source/materials.json`                        | material library (textures, alpha, glow, surface, per-game `targets`)                                                                                                                                                                                                                                                                                                                                                                                                                                                               | by hand / tools  |
+| `source/lights.json`                           | light series, free-standing lights, screens (start boards, timing TVs, fuel prices)                                                                                                                                                                                                                                                                                                                                                                                                                                                 | by hand          |
+| `source/surfaces.json`                         | what each ground kind is to drive on, per game                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | by hand          |
+| `source/models/*.glb`, `source/textures/*.png` | hand-made models, textures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | by hand          |
+| `source/map/`                                  | the satellite picture and heights                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | new-track wizard |
+| `source/pictures/<game>/`                      | pictures a build drew that the track keeps (Build dialog, **Pictures…**): laid over what every build draws                                                                                                                                                                                                                                                                                                                                                                                                                          | editor           |
+| `source/track/ui/logo.png`, `icon.png`         | the track's logo (AC, Content Manager, rF2 loading screens) and icon (rF2 venue icon)                                                                                                                                                                                                                                                                                                                                                                                                                                               | by hand          |
+| `track/`                                       | made by the build (`track/models` not committed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | build            |
+| `build/`                                       | each game's output, `build/dist/*` archives, `build/cache`, `build/build.lock`                                                                                                                                                                                                                                                                                                                                                                                                                                                      | build            |
 
 Saving keeps the previous file in the track's backups. Every JSON file has a `version`.
 
@@ -43,8 +45,9 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 - **Toolbar**: Select, Add Node, New Road, Measure, Place; Undo/Redo; Layers (what the map shows); Build for the
   games; New Track (globe); Help (`?`); Save. The track's name (top left) opens another track.
 - **Categories** (sidebar, keys `1`–`9`, `0`, `-`, `=`): Overview, Roads, Rumbles, Paint, Grid timing & lines,
-  Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, Terrain. Only the category's own
-  things can be picked; the rest is shown, dimmed or hidden. `\` hides the sidebar.
+  TV cameras (no key), Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, Terrain. Only the
+  category's own things can be picked; the rest is shown, dimmed or hidden. `\` hides the sidebar. What is picked
+  has its nodes and handles drawn over everything (a building over a fence or a paved area hides none of them).
 - **Map**: wheel zooms, drag empty map / right or middle drag / `Space`+drag pans. The status bar shows the
   cursor's position and distance along a road.
 - **Inspector** (right): what is picked, its form, and the category's tools.
@@ -79,10 +82,9 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 
 - Per road: rumbles (kind, width, colour; ramp, concrete, round, floor) and lines along it (side, from/to, colour,
   width, dashes). Drag along the road; drag the orange end triangle to move an end.
-- **Paint Marks**: free paint as curves (start lines, grid boxes, pit box marks, lines across a road). **Place** and
-  drag start to end; nodes snap to other marks' ends. **Paint Round** paints round a layout's grid slots or pit
-  boxes; **Number each** (off by default) paints their numbers in front, **Only Number** adds them to boxes there
-  already (a mark with `number` and `size`). **Paint a Line Across a Road**. **Start lines**: chequered or solid, every layout.
+- **Paint Marks**: free paint as curves (lines across or beside a road, strips, pit lane lines). **Place** and drag
+  start to end; nodes snap to other marks' ends. The grid's, pit boxes' and start lines' marks (named `MARK_GRID_`,
+  `MARK_PIT_<n>`, `MARK_PIT_NO_<n>`, `MARK_START_`) are not here but in Grid, timing & lines.
 - Paint of one kind whose ends meet is painted as one line with mitred corners, closed into rings; overlaps are
   painted once; ends within 10 cm merge.
 - **Wear**: New, Almost new, Used, Very used for all the paint.
@@ -95,12 +97,22 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 - Pick the layout at the top. Layouts can be added (copied from one), renamed and removed; their model lists are
   kept with them. **with the same** applies an edit to every layout with the same set; **Copy from another layout**.
 - Grid slots, pit boxes, hotlap start, timing gates (two posts), **Safety car start** (rF2 only, optional).
-- **Lay Out Along a Line**: count, rows of 1–3 (staggered, first on left/right), spacing or spread, facing, lean.
+- **Lay Out Along a Line**: count, rows of 1–3 (staggered, first on left/right), spacing or spread, facing, lean; the
+  grid and pit boxes, or their paint (**Grid Paint**, **Pit Box Paint**: every layout's, a box's shape, size, line and
+  colour). **Paint Round** paints round a layout's grid slots or pit boxes; **Number each** (off by default) paints
+  their numbers in front, **Only Number** adds them to boxes there already (a mark with `number` and `size`).
+- **Grid & start paint**: those marks, picked and moved as paint marks are; **Paint a Start Line Across a Road**;
+  **Start lines**: chequered or solid along the start gate, every layout.
 - **Racing lines**: the fast line (closed) and the pit lane (forks off and merges into the fast line at two
   diamonds, `leaves`/`joins` in metres along the fast line). **Line from roads**: click the lap's roads in order,
   and a fast line is fitted within the road less half the cars' width.
 - **Cars' width** (`ai.width`, 1.4 m default): AI lines keep half of it plus 0.3 m off road edges, may use a
   rumble's low ramp, never concrete or a rumble's back.
+- **TV cameras** (their own category; `cameras`: `x`, `z`, `height` over the ground, `from` metres along the fast line, optional `fov`
+  [narrow, wide] and `locked`): each films the fast line from its `from` to the next one's. **Place** puts them round
+  the lap from the layout's last AC build (rays cast through its models: each where it sees its stretch whole, near
+  and from in front, few cuts), keeping the `locked` ones; a minute or so a layout. Drag a camera, or its diamond on
+  the fast line to move where its stretch starts.
 - A track builds only when every layout is whole: fast line, pit line, grid, pits, timing gates, hotlap start.
 
 ### Objects (Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects)
@@ -136,6 +148,9 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   the height). **Save terrain** (`Ctrl+S` in Terrain).
 - **Ground picture**: _The photo_ or _Generated from it_ (rebuilt from the photo's covers, so none of its pixels
   ship; use it when the photo's licence forbids passing it on). AC adds close-up grass, sand or gravel detail.
+- **Far land** (the terrain's `far`, by hand in its description): heights and photos of the land round the track out
+  to where it is seen, laid as the far ground past the map, its pictures painted from the photos (none of their pixels
+  ship). See DEVELOPMENT.md's terrain.
 
 ## Building for the games
 
@@ -144,14 +159,18 @@ again; **Make every step again** forces all. It runs in the background, shows st
 be cancelled.
 
 - **Assetto Corsa**: every layout as `.kn5` models and `models_<layout>.ini`, AI files from the racing lines, pit
-  boxes, Custom Shaders Patch config (lights, night materials, scripted screens, grass), previews and outlines.
+  boxes, TV cameras for replays (`<layout>/data/cameras.ini`), Custom Shaders Patch config (lights, night materials, scripted screens, grass), previews and outlines.
   Options: install in AC (`AC_TRACKS` or found in Steam), pack `build/dist/<track>_ac.7z`.
 - **BeamNG.drive**: one level with every layout's races and time trials, spawns (`beamng.spawns`), coarse collision,
-  lights; `build/dist/<track>_beamng.zip`. Option: install in mods (`BEAMNG_MODS`).
+  lights, TV cameras (bookmarks, switched to by trigger boxes along each one's stretch, in the races' prefabs); `build/dist/<track>_beamng.zip`. Option: install in mods (`BEAMNG_MODS`).
 - **rFactor 2**: a location for ModDev with each layout's SCN, GDB, AIW, timing beams, moveable cones and boards,
-  start lights, screens as still pictures, icons, maps and loading screens. Option: copy to
-  `ModDev/Locations` (`RF2_FOLDER`). Not packed as MAS/rFCMP yet; no trackside cameras yet.
-- Layout pictures are rendered from the built track (from its start gantry, else from above).
+  start lights, screens as still pictures, icons, maps and loading screens, trackside cameras (`<layout>.cam`). Option: copy to
+  `ModDev/Locations` (`RF2_FOLDER`). Not packed as MAS/rFCMP yet. Built only where rFactor 2's ModMgr is found
+  (`Bin64/ModMgr.exe` in `RF2_FOLDER` or in rFactor 2 in Steam's libraries); elsewhere the dialog greys it out and
+  the engine and command line refuse it, so a track's CI can't build rF2 on a machine without rFactor 2.
+- Layout pictures are rendered from the built track (from its start gantry, else from above). **Pictures…** in the
+  Build dialog keeps the ones liked in `source/pictures/<game>/`: every build lays them over what it draws until they
+  are dropped.
 - Close the game before installing; the build refuses while it runs.
 
 Command line, no window (0 built, 1 failed, 2 bad arguments):
@@ -196,6 +215,7 @@ track has terrain and no roads.
 ## Troubleshooting
 
 - "… is running: close it before installing": close the game (Content Manager can stay open).
+- "rFactor 2's ModMgr is not found": rFactor 2 isn't installed where the editor looks; set `RF2_FOLDER` to its folder.
 - Build stops with a layout not whole: the message names what is missing; add it in Grid timing & lines.
 - Looks right in the editor, wrong in a game: build with **Make every step again**.
 - AC: a pit lane must run the same way as the lap. A pit lane that rejoins behind where it leaves gets no
@@ -211,6 +231,17 @@ track has terrain and no roads.
   DEVELOPMENT.md).
 - Checks: `npm run check` (types, Biome at 160 columns, Vitest). On Windows run Vitest from an upper-case `D:\`
   path or every suite fails. Tests that need the Velopark or rF2's ModDev skip when those are absent.
-- Release: push a `v<version>` tag; the workflow checks, packages and publishes. A push to `main` only checks
-  and packages; other branches aren't built.
+- A push to `main` only checks and packages; other branches aren't built.
 - UI text and docs speak of race tracks in general, not one kind of vehicle.
+
+## Releases
+
+A release follows the release rules in [DEVELOPMENT.md](DEVELOPMENT.md#packaging-and-releases) and is made by pushing
+a `v<version>` tag; the workflow checks, packages and publishes. Before tagging, all three must hold:
+
+1. **The changelog is consolidated:** one section for the version being released, headed with that version, holding
+   only finished work.
+2. **Every picture is up to date:** rendered (or taken) again from the release and looked at.
+3. **Every document is revised** against the release, and anything stale fixed.
+
+Don't create or push a tag unless the user asks.

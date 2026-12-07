@@ -392,7 +392,7 @@ function placeMessage(s: EditorState): string {
 	const what = OBJECT_LABELS[s.place].one.toLowerCase();
 	const where = isLayoutKind(s.place) ? ` to ${s.layout}` : "";
 	const on = placingOn(s);
-	if (s.place === "marks" && s.markAcross) return "Place: click on a road to paint a line across it, edge to edge; Esc to stop";
+	if (s.place === "racepaint") return "Place: click on a road to paint a start line across it, edge to edge; Esc to stop";
 	if (isMarkKind(s.place)) {
 		const carry = on ? `, or click to carry ${on.name} on to there` : "";
 		return `Place: drag from its start to its end (Shift: its way by 15°) to add a ${what}${carry}; Esc to stop`;

@@ -158,14 +158,13 @@ describe("the sidebar and the inspector", () => {
 });
 
 describe("the start lines", () => {
-	it("are set with the paint, every layout’s, each its own", async () => {
+	it("are set with the grid, every layout’s, each its own", async () => {
 		const { ed } = await setup();
 		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 		render(<App editor={ed} />);
 		const sidebar = screen.getByRole("navigation", { name: "Categories" });
 		const inspector = screen.getByRole("complementary", { name: "Inspector" });
-		await userEvent.click(within(sidebar).getByRole("button", { name: /Paint/ }));
-		await userEvent.click(within(inspector).getByRole("button", { name: "Paint Marks" }));
+		await userEvent.click(within(sidebar).getByRole("button", { name: /Grid, timing & lines/ }));
 		const table = within(inspector).getByRole("table", { name: "Start lines" });
 		// (a row a layout: the one not shown set too, the one shown left as it was)
 		expect(ed.get().layout).toBe("vp_a");
@@ -178,9 +177,10 @@ describe("the start lines", () => {
 		expect(ed.get().objects?.layouts.vp_b?.start_line).toBeUndefined();
 		// (where each is painted: along its start and finish gate)
 		expect(within(table).getAllByText(/along its gate AC_TIME_0/)).toHaveLength(2);
-		// (not in the grid's panel any more)
-		await userEvent.click(within(sidebar).getByRole("button", { name: /Grid, timing & lines/ }));
-		expect(within(inspector).queryByLabelText("Start line")).toBeNull();
+		// (not with the other paint)
+		await userEvent.click(within(sidebar).getByRole("button", { name: /^Paint/ }));
+		await userEvent.click(within(inspector).getByRole("button", { name: "Paint Marks" }));
+		expect(within(inspector).queryByRole("table", { name: "Start lines" })).toBeNull();
 	});
 });
 

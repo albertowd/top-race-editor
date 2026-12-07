@@ -149,8 +149,6 @@ export interface EditorState {
 	/** the object laid along nodes (a tyre wall, a fence, a paint mark, an area) that placing made: its next clicks add its nodes while it is picked; anything
 	 * picked before placing began is left as it is (placing makes a new one) */
 	placing: { kind: ObjectKind; i: number } | null;
-	/** placing a paint mark: a line across the road clicked, edge to edge (a start line) */
-	markAcross: boolean;
 	/** the model placing adds, of each kind of model */
 	models: Record<ModelKind, string>;
 	/** the track's own catalogue of models (their lights, the fits and collisions they allow) */
@@ -222,7 +220,6 @@ export const initialState = (): EditorState => ({
 	obj: null,
 	place: "grid",
 	placing: null,
-	markAcross: false,
 	models: Object.fromEntries(MODEL_KINDS.map((k) => [k, firstModel(k)])) as Record<ModelKind, string>,
 	catalogue: null,
 	lightSeries: {},

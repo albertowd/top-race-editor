@@ -134,6 +134,51 @@ describe("a fence picked", () => {
 		expect(fills.filter((s) => s === "#cfe6ff")).toHaveLength(2);
 		expect(strokes.filter((s) => s === "#000")).toHaveLength(4);
 	});
+	it("draws its points and handles over a building after it in the list, to be seen and taken", async () => {
+		const { drawObjectsWorld } = await import("./objects");
+		const { someObjects } = await import("../test/fixtures");
+		const done: { op: string; style: unknown }[] = [];
+		const g = new Proxy({} as Record<string, unknown>, {
+			get: (t, k: string) => {
+				if (k in t) return t[k];
+				if (k === "fill" || k === "fillRect") return () => done.push({ op: "fill", style: t.fillStyle });
+				if (k === "stroke") return () => done.push({ op: "stroke", style: t.strokeStyle });
+				return () => {};
+			},
+			set: (t, k: string, v) => {
+				t[k] = v;
+				return true;
+			},
+		}) as unknown as CanvasRenderingContext2D;
+		const node = (x: number, out: number) => ({ p: [x, 0] as [number, number], in: [-out, 0] as [number, number], out: [out, 0] as [number, number] });
+		const fence = {
+			name: "FENCE_0",
+			model: "fence_steel",
+			collision: "model" as const,
+			curve: [
+				{ ...node(0, 4), in: [0, 0] as [number, number] },
+				{ ...node(20, -4), out: [0, 0] as [number, number] },
+			],
+		};
+		const shed = {
+			name: "SHED_0",
+			model: "a_building",
+			collision: "model" as const,
+			heading: 0,
+			curve: [{ p: [20, 0] as [number, number], in: [0, 0] as [number, number], out: [0, 0] as [number, number] }],
+		};
+		drawObjectsWorld({
+			g,
+			o: { ...someObjects(), objects: [fence, shed] },
+			layout: "vp_a",
+			picked: { kind: "fences", i: 0, j: 1 },
+			b: { xmin: -100, zmin: -100, xmax: 100, zmax: 100 },
+			ppm: 10,
+		});
+		// (the last drawn: a handle, the first point white, a handle, the point taken blue)
+		const fills = done.filter((d) => d.op === "fill").map((d) => d.style);
+		expect(fills.slice(-4)).toEqual(["#cfe6ff", "#ffffff", "#cfe6ff", "#4fa3ff"]);
+	});
 });
 
 describe("the objects not in the layout shown", () => {

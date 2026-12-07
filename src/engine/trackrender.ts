@@ -2,6 +2,7 @@
 // runs under, seen from the track before it; a layout whose lap runs under none, its place from above at a slant, all of its lap in it. Drawn of the AC build's
 // models (its kn5s, each layout's models_<layout>.ini's) with the grass AC's grass grows near the eye, in AC's axes (y up, x west, z north), by a host that has a GPU
 // (the app's engine window: WebGL).
+import { fromEnu } from "./compass";
 import { type Kn5, parse, walk } from "./kn5tree";
 import { byCodePoint } from "./order";
 import type { HostFiles } from "./placehost";
@@ -39,8 +40,8 @@ export interface RenderHost {
 	render(scene: TrackScene, shots: Shot[]): Promise<Uint8Array[]>;
 }
 
-/** A point of the map's axes (layoutmap.ts: x, -z, z up) in AC's (y up). */
-export const acPoint = (p: readonly number[]): V3 => [p[0] as number, p[2] as number, -(p[1] as number)];
+/** A point of the map's axes (layoutmap.ts's: a compass's, east, north, up) in AC's (the track's: y up). */
+export const acPoint = (p: readonly number[]): V3 => fromEnu(p[0] as number, p[1] as number, p[2] as number);
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

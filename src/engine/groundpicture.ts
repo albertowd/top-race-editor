@@ -19,6 +19,8 @@ const VERSION = 4;
 export const GRASS = 0;
 export const EARTH = 1;
 export const PAVED = 2;
+/** a canopy (a wood, a forest): the far land's own cover, where no trees stand on the ground to be it */
+export const CANOPY = 3;
 export const UNKNOWN = 255;
 const COVERS = 3;
 
@@ -27,6 +29,7 @@ const LOOK: { rgb: [number, number, number]; vary: [number, number, number] }[] 
 	{ rgb: [96, 114, 80], vary: [0.1, 0.07, 0.06] },
 	{ rgb: [160, 140, 112], vary: [0.08, 0.06, 0.05] },
 	{ rgb: [128, 122, 116], vary: [0.05, 0.03, 0.03] },
+	{ rgb: [52, 70, 50], vary: [0.14, 0.1, 0.08] },
 ];
 /** pixels the majority of covers is taken over (either side) and the covers' borders are blended over */
 const SIMPLIFY = 3;
@@ -127,13 +130,14 @@ export function shrunk(rgba: Uint8Array, photoSize: number, size: number): Uint8
 	return out;
 }
 
-/** The covers of a picture (RGB, size a side): its shadows given the cover round them, then simplified: each pixel the cover most of those within SIMPLIFY of
- * it are, twice. */
-export function coversOf(rgb: Uint8Array, size: number): Uint8Array {
+/** The covers of a picture (RGB, size a side): its shadows given the cover round them (or, canopy, the canopy's: the far land's woods), then simplified:
+ * each pixel the cover most of those within SIMPLIFY of it are, twice. */
+export function coversOf(rgb: Uint8Array, size: number, canopy = false): Uint8Array {
 	const c = new Uint8Array(size * size);
 	for (let i = 0; i < c.length; i++) c[i] = coverOf(rgb[i * 3] as number, rgb[i * 3 + 1] as number, rgb[i * 3 + 2] as number);
+	if (canopy) for (let i = 0; i < c.length; i++) if (c[i] === UNKNOWN) c[i] = CANOPY;
 	fillUnknown(c, size);
-	simplify(c, size);
+	simplify(c, size, canopy ? COVERS + 1 : COVERS);
 	return c;
 }
 
@@ -165,14 +169,14 @@ function shareOf(c: Uint8Array, k: number, share: Float32Array, size: number, ra
 	boxBlur(share, size, radius);
 }
 
-/** Covers (size a side) simplified, twice: each cover's share round each pixel (within SIMPLIFY), the most of them its cover. */
-function simplify(c: Uint8Array, size: number): void {
+/** Covers (size a side, so many kinds of them) simplified, twice: each cover's share round each pixel (within SIMPLIFY), the most of them its cover. */
+function simplify(c: Uint8Array, size: number, covers = COVERS): void {
 	const most = new Float32Array(size * size);
 	const share = new Float32Array(size * size);
 	for (let round = 0; round < 2; round++) {
 		most.fill(-1);
 		const next = c.slice();
-		for (let k = 0; k < COVERS; k++) {
+		for (let k = 0; k < covers; k++) {
 			shareOf(c, k, share, size, SIMPLIFY);
 			for (let i = 0; i < c.length; i++)
 				if ((share[i] as number) > (most[i] as number)) {
@@ -191,19 +195,20 @@ export interface Tones {
 	rgb: Float32Array[];
 }
 
-/** The covers' tones of a picture (RGB, size a side). */
-export function tonesOf(rgb: Uint8Array, size: number): Tones {
+/** The covers' tones of a picture (RGB, size a side); canopy: the canopy's too, of its dark (the far land's woods). */
+export function tonesOf(rgb: Uint8Array, size: number, canopy = false): Tones {
 	const n = Math.ceil(size / TONE_BLOCK);
-	const sum = Array.from({ length: COVERS }, () => new Float32Array(n * n * 4));
+	const sum = Array.from({ length: canopy ? COVERS + 1 : COVERS }, () => new Float32Array(n * n * 4));
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
 			const i = (y * size + x) * 3;
 			const r = rgb[i] as number;
 			const g = rgb[i + 1] as number;
 			const b = rgb[i + 2] as number;
-			const k = coverOf(r, g, b);
+			let k = coverOf(r, g, b);
+			if (canopy && k === UNKNOWN) k = CANOPY;
 			// (not a canopy's or a shade's dark: the ground's colour in the open)
-			if (k === UNKNOWN || 0.299 * r + 0.587 * g + 0.114 * b < TONE_DARK) continue;
+			else if (k === UNKNOWN || 0.299 * r + 0.587 * g + 0.114 * b < TONE_DARK) continue;
 			const s = sum[k] as Float32Array;
 			const at = (Math.floor(y / TONE_BLOCK) * n + Math.floor(x / TONE_BLOCK)) * 4;
 			for (let ch = 0; ch < 3; ch++) s[at + ch] = (s[at + ch] as number) + (rgb[i + ch] as number);
@@ -311,7 +316,7 @@ function paintCover(p: Painting, k: number): void {
 		for (let x = 0; x < size; x++) {
 			const i = y * size + x;
 			const s = share[i] as number;
-			mask[i * 4 + k] = Math.round(s * 255);
+			if (k < COVERS) mask[i * 4 + k] = Math.round(s * 255);
 			if (s <= 0.001) continue;
 			toneAt(t, tones.n, x, y, tone);
 			const shade =
@@ -338,7 +343,7 @@ export function paintCovers(c: Uint8Array, tones: Tones, size: number, metres: n
 		share: new Float32Array(size * size),
 		tone: [0, 0, 0],
 	};
-	for (let k = 0; k < COVERS; k++) {
+	for (let k = 0; k < tones.rgb.length; k++) {
 		shareOf(c, k, p.share, size, BLEND);
 		paintCover(p, k);
 	}
@@ -569,4 +574,33 @@ export async function generatedGround(
 	await files.write(meta, new TextEncoder().encode(JSON.stringify({ ...made, file })));
 	log(`the ground's picture generated from the photo's covers: ${size} px, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 	return GENERATED_MATERIAL;
+}
+
+/** what the far land's generator is: made again when it changes */
+const FAR_VERSION = 1;
+
+/** A picture of the far land made from its photo as the ground's is (generatedGround), its woods a cover of their own (no trees stand on it): none of the
+ * photo's detail in it. Kept in the track's textures as <name>.jpg (or .png), with <name>.json saying what it was made from; made again where the photo or
+ * this changed. photo: its path (from the project's root); span: metres it covers. The picture's file name. */
+export async function generatedFar(files: Files, project: string, photo: string, name: string, span: number, log: (line: string) => void = () => {}) {
+	const dir = `${project}/source/textures`;
+	const meta = `${dir}/${name}.json`;
+	const bytes = await files.read(`${project}/${photo}`);
+	const made = { version: FAR_VERSION, photo: await digestOf(bytes) };
+	const was = (await files.exists(meta)) ? (JSON.parse(new TextDecoder().decode(await files.read(meta))) as typeof made & { file?: string }) : null;
+	if (was?.version === made.version && was.photo === made.photo && was.file && (await files.exists(`${dir}/${was.file}`))) return was.file;
+	const t0 = performance.now();
+	const pic = await readPicture(bytes);
+	if (pic.width !== pic.height) throw new Error(`${photo}: not square (${pic.width} x ${pic.height})`);
+	const size = pic.width;
+	const rgb = new Uint8Array(size * size * 3);
+	const step = pic.mode === "RGBA" ? 4 : 3;
+	for (let i = 0; i < size * size; i++) rgb.set(pic.data.subarray(i * step, i * step + 3), i * 3);
+	const { picture } = paintCovers(coversOf(rgb, size, true), tonesOf(rgb, size, true), size, span / size);
+	const { bytes: out, ext } = await encoded(picture, size);
+	const file = `${name}.${ext}`;
+	await files.write(`${dir}/${file}`, out);
+	await files.write(meta, new TextEncoder().encode(JSON.stringify({ ...made, file })));
+	log(`${file}: the far land's picture generated from ${photo}: ${size} px, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+	return file;
 }

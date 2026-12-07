@@ -59,7 +59,13 @@ first is the one a new one of it is). Each model:
 as it is laid ([src/engine/laying.ts](../src/engine/laying.ts)).
 
 What stands round the kart track at Tarumã (the race direction tower, the grandstand, the pit roofs, the lounge, the sheds, the walls, the bent fence, the
-water tower, the utility pole, the drum, the pines: `own`) is made by `npm run model:taruma`, [scripts/taruma.ts](../scripts/taruma.ts).
+water tower, the utility pole, the drums, the pines, the ambulance, the podium and its backdrop: `own`) is made by `npm run model:taruma`,
+[scripts/taruma.ts](../scripts/taruma.ts); the pictures it letters them with (the podium's numbers, the backdrop, the ambulance's, the banners' words) are in
+[scripts/pictures](../scripts/pictures).
+
+The Velopark's trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `npm run model:velopark-trees`,
+[scripts/velopark-trees.ts](../scripts/velopark-trees.ts), with their leaves' and bark's pictures in the track's library, from Poly Haven's scans (CC0)
+fetched once into the track's `tools/reference/materials/polyhaven`.
 
 A model bent along a curve is longer (x) than it is deep (z), so the build turns it along the curve; its front is on the right going along.
 Its `footing` `front` has it level across, on the ground at its front (a grandstand cut into a bank); none: each of its points on the ground under it.
@@ -114,12 +120,13 @@ static objects' is the chair's own, `chair.png`.
 ## Where they came from
 
 The models were made once from the Velopark's sources. The editor's own (`own`) were made with Blender, the script
-that made them not kept: the eucalyptus, young eucalyptus, broad leaf tree, palm and bamboo, the fences, the white shed
+that made them not kept (the eucalyptus, young eucalyptus, understory and broad leaf trees since made again by
+`scripts/velopark-trees.ts`): the eucalyptus, young eucalyptus, broad leaf tree, palm and bamboo, the fences, the white shed
 and the judges' tower were built by the track's own code on flat ground; the gantry cut out of its models; the kart
 from the kart project (the rental kart's third level of detail, as the track parks it). Their textures are kept at
 1024 pixels at most, as JPEG unless their alpha is used. The library's models (`library`) are the Velopark's
 templates (`tools/reference/templates`, once NumPy archives), each part a mesh of its name with the same points and
-faces; the paddock's buildings (`track`) are as the track's gltf_source wrote them. What stood round the track
+faces; the paddock's buildings (`track`) are as the track's old build wrote them. What stood round the track
 (`track`: the east sheds, the farm's house, barn, low building, tent and bins, the blue shed, the two houses, the
 Velogrill, the sports court's fence, the south fence's sliding gate, the globe lamp) is velopark_outside.glb's meshes
 moved to their own origins: each building's floor's middle (its foot), turned back from its heading; the tent's poles,

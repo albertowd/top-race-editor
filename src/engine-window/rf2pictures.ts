@@ -236,8 +236,19 @@ export async function rf2Picture(spec: Rf2Picture): Promise<Uint8Array> {
 			runs,
 		);
 		places(g, spec, px, K);
+		// (the track's icon in its foot's right corner, under the map)
+		if (spec.logo) contain(g, await bitmap(spec.logo), [w * 0.8, h * 0.8, w * 0.16, h * 0.16]);
 	}
 	return finished(big, size, "png");
+}
+
+/** A picture drawn whole in a box (x, y, w, h), its shape kept, in its middle. */
+function contain(g: G, im: ImageBitmap, box: [number, number, number, number]): void {
+	const [x, y, bw, bh] = box;
+	const s = Math.min(bw / im.width, bh / im.height);
+	const dw = im.width * s;
+	const dh = im.height * s;
+	g.drawImage(im, x + (bw - dw) / 2, y + (bh - dh) / 2, dw, dh);
 }
 
 /** The loading screen: the track seen from its start, its data, its name and layout, its map and which way it runs, in panels over it (as LochDrummond's). */
@@ -272,12 +283,15 @@ async function loading(spec: Rf2Picture, size: [number, number]): Promise<Uint8A
 		fitText(g, v, 822, y, 230);
 	});
 	g.textAlign = "left";
-	// (its name where the samples have their logo)
+	// (where the samples have their logo: the track's logo over its name, where it has one; else its name)
 	g.fillStyle = "white";
 	g.fillRect(430, 522, 405, 146);
 	g.fillStyle = "rgb(22, 52, 150)";
 	g.textAlign = "center";
-	name(g, panel.venue, 632, 595, 370, 126);
+	if (spec.logo) {
+		contain(g, await bitmap(spec.logo), [446, 532, 373, 76]);
+		name(g, panel.venue, 632, 638, 370, 44);
+	} else name(g, panel.venue, 632, 595, 370, 126);
 	g.textAlign = "left";
 	// (the layout, on an orange bar)
 	g.beginPath();

@@ -132,13 +132,13 @@ describe("numbering the layout's boxes", () => {
 		expect(of(false)).toHaveLength(6);
 	});
 
-	it("is a tick in the Paint panel, off till ticked", async () => {
+	it("is a tick in the grid paint's lay out, off till ticked", async () => {
 		const { ed } = await loadedEditor();
 
 		ed.setLining("gridPaint");
 		render(
 			<EditorProvider editor={ed}>
-				<LiningPanel paint />
+				<LiningPanel />
 			</EditorProvider>,
 		);
 		const tick = screen.getByRole("checkbox", { name: "Number each" });

@@ -28,13 +28,13 @@ models/               the models the editor places and the build lays (.glb), th
                       scripts (models/scripts)
 public/models/        their pictures: icons, and seen from above for the map (npm run pictures)
 scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (south-warehouse.ts, hotlap-building.ts,
-                      tyre-walls.ts, taruma.ts),
-                      the coverage report made Sonar's
+                      tyre-walls.ts, taruma.ts, velopark-trees.ts; the pictures they letter models with in pictures/),
+                      a track's TV cameras read in from its cameras.ini (cameras-from-ini.ts), the coverage report made Sonar's
 desktop/              the desktop app (Electron): its window, and the engine window started with it
 ```
 
-The engine makes the meshes, merged surfaces and fitted curves as the track project's own build makes them, so the
-editor always shows what the build makes.
+The engine is the track's build: the meshes, merged surfaces and fitted curves the editor shows are the ones it makes
+for the games, so the editor always shows what the build makes.
 
 ## Setup
 
@@ -93,6 +93,19 @@ app's resources folder, beside the Electron files. The page's packages are bundl
 `node_modules`. Packing a build for Assetto Corsa uses 7-Zip where it is installed, else a zip. The installer isn't
 code-signed, so Windows SmartScreen warns on first run.
 
+Every release follows these rules; don't tag until all three hold:
+
+1. **The changelog is consolidated.** The top section of [CHANGELOG.md](CHANGELOG.md) is `## <version>`, the version
+   being released (rename an `## Unreleased` section to it), and `version` in `package.json` is the same. Only
+   finished work goes in: what is half done or doesn't work yet stays out until it does. One line per change, written
+   for the editor's users, each said once (a fix to something new in the same release is not a line of its own).
+2. **Every picture is up to date.** The README's screenshots in `docs/images` are taken from the editor's window by
+   hand: take again the ones whose part of the window changed, and look at each one. After a model changes, draw the
+   catalogue's pictures again (`npm run pictures`, see [models/README.md](models/README.md)).
+3. **Every document is revised.** Read [README.md](README.md), this file, [AGENTS.md](AGENTS.md),
+   [missing-files.md](missing-files.md) and [models/README.md](models/README.md) through against the release and
+   fix what is stale: features, dialogs, options, file names, commands and known problems.
+
 A release is made by pushing a tag ([.github/workflows/release.yml](.github/workflows/release.yml)):
 
 ```sh
@@ -146,48 +159,52 @@ For the token, use My Account → Security → Generate a token (a Global Analys
 The page asks the engine window each call by its path (as a GET, or a POST with a body), on the track it has open
 ([src/engine/api.ts](src/engine/api.ts)):
 
-| Request                      | Body               | Answer                                               |
-| ---------------------------- | ------------------ | ---------------------------------------------------- |
-| `GET /api/track`             |                    | name, folder, satellite span and size, materials     |
-| `GET /api/tracks`            |                    | the track open, and the others found                 |
-| `POST /api/open`             | `{folder}`         | that track kept open from now on                     |
-| `GET /api/build`             |                    | whether it can build, for which games, its last      |
-| `POST /api/build`            | `{games?, ...}`    | a build for the games, begun                         |
-| `GET /api/build/job`         | `?id=`             | the build: its step, log, archive                    |
-| `POST /api/build/cancel`     | `{id}`             | the build, stopped                                   |
-| `GET /api/roads`             |                    | the roads (as the page has them) and the track       |
-| `GET /api/context`           |                    | the track's models seen from above                   |
-| `GET /api/drawings`          |                    | strokes drawn over the map                           |
-| `GET /api/meshes`            |                    | road meshes not described yet                        |
-| `GET /api/tile`              | `?l=&x=&y=`        | a satellite tile (JPEG)                              |
-| `POST /api/save`             | `{roads, deleted}` | `{ok, changed, roads}`                               |
-| `POST /api/mesh`             | `{road, roads}`    | a road's mesh as the build makes it                  |
-| `POST /api/surface`          | `{roads, window}`  | the merged surface there, and its seam problems      |
-| `POST /api/bring`            | `{model, name}`    | a mesh read as roads                                 |
-| `POST /api/fit`              | `{road}`           | a curve fitted to a road's points                    |
-| `GET /api/objects`           |                    | the objects placed, `{objects, seeded}`              |
-| `POST /api/objects`          | `{objects}`        | `{ok, objects}`: checked, written                    |
-| `GET /api/objects/catalogue` |                    | the models the page places, with their pictures      |
-| `GET /api/trees`             |                    | the trees planted                                    |
-| `POST /api/trees`            | `{trees}`          | `{ok, trees}`: checked, written                      |
-| `GET /api/bumps`             |                    | the roads' bumps made by hand                        |
-| `POST /api/bumps`            | `{bumps}`          | `{ok, bumps}`: checked, written                      |
-| `GET /api/layouts`           |                    | each layout's models, in the order a game loads them |
-| `POST /api/layouts`          | `{layouts}`        | `{ok, layouts}`: checked, written                    |
-| `GET /api/lines/first`       | `?layout=`         | a layout's first racing lines, from its AI files     |
-| `GET /api/terrain`           |                    | the terrain as saved: `{exists, doc, why, image}`    |
-| `GET /api/terrain/image`     |                    | the picture of the ground round the track (JPEG)     |
-| `GET /api/terrain/raster`    | `?file=`           | a raster edit's values (float32, base64)             |
-| `POST /api/terrain/layers`   | `{doc?, want?}`    | its grids (16 bit, base64) and heights, worked out   |
-| `POST /api/terrain`          | `{doc}`            | `{ok, ...}`: checked, written, its pictures made     |
-| `GET /api/wizard`            |                    | the providers, which keys are set, where tracks go   |
-| `GET /api/wizard/search`     | `?q=`              | places found by name (OpenStreetMap)                 |
-| `GET /api/wizard/tile`       | `?p=&z=&x=&y=`     | a picture provider's tile for its map (JPEG)         |
-| `GET /api/wizard/job`        | `?id=`             | a track being made: its step, progress and log       |
-| `POST /api/wizard/keys`      | `{name, value}`    | a key kept on this computer (blank: forgotten)       |
-| `POST /api/wizard/estimate`  | `{plan}`           | what making it asks of the providers                 |
-| `POST /api/wizard/start`     | `{plan}`           | the job, made in the background                      |
-| `POST /api/wizard/cancel`    | `{id}`             | the job, stopping                                    |
+| Request                      | Body                 | Answer                                               |
+| ---------------------------- | -------------------- | ---------------------------------------------------- |
+| `GET /api/track`             |                      | name, folder, satellite span and size, materials     |
+| `GET /api/tracks`            |                      | the track open, and the others found                 |
+| `POST /api/open`             | `{folder}`           | that track kept open from now on                     |
+| `GET /api/build`             |                      | whether it can build, for which games, its last      |
+| `POST /api/build`            | `{games?, ...}`      | a build for the games, begun                         |
+| `GET /api/build/job`         | `?id=`               | the build: its step, log, archive                    |
+| `POST /api/build/cancel`     | `{id}`               | the build, stopped                                   |
+| `GET /api/pictures`          |                      | the pictures the builds drew and the track keeps     |
+| `GET /api/picture`           | `?game=&path=&kept=` | one of them to show (a TGA or DDS made a PNG)        |
+| `POST /api/pictures/keep`    | `{pictures}`         | those built kept in `source/pictures/<game>/`        |
+| `POST /api/pictures/drop`    | `{pictures}`         | those kept dropped (drawn again by the next build)   |
+| `GET /api/roads`             |                      | the roads (as the page has them) and the track       |
+| `GET /api/context`           |                      | the track's models seen from above                   |
+| `GET /api/drawings`          |                      | strokes drawn over the map                           |
+| `GET /api/meshes`            |                      | road meshes not described yet                        |
+| `GET /api/tile`              | `?l=&x=&y=`          | a satellite tile (JPEG)                              |
+| `POST /api/save`             | `{roads, deleted}`   | `{ok, changed, roads}`                               |
+| `POST /api/mesh`             | `{road, roads}`      | a road's mesh as the build makes it                  |
+| `POST /api/surface`          | `{roads, window}`    | the merged surface there, and its seam problems      |
+| `POST /api/bring`            | `{model, name}`      | a mesh read as roads                                 |
+| `POST /api/fit`              | `{road}`             | a curve fitted to a road's points                    |
+| `GET /api/objects`           |                      | the objects placed, `{objects, seeded}`              |
+| `POST /api/objects`          | `{objects}`          | `{ok, objects}`: checked, written                    |
+| `GET /api/objects/catalogue` |                      | the models the page places, with their pictures      |
+| `GET /api/trees`             |                      | the trees planted                                    |
+| `POST /api/trees`            | `{trees}`            | `{ok, trees}`: checked, written                      |
+| `GET /api/bumps`             |                      | the roads' bumps made by hand                        |
+| `POST /api/bumps`            | `{bumps}`            | `{ok, bumps}`: checked, written                      |
+| `GET /api/layouts`           |                      | each layout's models, in the order a game loads them |
+| `POST /api/layouts`          | `{layouts}`          | `{ok, layouts}`: checked, written                    |
+| `GET /api/lines/first`       | `?layout=`           | a layout's first racing lines, from its AI files     |
+| `GET /api/terrain`           |                      | the terrain as saved: `{exists, doc, why, image}`    |
+| `GET /api/terrain/image`     |                      | the picture of the ground round the track (JPEG)     |
+| `GET /api/terrain/raster`    | `?file=`             | a raster edit's values (float32, base64)             |
+| `POST /api/terrain/layers`   | `{doc?, want?}`      | its grids (16 bit, base64) and heights, worked out   |
+| `POST /api/terrain`          | `{doc}`              | `{ok, ...}`: checked, written, its pictures made     |
+| `GET /api/wizard`            |                      | the providers, which keys are set, where tracks go   |
+| `GET /api/wizard/search`     | `?q=`                | places found by name (OpenStreetMap)                 |
+| `GET /api/wizard/tile`       | `?p=&z=&x=&y=`       | a picture provider's tile for its map (JPEG)         |
+| `GET /api/wizard/job`        | `?id=`               | a track being made: its step, progress and log       |
+| `POST /api/wizard/keys`      | `{name, value}`      | a key kept on this computer (blank: forgotten)       |
+| `POST /api/wizard/estimate`  | `{plan}`             | what making it asks of the providers                 |
+| `POST /api/wizard/start`     | `{plan}`             | the job, made in the background                      |
+| `POST /api/wizard/cancel`    | `{id}`               | the job, stopping                                    |
 
 The types are in [src/api/types.ts](src/api/types.ts). A call that fails says why, and the page shows it.
 
@@ -209,10 +226,17 @@ other layout with the same set too, unless "with the same" is off in the Objects
 ## The categories
 
 The sidebar splits the work into categories (keys 1 to 9, then 0, - and =): the Overview (everything at once), Roads (shapes, joints,
-run-offs), Rumbles, Paint (the lines along the roads and the paint marks), Grid & timing (grid, pits, hotlap, gates),
-Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, and Terrain. In a category only its own things can be picked on the map, the toolbar
-offers only its tools, and the inspector on the right holds its flow; the rest of the map is shown, dimmed or hidden.
-They are in [src/domain/categories.ts](src/domain/categories.ts).
+run-offs), Rumbles, Paint (the lines along the roads and the paint marks), Grid, timing & lines (grid, pits, hotlap, gates,
+racing lines, and the grid's, pit boxes' and start lines' paint), TV cameras (no key: the sidebar lists it after Grid,
+timing & lines), Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, and Terrain. In a category
+only its own things can be picked on the map, the toolbar offers only its tools, and the inspector on the right holds
+its flow; the rest of the map is shown, dimmed or hidden. They are in [src/domain/categories.ts](src/domain/categories.ts).
+
+The grid's and start's paint is a kind of its own (`racepaint`) over the same list as the paint marks (the track file's
+`marks`), told apart by their names (`isRacePaint` in [editing/objects.ts](src/editing/objects.ts): `MARK_GRID_`,
+`MARK_START_`, `MARK_PIT_<n>`, `MARK_PIT_NO_<n>`); a pick's `i` is the mark's place in that list either way. What is
+picked has its nodes, handles and corners drawn again over everything of its pass (`drawPickedOnTop`), so a building
+standing on a fence or a paved area hides none of them.
 
 Each kind has a picture: in the kinds' table, in the list of what is placed, and in the drop-downs that choose a
 kind or a model.
@@ -222,7 +246,7 @@ to the export: each form keeps them under Export name.
 
 ## Laying out along a line
 
-In Grid & timing, "Lay Out Along a Line" puts down a layout's grid slots or pit boxes at once. You set:
+In Grid, timing & lines, "Lay Out Along a Line" puts down a layout's grid slots or pit boxes at once. You set:
 
 - how many, in one line or in rows of 2 or 3 (staggered or not, the first on the left or the right);
 - how far apart, or spread to fit the line;
@@ -232,12 +256,11 @@ In Grid & timing, "Lay Out Along a Line" puts down a layout's grid slots or pit 
 Draw the line on the map: click where the first one stands, then the way the rest go. A preview follows the mouse
 until you place them. Placing replaces the layout's set, and those of the layouts with the same set.
 
-Their paint is apart: in Paint, Paint Marks has the same panel for the grid's and the pit boxes' paint. Each kind
+Their paint is laid out in the same panel (Grid Paint, Pit Box Paint). Each kind
 has its own line and settings, and a shape (a box, open at the back, or a front line), its size, line width and
 colour. Each box is one mark, its corners mitred. "Paint Round" paints round the layout's own slots or boxes as they
 stand. Paint is every layout's: laying it out again replaces what was laid out before (marks named `MARK_GRID_` and
-`MARK_PIT_`). "Paint a Line Across a Road" paints a line from one edge of the road clicked to the other, such as a
-start line.
+`MARK_PIT_`). "Paint a Start Line Across a Road" paints a line from one edge of the road clicked to the other.
 
 A paint mark is a curve of Bezier pieces, as a tyre wall's (`curve`, two nodes at least, `closed` for a ring); an
 older file's marks (`p`, `heading`, `length`) are read as straight ones and saved as curves. The build paints the
@@ -334,6 +357,21 @@ build makes, and keeps its previews in its own cache, never the build's.
   (`GroundDetailGrass/Sand/Gravel.png`, made in code, grey round 128 with blades, grains and pebbles, or stones) tile
   every 1.5 or 2 m (`multR/G/B`: the photo's span over those metres), so up close the ground has a grain of its own
   and far off it is the picture's colour.
+- **Far land:** the terrain's `far` (written by hand in its description, for now) is the land round the track out to
+  where it is seen from it, past the editor's map: its hills on the skyline. `heights` lists files of heights as the
+  terrain's own are (rows of x, z, lat, lon, elevation), each on a grid of its own, coarser farther out, its points
+  left out where a finer file has them; `pictures` lists photos of it, finest first, each with its `area_x_z` (north
+  up, west on the left); `area_x_z` is how far it reaches. The build ([src/engine/farland.ts](src/engine/farland.ts))
+  takes a point's height from the finest grid with the four points round it. Within the terrain's grid the place's own
+  ground is blended in over its last 200 m, so the two meet. The Earth's curve is taken off as seen (0.87 of it, for
+  the light's bending): 6.8 m at 10 km. The far ground ([src/engine/trackfloor.ts](src/engine/trackfloor.ts)'s
+  `farGround`) goes from the merged floor's edge, on its own points, out to the area. Its points are on rings round
+  the map, 20 m apart and then 3 % of how far out they are: 48 000 points out to 16 km. Each face goes on the finest
+  picture that holds it: a mesh each (`FAR_GROUND`, `FAR_GROUND_2`), seen only, casting no shadow. Its pictures are
+  painted from the photos as the generated ground is, woods a cover of their own (the near ground's trees are
+  objects): `source/textures/FarGround.jpg` and `FarGround_2.jpg`, with `FarGround*.json` saying what they were made
+  from, and `ksPerPixel` materials copied from the photo's. Things are laid on the far ground within 2 km only. In
+  BeamNG it is a shape seen, not the terrain, and the level is seen as far as it reaches (`visibleDistance`).
 
 ## Rain on the rumbles (AC)
 
@@ -351,6 +389,33 @@ wrong in the game: facing down or on edge, or without area (no normal: the game'
 road's form says what was found, all right or not, and the map shows those faces in red while the road is selected.
 The meshes are made whatever the View menu shows. The surface check reports them too, with its seam problems. The
 models of [models/](models/) were checked the same way when they were made (the catalogue's `wrong_faces`).
+
+## Which way is north
+
+A track's own axes are AC's: x runs west, y up, z north. Everything made from the track that has a north of its own (a
+picture from above, a map, a terrain, BeamNG's level) turns them with [compass.ts](src/engine/compass.ts) and nowhere
+else: `enu` gives east, north, up (BeamNG's axes, so its compass and map are the track's), `NorthUp` lays a
+picture from above north up and west on the left (its first row the northmost), `bearingOf` reads a track's heading
+(from north towards west) as a compass's bearing, and `northOf` and `toTrueNorth` turn the grid's north to the Earth's
+for pictures of the real place. So nothing made from the track mirrors or turns anything by itself. The games' own files
+keep the games' axes: AC's are the track's (its `map.png` is drawn x across and z down, south up, as AC reads it), and
+rFactor 2's are `TRACK_TO_RF2`'s.
+
+## How the engine does its work
+
+- **Its code is handed what it uses**: it does not reach for files, the network or workers itself but is given them
+  (a track's folder, a way to fetch, a pool), so the same code runs in the engine window and in Node (the command line,
+  the tests, CI).
+- **Parts at the same time** ([pool.ts](src/engine/pool.ts)): work that splits into parts that don't depend on each
+  other (the floor's merge: faces filled, outlines) runs on a pool of workers, web workers in the engine window and
+  worker threads in Node. The pool is not a fixed size: at most one worker per processor, less one for the windows,
+  and a part is handed out only when the memory free (less 512 MB kept back) would cover what it needs, estimated from
+  its size. Each worker has its own Triangle.
+- **Objects as placements, not meshes**: what stands on the map many times over (tyre stacks, trees, poles, cones)
+  is one model each and a list of where it stands in the track's data. The copies are made only by the build, into
+  its output, never kept as sources. One-off shapes (buildings) stay models.
+- **The same libraries as C**: Shewchuk's Triangle (`triangle-wasm`) and GEOS (`geos-wasm`) are built for WebAssembly;
+  a grid index, union-find and plain typed arrays do the rest.
 
 ## Building for the games
 
@@ -379,7 +444,25 @@ loaded. Assetto Corsa's is packed as the project's `release.ps1` does (`build/di
 `.zip`). It can install the AC track in the game too (`AC_TRACKS` names its tracks folder, else it is looked for in
 Steam's libraries), put the BeamNG level in BeamNG's mods (`BEAMNG_MODS`, else BeamNG's own user folder), copy the
 rFactor 2 location into rFactor 2's `ModDev/Locations` (`RF2_FOLDER`, else Steam's libraries), or make every step
-again. A track is built only with every layout whole (its racing lines, grid, pits, timing and hotlap start).
+again. A track is built only with every layout whole (its racing lines, grid, pits, timing and hotlap start). rFactor
+2 is built only where its ModMgr is found (`Bin64/ModMgr.exe` in `RF2_FOLDER`, else in rFactor 2 in Steam's libraries:
+`Builder.modMgr`); elsewhere the dialog greys it out with why, and the engine and the command line refuse it.
+
+Each layout's TV cameras (the track file's `cameras`, [editing/cameras.ts](src/editing/cameras.ts)) film its fast line,
+each from its `from` (metres along it) to the next one's. AC gets them as `<layout>/data/cameras.ini`
+([accameras.ts](src/engine/accameras.ts): IN_POINT and OUT_POINT fractions of the AI line's lap, a stretch over its start
+two sections, the zoom keeping the car about 9 m across); rFactor 2 as `<layout>.cam`, a TrackingCam each with
+activation points every 20 m along its stretch ([rf2/cameras.ts](src/engine/rf2/cameras.ts)); BeamNG as a
+CameraBookmark each and BeamNGTrigger boxes every 12 m along its stretch that switch to it, in each layout's race
+prefab ([beamng/cameras.ts](src/engine/beamng/cameras.ts), from the AC build's cameras.ini). **Place** in the editor
+([cameraplace.ts](src/engine/cameraplace.ts)) reads the layout's last AC build: its models' triangles in a BVH
+([bvh.ts](src/engine/bvh.ts)) to cast rays at, and its AI line. Places are tried off the roads round the lap, beside
+the grid's front, on the grandstands' top steps and where the cameras kept (`locked`) stand; each is scored on every
+2 m of the lap it sees whole (a car's body, its sides, a driver's head), by distance, from in front or behind and from
+how high; the lap is then cut between them as a Viterbi path (a cut costing as much as 4 samples), runs under 24 m
+given to a neighbour, each named after the corners it shows. A track whose cameras were written by hand as `cameras.ini`
+files in its `source/track` reads them in once with `npm run cameras:from-ini -- <track folder>` (those named Race control
+and Grandstand kept where they are; `--keep` names others, `--dry` writes nothing).
 
 The rFactor 2 location ([src/engine/rf2](src/engine/rf2), `build/rf2/Locations/<venue>`) is made from the track's
 models, never another game's build: each model's meshes as GMTs in rFactor's axes (x, y, -z), their textures as DDS,
@@ -396,8 +479,26 @@ Where there is no canvas, no pictures are drawn. A working start gantry's lamps 
 instance the `StartLight` the game lights the start with, as LochDrummond's ([startlights.ts](src/engine/rf2/startlights.ts)): each lamp its own
 material of two frames (`startlamp00.dds` off, `startlamp01.dds` on) that the start steps through, each lamp lit in turn, then all out; the
 GDB's `NumStartingLights` the lamps and one. The gantry's flag lamp (`GANTRY_FLAG`, which AC's script shows once the race starts) is left out: it
-stands where the start lamps are and, with no script to hide it, would cover them. A layout under no working gantry keeps the game's own lights. Not made yet: the trackside cameras
-(CAM) and packing (a MAS, an rFCMP).
+stands where the start lamps are and, with no script to hide it, would cover them. A layout under no working gantry keeps the game's own lights. Not made yet:
+packing (a MAS, an rFCMP).
+
+What is known of rFactor 2's files: the GMT's layout, worked out from ModDev's samples, is at the top of
+[gmt.ts](src/engine/rf2/gmt.ts). The timing beams are a must (a track without them does not load). Packing can be
+scripted with ModMgr's command line (`Support/CLI.txt`: `-m<file.mas> files` makes a MAS, `-z1-9` zlib, `-x` takes one
+apart, `-i` installs a mod); the game then wants an rFCMP. Two whole tracks to learn from, every file loose and written
+by Studio 397's own tools: `ModDev/Locations/Joesville` and `ModDev/Locations/LochDrummond`; the tools' help is
+`Support/Tools/ModMaker.chm`.
+
+A track can keep any picture a build draws ([keptpictures.ts](src/engine/keptpictures.ts)): the build dialog's
+**Pictures…** shows each game's (AC's `ui/`, BeamNG's level preview, quick race and mission pictures, rFactor 2's icons,
+thumbnails, wheel maps and loading screens; TGAs and DDSs shown as PNGs), and keeps the ones picked in the track's
+`source/pictures/<game>/`, each at its path in that game's build (AC: the track's folder; BeamNG: `build/beamng`;
+rFactor 2: the location's folder). Every build lays the kept ones over what it drew (rFactor 2's through its own
+writer, so ModDev gets them too) until they are dropped. BeamNG's level preview is the AC build's `preview.png` of its
+layout, so a kept AC preview is BeamNG's too. A track's brand is `source/track/ui/logo.png` (wide) and `icon.png`
+(square): AC gets the logo as the track's `ui/logo.png` (source/track's, copied) and each layout's `ui/<layout>/logo.png`
+where the layout has none of its own (Content Manager's and the loading screens'), rFactor 2's loading screens show it
+where the samples have their logo (the track's name under it), and the venue's icon has the icon in its corner.
 
 While it builds, the dialog shows how far it is: one bar for all of it, each stage weighed by what it took the last
 time (kept in `build/cache/editor_build.json`), and the time it may still take; every stage; what it is doing now,

@@ -6,6 +6,7 @@ import type {
 	ModelKind,
 	ObjectKind,
 	ObjectPick,
+	PaintMark,
 	PlacedObject,
 	Protector,
 	RacingLine,
@@ -18,12 +19,26 @@ import type {
 import { FORK, forkAndMerge, LINE_KINDS, MERGE } from "../editing/lines";
 import { boxMarks, boxNumbers, isPaint, lineUp } from "../editing/lineup";
 import { isRing, markNumber, markPath } from "../editing/marks";
-import { along, inLayout, isCurve, kindOfModel, OBJECT_SIZES, objectsOf, poseOf, spacingOf } from "../editing/objects";
+import {
+	along,
+	inLayout,
+	isCurve,
+	isMarkKind,
+	isModelKind,
+	kindOfModel,
+	marksOf,
+	OBJECT_SIZES,
+	objectsOf,
+	ownMark,
+	poseOf,
+	spacingOf,
+} from "../editing/objects";
 import { handleAt, TYRE_R, wallPath, wallStacks } from "../editing/walls";
 import { objectLit } from "../engine/lightoptions";
 import { RUBBER, rubberAlpha } from "../engine/wear";
 import { boxesMeet, emptyBox, grow, inBox } from "../geometry/samples";
 import type { Lining } from "../store/state";
+import { drawCameraLabels, drawCameras } from "./cameras";
 import { type PaintDrawn, paintInView, paintOf, strokePaint } from "./paint";
 import { topPicture } from "./pictures";
 
@@ -34,11 +49,13 @@ export const OBJECT_COLOURS: Record<ObjectKind, string> = {
 	hotlap: "#7dff9a",
 	safety_car: "#c9a6ff",
 	timing: "#ff5cf0",
+	cameras: "#ffffff",
 	cones: "#ff7a1a",
 	boards: "#ffe14d",
 	poles: "#d8dce4",
 	tyres: "#9aa3b5",
 	marks: "#f2f2f2",
+	racepaint: "#ffffff",
 	rubber: "#3a3633",
 	trees: "#6fcf7a",
 	fences: "#c3ccd6",
@@ -410,8 +427,8 @@ function drawPlacedOne(f: ObjectsFrame, it: PlacedObject, i: number, kind: Retur
 	g.stroke();
 	if (!away) g.setLineDash([]);
 	if (it.protector) drawProtector(f, it, path);
-	if (me) drawCurveMarks(f, it);
-	else drawCurvePoints(f, it, kind);
+	// (picked: its nodes and handles drawn last, over everything, drawPickedOnTop)
+	if (!me) drawCurvePoints(f, it, kind);
 }
 
 /** the protectors' colours, on the map */
@@ -557,13 +574,38 @@ function drawAreas(f: ObjectsFrame) {
 		g.strokeStyle = me ? PICKED : OBJECT_COLOURS.areas;
 		g.lineWidth = (me ? 2.5 : 1.5) * px;
 		g.stroke();
-		if (!me) return;
-		const hs = (MARK_PX.node / 2) * px;
-		a.points.forEach(([x, z], j) => {
-			g.fillStyle = picked?.j === j ? "#ffffff" : PICKED;
-			g.fillRect(x - hs, z - hs, hs * 2, hs * 2);
-		});
 	});
+}
+
+/** The picked paved area's corners: each a blue square (the one taken white). */
+function drawAreaCorners(f: ObjectsFrame, a: { points: readonly Vec2[] }) {
+	const { g, picked, ppm } = f;
+	const hs = MARK_PX.node / 2 / ppm;
+	a.points.forEach(([x, z], j) => {
+		g.fillStyle = picked?.j === j ? "#ffffff" : PICKED;
+		g.fillRect(x - hs, z - hs, hs * 2, hs * 2);
+	});
+}
+
+/** What is picked, its nodes, handles and corners drawn again over everything else of its pass (a building drawn after a fence or a paved area it stands on
+ * would hide them), to be seen and taken. */
+function drawPickedOnTop(f: ObjectsFrame) {
+	const { o, layout, picked } = f;
+	if (!picked || !drawn(f, picked.kind)) return;
+	const k = picked.kind;
+	if (isModelKind(k)) {
+		const it = o.objects[picked.i];
+		if (it && isCurve(it)) drawCurveMarks(f, it);
+	} else if (k === "areas") {
+		const a = o.areas?.[picked.i];
+		if (a) drawAreaCorners(f, a);
+	} else if (isMarkKind(k)) {
+		const m = marksOf(o, k)[picked.i];
+		if (m) drawCurveMarks(f, m);
+	} else if (k === "fast" || k === "pit") {
+		const line = o.layouts[layout]?.lines?.[k];
+		if (line) drawLineNodes(f, k, line);
+	}
 }
 
 /** A racing line's points as drawn, kept while the line is the same. */
@@ -584,7 +626,7 @@ function drawLines(f: ObjectsFrame) {
 	if (fm) drawForkAndMerge(f, fm);
 }
 
-/** One racing line: its curve, the pit line's dashed; picked, its nodes and handles. */
+/** One racing line: its curve, the pit line's dashed (picked: its nodes and handles drawn last, drawPickedOnTop). */
 function drawLine(f: ObjectsFrame, kind: (typeof LINE_KINDS)[number], line: RacingLine) {
 	const { g, picked, ppm } = f;
 	const px = 1 / ppm;
@@ -596,7 +638,6 @@ function drawLine(f: ObjectsFrame, kind: (typeof LINE_KINDS)[number], line: Raci
 	pathOf(g, path, false);
 	g.stroke();
 	g.setLineDash([]);
-	if (me) drawLineNodes(f, kind, line);
 }
 
 /** A racing line's points as drawn (made once, then kept). */
@@ -675,13 +716,17 @@ function pathOf(g: CanvasRenderingContext2D, P: readonly Vec2[], closed: boolean
 	if (closed) g.closePath();
 }
 
-/** The marks as painted: each line of them in its paint, its corners mitred, dotted in its dashes; the one picked outlined under its paint, its nodes and
- * handles over it. */
-function drawMarks(f: ObjectsFrame) {
+/** A mark kind's marks as painted: each line of them in its paint, its corners mitred, dotted in its dashes; the one picked outlined under its paint (its
+ * nodes and handles drawn last, drawPickedOnTop). */
+function drawMarks(f: ObjectsFrame, kind: "marks" | "racepaint") {
 	const { g, o, picked, b, ppm } = f;
 	const px = 1 / ppm;
-	const all = f.paint ?? paintOf([], o.marks, () => undefined);
-	const me = picked?.kind === "marks" ? o.marks[picked.i] : undefined;
+	// (the lines of this kind's marks: a line of marks joined end to end, its first one's)
+	const all = (f.paint ?? paintOf([], o.marks, () => undefined)).filter((p) => {
+		const first = p.marks[0];
+		return first === undefined || ownMark(kind, o.marks[first] as PaintMark);
+	});
+	const me = picked?.kind === kind ? o.marks[picked.i] : undefined;
 	g.lineCap = "butt";
 	g.lineJoin = "miter";
 	g.miterLimit = 5;
@@ -698,7 +743,6 @@ function drawMarks(f: ObjectsFrame) {
 	// (and a line of a road's with the picked mark in it again, over its outline)
 	for (const { chain: c } of paintInView(all, b, false, me ? (picked?.i ?? -1) : -1)) strokePaint(g, c, PAINT[c.colour as LineColour] ?? PAINT.white, 1.5 * px);
 	g.lineJoin = "round";
-	if (me) drawCurveMarks(f, me);
 }
 
 /** each rubber mark's line and box, kept while the mark is the same */
@@ -786,11 +830,15 @@ export function drawObjectsWorld(f: ObjectsFrame) {
 	drawAreas(f);
 	drawLines(f);
 	drawPlaced(f);
-	// the marks: paint on the roads (under the rest), as the build paints them; the picked one outlined, its nodes
-	if (drawn(f, "marks")) drawMarks(f);
+	// the marks: paint on the roads (under the rest), as the build paints them (the race's apart: Grid, timing & lines'); the picked one outlined, its nodes
+	if (drawn(f, "marks")) drawMarks(f, "marks");
+	if (drawn(f, "racepaint")) drawMarks(f, "racepaint");
 	// the rubber, over the paint as the build lays it
 	if (drawn(f, "rubber")) drawRubber(f);
-	if (!lay) return;
+	if (!lay) {
+		drawPickedOnTop(f);
+		return;
+	}
 	const spots = (kind: "grid" | "pits", list: Spot[], across: number, long: number) => {
 		list.forEach((s, i) => {
 			if (!drawn(f, kind) || !inBox(b, s.x, s.z, 3)) return;
@@ -833,6 +881,9 @@ export function drawObjectsWorld(f: ObjectsFrame) {
 			g.fill();
 		}
 	});
+	// the TV cameras, their stretches along the fast line
+	if (drawn(f, "cameras")) drawCameras(g, lay, picked, b, ppm);
+	drawPickedOnTop(f);
 }
 
 function label(g: CanvasRenderingContext2D, text: string, [x, y]: Vec2, colour: string) {
@@ -884,6 +935,7 @@ function drawLayoutLabels(f: ObjectsFrame, lay: NonNullable<TrackObjects["layout
 		const [x, y] = scr(s.x, s.z);
 		label(g, name, [x, y - 16], OBJECT_COLOURS[kind]);
 	}
+	if (drawn(f, "cameras")) drawCameraLabels(lay, f.b, scr, (text, at) => label(g, text, at, OBJECT_COLOURS.cameras));
 }
 
 /** The poles' numbers. */

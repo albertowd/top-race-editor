@@ -178,6 +178,24 @@ export interface LayoutObjects {
 	lines?: RacingLines;
 	/** its start line painted across the road at the front of its grid: chequered, or a single solid white line (none: none painted) */
 	start_line?: StartLineStyle;
+	/** its TV cameras, for the games' replays and trackside views (editing/cameras.ts), each filming its stretch of the fast line */
+	cameras?: TvCamera[];
+}
+
+/** A TV camera: where it stands, how high over the ground, and the stretch of the layout's fast line it films, from `from` metres along it (from the fast
+ * line's start) to where the next camera's starts. It looks at the car it follows; its zoom keeps the car about one size, or (fov) runs between two fields of
+ * view, degrees: the narrower with the car far, the wider with it near. */
+export interface TvCamera {
+	name?: string;
+	x: number;
+	z: number;
+	/** metres over the ground under it (a roof's camera: over the ground, not the roof) */
+	height: number;
+	/** metres along the fast line its stretch starts */
+	from: number;
+	fov?: [number, number];
+	/** kept where it is, its stretch with it, when the cameras are placed again */
+	locked?: boolean;
 }
 
 /** A layout's start line: chequered squares, or a single solid white line across the road. */
@@ -345,10 +363,10 @@ export interface TrackObjects {
 
 /** The kinds of model (the catalogue's): what the sidebar sorts the objects by. */
 export type ModelKind = "cones" | "boards" | "poles" | "tyres" | "trees" | "fences" | "sheds" | "statics" | "gantries" | "karts";
-export type LayoutKind = "grid" | "pits" | "hotlap" | "safety_car" | "timing";
-export type TrackKind = "marks" | "rubber" | "areas";
-/** the kinds laid along a curve on the roads: paint marks, rubber marks */
-export type MarkKind = "marks" | "rubber";
+export type LayoutKind = "grid" | "pits" | "hotlap" | "safety_car" | "timing" | "cameras";
+export type TrackKind = "marks" | "racepaint" | "rubber" | "areas";
+/** the kinds laid along a curve on the roads: paint marks, the grid's, pit boxes' and start lines' paint (marks too, told by their names), rubber marks */
+export type MarkKind = "marks" | "racepaint" | "rubber";
 /** a layout's racing lines: its fast line, its pit lane line */
 export type LineKind = "fast" | "pit";
 export type ObjectKind = LayoutKind | TrackKind | ModelKind | LineKind;

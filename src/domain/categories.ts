@@ -4,7 +4,20 @@
 import { countOf } from "../editing/objects";
 import type { Mode, ObjectKind, Road, TrackObjects } from "./types";
 
-export type Category = "all" | "roads" | "rumbles" | "paint" | "race" | "poles" | "tyres" | "props" | "scenery" | "buildings" | "statics" | "terrain";
+export type Category =
+	| "all"
+	| "roads"
+	| "rumbles"
+	| "paint"
+	| "race"
+	| "cameras"
+	| "poles"
+	| "tyres"
+	| "props"
+	| "scenery"
+	| "buildings"
+	| "statics"
+	| "terrain";
 
 /** How the things of the other categories are shown while one is worked on. */
 export type Others = "show" | "dim" | "hide";
@@ -32,11 +45,13 @@ const ALL_KINDS: readonly ObjectKind[] = [
 	"hotlap",
 	"safety_car",
 	"timing",
+	"cameras",
 	"cones",
 	"boards",
 	"poles",
 	"tyres",
 	"marks",
+	"racepaint",
 	"rubber",
 	"trees",
 	"fences",
@@ -87,7 +102,7 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
 		id: "paint",
 		label: "Paint",
 		group: "Surface",
-		what: "The lines painted along the roads, the paint marks laid on them, and the rubber the cars have laid.",
+		what: "The lines painted along the roads, the paint marks laid on them, and the rubber the cars have laid. The grid’s, pit boxes’ and start lines’ paint is in Grid, timing & lines.",
 		kinds: ["marks", "rubber"],
 		roads: "pick",
 		lines: true,
@@ -98,12 +113,23 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
 		id: "race",
 		label: "Grid, timing & lines",
 		group: "Objects",
-		what: "Each layout’s grid slots, pit boxes, hotlap start, safety car start (rFactor 2), timing gates, start line and racing lines (the fast line, the pit lane); the start gantries.",
-		kinds: ["grid", "pits", "hotlap", "safety_car", "timing", "gantries", "fast", "pit"],
+		what: "Each layout’s grid slots, pit boxes, hotlap start, safety car start (rFactor 2), timing gates, start line and racing lines (the fast line, the pit lane); the start gantries; the grid’s, pit boxes’ and start lines’ paint (every layout’s).",
+		kinds: ["grid", "pits", "hotlap", "safety_car", "timing", "gantries", "fast", "pit", "racepaint"],
 		roads: "none",
 		lines: false,
 		kerbs: false,
 		modes: ["select", "add", "measure", "place"],
+	},
+	cameras: {
+		id: "cameras",
+		label: "TV cameras",
+		group: "Objects",
+		what: "Each layout’s TV cameras for the replays and races: where each stands, the stretch of the fast line it films, its zoom; placed round the lap for you.",
+		kinds: ["cameras"],
+		roads: "none",
+		lines: false,
+		kerbs: false,
+		modes: ["select", "measure", "place"],
 	},
 	poles: {
 		id: "poles",
@@ -198,7 +224,12 @@ export const CATEGORY_ORDER: readonly Category[] = [
 	"buildings",
 	"statics",
 	"terrain",
+	// (past the number row's keys: none of its own)
+	"cameras",
 ];
+
+/** As the sidebar lists them: in the keys' order, but each kept by the one it goes with (the TV cameras by the grid, timing and lines). */
+export const SIDEBAR_ORDER: readonly Category[] = CATEGORY_ORDER.filter((c) => c !== "cameras").flatMap((c) => (c === "race" ? [c, "cameras" as const] : [c]));
 
 /** the number row's keys, in order */
 const ROW_KEYS = "1234567890-=";
@@ -230,12 +261,14 @@ export function countIn(c: Category, roads: readonly Road[], o: TrackObjects | n
 		case "rumbles":
 			return sum(roads.map((r) => r.kerbs?.length ?? 0));
 		case "paint":
-			return sum(roads.map((r) => r.lines?.length ?? 0)) + (o?.marks.length ?? 0) + (o?.rubber?.length ?? 0);
+			return sum(roads.map((r) => r.lines?.length ?? 0)) + (o ? countOf(o, layout, "marks") : 0) + (o?.rubber?.length ?? 0);
 		case "race": {
 			const singles = (lay?.hotlap ? 1 : 0) + (lay?.safety_car ? 1 : 0);
 			const own = lay ? lay.grid.length + lay.pits.length + singles + lay.timing.length : 0;
-			return own + (o ? countOf(o, layout, "gantries") : 0);
+			return own + (o ? countOf(o, layout, "gantries") + countOf(o, layout, "racepaint") : 0);
 		}
+		case "cameras":
+			return lay?.cameras?.length ?? 0;
 		case "poles":
 		case "tyres":
 		case "props":

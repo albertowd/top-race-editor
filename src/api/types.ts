@@ -196,6 +196,8 @@ export interface BuildGame {
 	label: string;
 	archive: string;
 	available: boolean;
+	/** why it is not available here, where the engine says (rFactor 2's: its ModMgr not found) */
+	why?: string;
 	/** BeamNG's: one level of every layout (its starts, races and own models); rFactor 2's: one location */
 	everyLayout?: boolean;
 }
@@ -252,4 +254,18 @@ export interface BuildOptions {
 	/** the AC track packed too where it is installed (default on; always packed where it is not) */
 	packAc?: boolean;
 	all?: boolean;
+}
+
+/** One of a game's pictures (the engine's keptpictures.ts): its path in the game's build, its size there (0: not built), whether the track keeps one, and
+ * whether the one kept is what the build has. */
+export interface PictureEntry {
+	game: GameId;
+	path: string;
+	built: number;
+	kept: boolean;
+	same: boolean;
+}
+
+export interface PicturesResponse {
+	pictures: PictureEntry[];
 }

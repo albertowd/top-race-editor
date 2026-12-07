@@ -365,7 +365,7 @@ export class MapInteractions {
 	/** One of the kind being placed added there; a mark: the node added dragged on from there (a new one's far end: its way and length). */
 	private place(p: Pointer, wx: number, wz: number): void {
 		const s = this.ed.get();
-		const marking = isMarkKind(s.place) && !(s.place === "marks" && s.markAcross);
+		const marking = isMarkKind(s.place) && s.place !== "racepaint";
 		if (marking && placingInto(s) !== undefined) {
 			this.drag = { kind: "mark", at: [wx, wz], sx: p.sx, sy: p.sy, alt: p.alt };
 			return;

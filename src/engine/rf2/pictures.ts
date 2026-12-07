@@ -4,6 +4,7 @@
 // lap on a dark tile), swheel_trackmap.dds (128 x 256, its lap for a wheel's screen) and <layout>_loading.jpg (1920 x 1080: the track seen from its start, its
 // data and its map in panels over it; without one the game loads on black). They are drawn where there is a canvas (the app's engine window: Rf2PictureHost),
 // the track rendered under them where there is a GPU too (the AC build's models, as its own pictures are).
+import { enuFlat } from "../compass";
 import type { Picture } from "../dds";
 import { convert, ddsChain, readPng } from "../dds";
 import type { RenderHost } from "../trackrender";
@@ -32,6 +33,8 @@ export interface Rf2Picture {
 	runs?: number[][];
 	backdrop?: Uint8Array;
 	panel?: LoadingPanel;
+	/** the track's brand (a PNG): its logo where a loading screen's samples have theirs, its icon in the venue's icon's corner */
+	logo?: Uint8Array;
 }
 
 /** A loading screen's: its track data's rows (name, value), the venue and the layout's names, which way its lap runs. */
@@ -56,8 +59,8 @@ export interface LapPlaces {
 	pit: { x: number; z: number } | null;
 }
 
-/** The track's point in the map's axes, flat: x runs west on the track, z north. */
-const mapped = (x: number, z: number): [number, number] => [-x, z];
+/** The track's point in the map's axes, flat: a compass's east and north (compass.ts). */
+const mapped = enuFlat;
 
 /** A lap's line in the map's axes (x y in turn), every n-th point (its last joined to its first). */
 export function mapLine(points: ArrayLike<number>, every = 1): number[] {

@@ -1276,19 +1276,72 @@ function locate(reg: Prepared, x: number, z: number): [number, number, number, n
 	return null;
 }
 
-/** A region's height and mapping at a point: from the triangle holding it, else from its nearest own point. */
+/** A region's mapping at weights a, b, c of its triangle t. */
+function uvAt(reg: Prepared, t: number, a: number, b: number, c: number): [number, number] {
+	const UV = reg.UV;
+	if (!UV) return [0, 0];
+	return [
+		(UV[t * 6] as number) * a + (UV[t * 6 + 2] as number) * b + (UV[t * 6 + 4] as number) * c,
+		(UV[t * 6 + 1] as number) * a + (UV[t * 6 + 3] as number) * b + (UV[t * 6 + 5] as number) * c,
+	];
+}
+
+/** A region's height and mapping at a point: from the triangle holding it; past its triangles, its height its nearest own point's and its mapping where the
+ * nearest triangle is nearest (a point a hair off a long thin triangle's edge mapped as that edge is there, not as its far corner is: else a row of such
+ * points along an edge shares a corner's mapping, and the picture is smeared across the triangles between them). */
 function sample(reg: Prepared, x: number, z: number): [number, number, number] {
 	const hit = locate(reg, x, z);
 	if (hit) {
 		const [t, a, b, c] = hit;
 		const y = (reg.Y[t * 3] as number) * a + (reg.Y[t * 3 + 1] as number) * b + (reg.Y[t * 3 + 2] as number) * c;
-		const UV = reg.UV;
-		const u = UV ? (UV[t * 6] as number) * a + (UV[t * 6 + 2] as number) * b + (UV[t * 6 + 4] as number) * c : 0;
-		const v = UV ? (UV[t * 6 + 1] as number) * a + (UV[t * 6 + 3] as number) * b + (UV[t * 6 + 5] as number) * c : 0;
-		return [y, u, v];
+		return [y, ...uvAt(reg, t, a, b, c)];
 	}
 	const best = nearestOwn(reg, x, z);
-	return [reg.Y[best] as number, (reg.UV?.[best * 2] as number) ?? 0, (reg.UV?.[best * 2 + 1] as number) ?? 0];
+	const near = reg.UV ? nearestOn(reg, x, z) : null;
+	const uv: [number, number] = near ? uvAt(reg, ...near) : [(reg.UV?.[best * 2] as number) ?? 0, (reg.UV?.[best * 2 + 1] as number) ?? 0];
+	return [reg.Y[best] as number, ...uv];
+}
+
+/** Where on a region's triangles a point is nearest: the triangle and its corners' weights there, from the cells round it out to where none nearer can be
+ * (null: none within 8 cells). */
+function nearestOn(reg: Prepared, x: number, z: number): [number, number, number, number] | null {
+	let best: [number, number, number, number] | null = null;
+	let bd = Infinity;
+	const T = reg.T;
+	const seen = new Set<number>();
+	const gx = Math.floor(x / reg.cell);
+	const gz = Math.floor(z / reg.cell);
+	for (let k = 0; k <= 8; k++) {
+		for (let ix = gx - k; ix <= gx + k; ix++)
+			for (let iz = gz - k; iz <= gz + k; iz++) {
+				if (Math.max(Math.abs(ix - gx), Math.abs(iz - gz)) !== k) continue;
+				for (const t of reg.cells.get(keyOf(ix, iz)) ?? []) {
+					if (seen.has(t)) continue;
+					seen.add(t);
+					// (each edge's nearest point to it, as weights of the triangle's corners)
+					for (let i = 0; i < 3; i++) {
+						const j = (i + 1) % 3;
+						const ax = T[t * 6 + i * 2] as number;
+						const az = T[t * 6 + i * 2 + 1] as number;
+						const ex = (T[t * 6 + j * 2] as number) - ax;
+						const ez = (T[t * 6 + j * 2 + 1] as number) - az;
+						const l2 = ex * ex + ez * ez;
+						const s = l2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2)) : 0;
+						const d = Math.hypot(ax + ex * s - x, az + ez * s - z);
+						if (d < bd) {
+							bd = d;
+							const w = [0, 0, 0];
+							w[i] = 1 - s;
+							w[j] = s;
+							best = [t, w[0] as number, w[1] as number, w[2] as number];
+						}
+					}
+				}
+			}
+		// (a triangle nearer than k cells out is in the rings looked at)
+		if (bd <= k * reg.cell) break;
+	}
+	return best;
 }
 
 /** Past a region's triangles: its nearest own point to (x, z), from the cells round it out to where none nearer can be; the first of those as near, as a

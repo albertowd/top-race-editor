@@ -138,24 +138,22 @@ describe("laying out along a line", () => {
 		expect(ed.get().lining.drawing).toBe(false);
 	});
 
-	it("paints a line across a road, edge to edge", async () => {
+	it("paints a start line across a road, edge to edge", async () => {
 		const { ed, mouse } = await setup();
 		ed.paintAcross();
-		expect(ed.get()).toMatchObject({ mode: "place", place: "marks", markAcross: true });
+		expect(ed.get()).toMatchObject({ mode: "place", place: "racepaint" });
 		click(ed, mouse, 70, 1);
 		const m = ed.get().objects?.marks.at(-1);
 		expect(m).toMatchObject({ name: "MARK_START_1", width: 0.3 });
 		expect(markLength(m as PaintMark)).toBeCloseTo(8, 6);
-		expect(ed.get().obj).toMatchObject({ kind: "marks", j: -1 });
+		expect(ed.get().obj).toMatchObject({ kind: "racepaint", j: -1 });
 		// (off the roads: nothing)
 		const n = ed.get().objects?.marks.length;
 		click(ed, mouse, 70, 300);
 		expect(ed.get().objects?.marks.length).toBe(n);
-		ed.setPlace("marks");
-		expect(ed.get().markAcross).toBe(false);
 	});
 
-	it("is set in the panel: the grid and pits in Grid, timing & lines, their paint in Paint", async () => {
+	it("is set in the panel: the grid and pits and their paint, in Grid, timing & lines", async () => {
 		const { ed } = await setup();
 		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 		render(<App editor={ed} />);
@@ -169,10 +167,14 @@ describe("laying out along a line", () => {
 		expect(ed.get().lining.drawing).toBe(true);
 		await userEvent.click(within(panel).getByRole("button", { name: "Pit Boxes" }));
 		expect(ed.get().lining.kind).toBe("pits");
-		await userEvent.click(within(sidebar).getByRole("button", { name: /Paint/ }));
-		await userEvent.click(screen.getByRole("button", { name: "Paint Marks" }));
+		await userEvent.click(within(panel).getByRole("button", { name: "Grid Paint" }));
 		expect(ed.get().lining.kind).toBe("gridPaint");
 		expect(screen.getByRole("button", { name: "Paint Round vp_a's 2" })).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Paint a Line Across a Road" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Paint a Start Line Across a Road" })).toBeInTheDocument();
+		// (Paint has neither)
+		await userEvent.click(within(sidebar).getByRole("button", { name: /^Paint/ }));
+		await userEvent.click(screen.getByRole("button", { name: "Paint Marks" }));
+		expect(screen.queryByRole("region", { name: "Lay Out Along a Line" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /Start Line Across/ })).toBeNull();
 	});
 });

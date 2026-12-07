@@ -15,14 +15,17 @@
 // lights are spot lights, lit at night only. The level stands LIFT metres up, above BeamNG's ground. Each layout's race is a time trial mission; the gantry
 // board and lamps are run by the level's Lua (the editor's models/scripts/beamng, under the level's own names: levelScripts). The models every layout loads are
 // the map's (a gantry still in some layouts, working in others, is its working one: <gantry> and <gantry>_still, as the track's build writes them); those only
-// some layouts load are spawned by their activities (its races' prefabs), with their cones.
+// some layouts load are spawned by their activities (its races' prefabs), with their cones. The ground grass grows on (TERRAIN_GROUND) is not meshes but
+// BeamNG's terrain (terrain.ts): its heights the ground's, a little under the roads and all else lying on it, its picture and layers the ground's picture and
+// mask; BeamNG's own grass (GroundCover) grows on its grass layer.
 
-import { readAiFile } from "../acai";
 import { acFolder, digestOf, filesUnder, placeMatrix } from "../acbuild";
 import { boardText, type CardPainter, canvasCards, cardSheet, cardUv } from "../boardfaces";
+import { enu, northOf } from "../compass";
 import { acDds, type Picture, readPng, resizeLanczos, type TextureAc } from "../dds";
 import { STILL } from "../gantries";
-import { layoutTitle, type MapSpec, mapPoint, northOf, type OutlineSpec, racingLine, startFacing, startSpot } from "../layoutmap";
+import { applyKept } from "../keptpictures";
+import { layoutTitle, type MapSpec, type OutlineSpec, racingLine, startFacing, startSpot } from "../layoutmap";
 import { writeZip } from "../npz";
 import { byCodePoint } from "../order";
 import type { HostFiles } from "../placehost";
@@ -31,12 +34,31 @@ import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, scriptsO
 import { acPoint, layoutViews, type RenderHost, type Shot, startView, trackScene } from "../trackrender";
 import { ASPHALT_GREY, isPaintPicture, isRubberPage, RUBBER_ROUGHNESS } from "../wear";
 import { BOARD, boardConfig, boardMaterials, FLAGS, GLYPHS, gantry, glyphMesh, glyphName, LAMPS, lampMaterial, SHAPES } from "./board";
+import { cameraObjects } from "./cameras";
 import { collisionTiles, GROUND_ERROR, ROAD_ERROR, type Solid } from "./collision";
 import { type DaeMesh, writeDae } from "./dae";
-import { bladesTexture, grassClumps, grassPlaces } from "./grass";
 import { opacityPng, overGreyPng, rgbPng, writePng } from "./images";
 import { roadNetwork, routeRaces, type Waypoint } from "./network";
 import { aiMission, aiPath, type Board, type ConeSet, coneParts, conePrefab, mission, type RacePath, racePath, uuid5, type V3 } from "./races";
+import {
+	BASE_PIXELS,
+	basePicture,
+	basePictureName,
+	baseUvs,
+	EARTH,
+	flatPicture,
+	GRASS,
+	type GroundFaces,
+	grassCovers,
+	grassMaterials,
+	LAYERS,
+	PAVED,
+	type TerrainShape,
+	terFile,
+	terrainLayers,
+	terrainMaterials,
+	terrainShape,
+} from "./terrain";
 import { CORNER, groundOf, type OwnMaterial, type TrackMesh, trackModel } from "./trackmodel";
 
 /** the level's own ground models: BeamNG's GRASS is a soft layer 5 cm deep that wheels sink into, which hides half a kart's tyre; this is its grass with a
@@ -62,14 +84,20 @@ const GROUND_MODELS = {
 const WOOD = "WOOD";
 /** the grounds the map of each start shows, as roads */
 const ROADS = new Set(["asphalt", "rumble", "kerb"]);
-/** how far up the level stands: a level without terrain has BeamNG's ground at height 0 */
+/** the ground the terrain is made of (surfaces.json's): grass, as grass grows on it */
+const TERRAIN_GROUND = "grass";
+/** metres the level is seen to, at least */
+const VISIBLE = 1500;
+/** how far up the level stands: its terrain's heights kept over 0, as BeamNG's own levels keep theirs */
 export const LIFT = 50;
 const LIGHT_INTENSITY = 15000;
 const LIGHT_GAIN = 4;
 /** pixels on screen per metre of a shape's radius at a metre away (1080 high, BeamNG's 60 degrees) */
 const SCREEN = 1080 / (2 * Math.tan(Math.PI / 6));
 /** raised when the shapes or textures are written differently: a level built before made again */
-const FORMAT = 3;
+const FORMAT = 6;
+/** raised when the terrain is made differently: made again */
+const TERRAIN_VERSION = 2;
 /** of 255: the paint cut out where it shows less than half */
 const PAINT_ALPHA_REF = 128;
 const BOARD_MATERIAL = "MarkerBoards";
@@ -140,8 +168,8 @@ const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 const fileName = (t: string) => t.replace(/[^A-Za-z0-9_.-]/g, "_");
 const ident = (t: string) => t.replace(/\W/g, "_");
 
-/** The track's y up to BeamNG's z up: x stays, -z is north, y is up (the layouts' maps' axes). */
-export const toBeamng: (x: number, y: number, z: number) => V3 = mapPoint;
+/** The track's axes to BeamNG's: a compass's (compass.ts's enu: x east, y north, z up), so BeamNG's north and map are the track's. */
+export const toBeamng: (x: number, y: number, z: number) => V3 = enu;
 
 /** A mesh's points, normals, uvs and faces in BeamNG's axes, facing the way its normals do (none left: null). */
 function meshArrays(m: TrackMesh): Omit<DaeMesh, "name" | "material"> | null {
@@ -388,39 +416,45 @@ function lodBounds(near: DaeMesh, far: DaeMesh): { mid: V3; radius: number } {
 	return { mid, radius };
 }
 
-/** The layouts' racing lines' points (the track's x, z), where the grass grows along. */
-function grassLine(ais: Iterable<Uint8Array>): [number, number][] {
-	const line: [number, number][] = [];
-	for (const b of ais) {
-		const ai = readAiFile(b);
-		for (let i = 0; i < ai.points.length; i += 3) line.push([ai.points[i] as number, ai.points[i + 2] as number]);
-	}
-	return line;
+/** A picture's colour at a uv (the track's: v down the picture), between its pixels, the uv wrapped round. */
+function sampler(p: Picture): (u: number, v: number) => [number, number, number] {
+	const ch = p.mode === "RGBA" ? 4 : 3;
+	const px = (x: number, y: number, c: number) => {
+		const xx = ((x % p.width) + p.width) % p.width;
+		const yy = ((y % p.height) + p.height) % p.height;
+		return p.data[(yy * p.width + xx) * ch + c] as number;
+	};
+	return (u, v) => {
+		const x = u * p.width - 0.5;
+		const y = v * p.height - 0.5;
+		const [x0, y0] = [Math.floor(x), Math.floor(y)];
+		const [fx, fy] = [x - x0, y - y0];
+		const at = (c: number) =>
+			Math.round((px(x0, y0, c) * (1 - fx) + px(x0 + 1, y0, c) * fx) * (1 - fy) + (px(x0, y0 + 1, c) * (1 - fx) + px(x0 + 1, y0 + 1, c) * fx) * fy);
+		return [at(0), at(1), at(2)];
+	};
 }
 
-/** The grass's material: its blades' picture, cut out, both sides drawn, casting no shadow. */
-function grassMaterial(LEVEL: string): Record<string, unknown> {
+/** The ground's cover at a uv of its mask (the generated ground's: red its grass, green its earth, blue its paving; the strongest), grass where it has none. */
+function coverSampler(mask: Picture | null): (u: number, v: number) => number {
+	if (!mask) return () => GRASS;
+	const at = sampler(mask);
+	return (u, v) => {
+		const [r, g, b] = at(u, v);
+		if (r >= g && r >= b) return GRASS;
+		return g >= b ? EARTH : PAVED;
+	};
+}
+
+/** The terrain's object (TerrainBlock): its first point where the shape's is, the level lifted. */
+function terrainBlock(level: string, s: Pick<TerrainShape, "origin" | "square" | "bottom">, maxHeight: number, textureSet: string): Record<string, unknown> {
 	return {
-		name: "velopark_grass",
-		mapTo: "velopark_grass",
-		class: "Material",
-		persistentId: uuid5(`${LEVEL}/grass`),
-		version: 1.5,
-		Stages: [
-			{
-				roughnessFactor: 1,
-				metallicFactor: 0,
-				baseColorMap: `/levels/${LEVEL}/art/shapes/textures/grass/blades.png`,
-				opacityMap: `/levels/${LEVEL}/art/shapes/textures/grass/blades_opacity.png`,
-			},
-			{},
-			{},
-			{},
-		],
-		alphaTest: true,
-		alphaRef: 90,
-		doubleSided: true,
-		castShadows: false,
+		terrainFile: `/levels/${level}/${level}.ter`,
+		position: [s.origin[0], s.origin[1], s.bottom + LIFT],
+		squareSize: s.square,
+		maxHeight,
+		baseTexSize: BASE_PIXELS,
+		materialTextureSet: textureSet,
 	};
 }
 
@@ -437,6 +471,27 @@ function templateArrays(V: Float64Array): { P: Float64Array; N: Float64Array; U:
 		U[k * 2 + 1] = 1 - (V[k * 11 + 7] as number);
 	}
 	return { P, N, U };
+}
+
+/** A forest item's wind, in its points' colours, as BeamNG's (Torque's) forest reads them: red how far a point bends with its branch (none on the trunk,
+ * the most at the crown's edge), green its branch's phase (by which way round the trunk it is, so the crown's sides sway apart), blue its leaves' flutter
+ * (the leaves' all of it, the bark's none). The trunk's own bend BeamNG works out from the height. */
+export function windColours(meshes: DaeMesh[]): void {
+	let reach = 0;
+	for (const m of meshes) for (let i = 0; i < m.P.length; i += 3) reach = Math.max(reach, Math.hypot(m.P[i] as number, m.P[i + 1] as number));
+	if (!(reach > 0)) return;
+	for (const m of meshes) {
+		const leaves = m.name !== "bark";
+		const C = new Float64Array((m.P.length / 3) * 4);
+		for (let k = 0; k < m.P.length / 3; k++) {
+			const [x, y] = [m.P[k * 3] as number, m.P[k * 3 + 1] as number];
+			const out = Math.min(1, Math.hypot(x, y) / reach);
+			const bend = leaves ? 0.3 + 0.7 * out : out ** 1.5;
+			const phase = (Math.atan2(y, x) / (2 * Math.PI) + 1) % 1;
+			C.set([bend, Math.floor(phase * 8) / 8, leaves ? 1 : 0, 1], k * 4);
+		}
+		m.C = C;
+	}
 }
 
 /** How far a tree's trunk reaches out from its foot (11 numbers a corner). */
@@ -753,7 +808,13 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const libBytes = await files.read(`${project}/source/materials.json`);
 	const surfBytes = (await exists(`${project}/source/surfaces.json`)) ? await files.read(`${project}/source/surfaces.json`) : new Uint8Array(0);
 	const statics: LevelStatic[] = [];
+	/** how far from the middle the farthest point of what is seen lies (the far ground's: the level seen as far) */
+	let seenReach = 0;
 	const ground: Float64Array[] = [];
+	/** the ground the terrain is made of (with its picture's uvs), its pictures' materials, and what covers it */
+	const terrainGround: GroundFaces[] = [];
+	const terrainPictures = new Set<string>();
+	const terrainCovers: Float64Array[] = [];
 	const roadMap: number[] = [];
 	const meshesOf = new Map<string, TrackMesh[]>();
 	const hashes: string[] = [];
@@ -774,18 +835,32 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		if (await exists(path)) keep(path);
 		else await put(path, make());
 	};
-	/** A mesh vehicles drive on or hit: drawn where it is seen, the floor under the starts, a road of the map of each start where its ground is one. */
+	/** A mesh vehicles drive on or hit: drawn where it is seen, the floor under the starts, a road of the map of each start where its ground is one. The ground
+	 * grass grows on is the terrain's, drawn and driven on as the terrain (terrain.ts); the rest seen covers it. */
 	const groundMesh = async (stem: string, m: TrackMesh, kind: string, arrays: MeshArrays, solid: DaeMesh[], hits: Solid[]) => {
 		if (!m.visible) {
 			const mesh = { name: m.name, material: await material(m.material, kind, true, stem, m.own), ...arrays };
 			hits.push({ mesh, error: ROAD_ERROR });
 			return;
 		}
+		const T = triangles(arrays);
+		ground.push(T);
+		if (kind === TERRAIN_GROUND) {
+			// (its corners' uvs as the track has them, v down its picture)
+			const UV = new Float64Array(arrays.F.length * 2);
+			for (let k = 0; k < arrays.F.length; k++) {
+				const c = arrays.F[k] as number;
+				UV[k * 2] = arrays.U[c * 2] as number;
+				UV[k * 2 + 1] = 1 - (arrays.U[c * 2 + 1] as number);
+			}
+			terrainGround.push({ T, UV });
+			if (m.material) terrainPictures.add(m.material);
+			return;
+		}
+		terrainCovers.push(T);
 		const mesh = { name: m.name, material: await material(m.material, kind, false, stem, m.own), ...arrays };
 		solid.push(mesh);
 		hits.push({ mesh, error: ROADS.has(kind) ? ROAD_ERROR : GROUND_ERROR });
-		const T = triangles(arrays);
-		ground.push(T);
 		if (ROADS.has(kind)) for (let k = 0; k < T.length; k += 3) roadMap.push(T[k] as number, T[k + 1] as number);
 	};
 	/** A gantry's lamp or flag: a shape of its own, which the level's Lua lights. */
@@ -812,6 +887,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		for (const m of ms) {
 			const arrays = meshArrays(m);
 			if (!arrays) continue;
+			if (m.visible) for (let i = 0; i < arrays.P.length; i += 3) seenReach = Math.max(seenReach, Math.hypot(arrays.P[i] as number, arrays.P[i + 1] as number));
 			const kind = groundOf(m, lib);
 			if (kind) await groundMesh(stem, m, kind, arrays, solid, hits);
 			else if (!m.visible) continue;
@@ -928,7 +1004,6 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	};
 	for (const stem of stems) await modelShapes(stem);
 
-	// ---- grass where the models say it grows, along every layout's racing line
 	const layouts = Object.keys(lists)
 		.filter((lay) => lay in places)
 		.sort(byCodePoint);
@@ -942,51 +1017,104 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		return lanes;
 	};
 	const aiOf = await fastLanes();
-	/** The library's pictures of the meshes grass grows on, by name (none where it cannot be read). */
-	const grassPhotos = async () => {
-		const photos = new Map<string, Picture | undefined>();
-		for (const ms of meshesOf.values())
-			for (const m of ms) {
-				const c = m.material ? lib[m.material]?.colour : undefined;
-				if (!m.grass || !c || photos.has(c)) continue;
-				const p = `${project}/source/textures/${c}`;
-				photos.set(c, (await exists(p)) ? await host.decodeRgb(await files.read(p)).catch(() => undefined) : undefined);
-			}
-		return photos;
+
+	// ---- the ground grass grows on as BeamNG's terrain, BeamNG's grass on it (terrain.ts)
+	const terrainDir = `${level}/art/terrains`;
+	const terrainFile = `${level}/${LEVEL}.ter`;
+	/** The ground's picture and its covers' mask (the generated ground's, its AC material's txMask), as the library has them for the ground's material. */
+	const groundPictures = async () => {
+		const mat = [...terrainPictures].sort(byCodePoint)[0] ?? "";
+		const colour = lib[mat]?.colour;
+		const ac = (libDoc.materials[mat] as { targets?: { ac?: { textures?: [string, number, string][] } } } | undefined)?.targets?.ac;
+		const maskName = ac?.textures?.find((t) => t[0] === "txMask")?.[2];
+		const read = async (name: string | undefined) => {
+			const p = name ? (await texSrc(name)).path : null;
+			return p && (await exists(p)) ? await files.read(p) : null;
+		};
+		return { colour: await read(colour), mask: await read(maskName) };
 	};
-	/** The grass made: its blades' pictures and its clumps' tiles, those no longer made gone. */
-	const makeGrass = async (grassKey: string, grassDir: string, tiles: string[]) => {
-		const blades = await bladesTexture();
-		await put(`${grassDir}/blades.png`, blades.png);
-		await put(`${grassDir}/blades_opacity.png`, blades.opacity);
-		const line = grassLine(aiOf.values());
-		const photos = await grassPhotos();
-		const at = grassPlaces([...meshesOf.values()], lib, (t) => photos.get(t), line);
-		const clumps = grassClumps(at, toBeamng);
-		for (const f of tiles) if (!clumps.has(f.slice("grass_".length, -".dae".length))) await files.remove?.(`${shapes}/${f}`);
-		for (const [key, mesh] of clumps) await put(`${shapes}/grass_${key}.dae`, writeDae([mesh]));
-		state.grass = grassKey;
-		state.grassTiles = clumps.size;
-		log(`  grass: ${at.length} clumps`);
+	type TerrainMade = { origin: [number, number]; square: number; bottom: number; maxHeight: number; size: number };
+	/** The terrain made: its file, its base pictures, what its object needs (kept in the state). */
+	const makeTerrain = async (key: string, pics: { colour: Uint8Array | null; mask: Uint8Array | null }): Promise<TerrainMade | null> => {
+		const t0 = Date.now();
+		const shape = terrainShape(terrainGround, terrainCovers);
+		if (!shape) return null;
+		const uvs = baseUvs(shape, terrainGround);
+		const decode = async (b: Uint8Array | null) => (b ? await (b[0] === 0x89 ? readPng(b) : host.decodeRgb(b)).catch(() => null) : null);
+		const colour = await decode(pics.colour);
+		const coverAt = coverSampler(await decode(pics.mask));
+		const span = shape.size * shape.square;
+		const layers = terrainLayers(shape, (x, y) => {
+			const i = Math.min(uvs.n - 1, Math.max(0, Math.floor(((x - shape.origin[0]) / span) * uvs.n)));
+			const j = Math.min(uvs.n - 1, Math.max(0, Math.floor(((y - shape.origin[1]) / span) * uvs.n)));
+			return coverAt(uvs.U[j * uvs.n + i] as number, uvs.V[j * uvs.n + i] as number);
+		});
+		const maxHeight = Math.max(1, shape.top - shape.bottom);
+		await put(
+			terrainFile,
+			terFile(
+				shape,
+				layers,
+				LAYERS.map((l) => `${LEVEL}_${l}`),
+				maxHeight,
+			),
+		);
+		const grassy: [number, number, number] = [96, 114, 80];
+		await put(`${terrainDir}/${basePictureName(LEVEL, "b")}`, await basePicture(uvs, colour ? sampler(colour) : () => grassy));
+		// (what the ground picture does not say: flat, rough, unshaded, of no height)
+		await put(`${terrainDir}/${basePictureName(LEVEL, "nm")}`, await flatPicture([128, 128, 255]));
+		await put(`${terrainDir}/${basePictureName(LEVEL, "r")}`, await flatPicture([230, 230, 230]));
+		await put(`${terrainDir}/${basePictureName(LEVEL, "ao")}`, await flatPicture([255, 255, 255]));
+		await put(`${terrainDir}/${basePictureName(LEVEL, "h")}`, await flatPicture([128, 128, 128]));
+		const counts = [0, 0, 0, 0];
+		for (const l of layers) counts[l] = (counts[l] as number) + 1;
+		log(
+			`  terrain: ${shape.size} points a side, ${shape.square.toFixed(3)} m apart, ${shape.bottom.toFixed(2)} to ${shape.top.toFixed(2)} m; ${LAYERS.map((l, i) => `${l} ${(((counts[i] as number) / layers.length) * 100).toFixed(1)}%`).join(", ")} (${((Date.now() - t0) / 1000).toFixed(1)} s)`,
+		);
+		const made: TerrainMade = { origin: shape.origin, square: shape.square, bottom: shape.bottom, maxHeight, size: shape.size };
+		state.terrain = { key, ...made };
+		return made;
 	};
-	/** The grass, made again when what it hangs on changed, or its tiles are gone (none made last time, none to be gone); its tiles the map's objects. */
-	const grassShapes = async () => {
-		const grassKey = await digestOf([enc(`${hashes.join(" ")} grass 1`), ...aiOf.values()]);
-		const grassDir = `${shapes}/textures/grass`;
-		const tiles = (await exists(shapes)) ? (await files.list(shapes)).filter((f) => f.startsWith("grass_") && f.endsWith(".dae")) : [];
-		if (state.grass !== grassKey || (!tiles.length && state.grassTiles !== 0)) await makeGrass(grassKey, grassDir, tiles);
-		else {
-			keep(`${grassDir}/blades.png`);
-			keep(`${grassDir}/blades_opacity.png`);
+	/** The terrain, made again when the models or the ground's pictures changed, or its files are gone. */
+	const terrainOf = async (): Promise<TerrainMade | null> => {
+		if (!terrainGround.length) return null;
+		const pics = await groundPictures();
+		const key = await digestOf([enc(`${hashes.join(" ")} terrain ${TERRAIN_VERSION}`), pics.colour ?? new Uint8Array(0), pics.mask ?? new Uint8Array(0)]);
+		const was = state.terrain as (TerrainMade & { key: string }) | undefined;
+		const files_ = [terrainFile, ...(["b", "nm", "r", "ao", "h"] as const).map((k) => `${terrainDir}/${basePictureName(LEVEL, k)}`)];
+		if (was?.key === key && (await Promise.all(files_.map(exists))).every(Boolean)) {
+			for (const f of files_) keep(f);
+			log("  terrain: as before");
+			return was;
 		}
-		for (const f of (await files.list(shapes)).filter((x) => x.startsWith("grass_") && x.endsWith(".dae")).sort(byCodePoint)) {
-			keep(`${shapes}/${f}`);
-			// (the grass: the map's, of no model)
-			statics.push({ stem: "", name: f.slice(0, -4), shapeName: shapeName(f), collisionType: "None" });
-		}
+		return makeTerrain(key, pics);
 	};
-	await grassShapes();
-	materials.velopark_grass = grassMaterial(LEVEL);
+	const terrain = await terrainOf();
+	const id = (k: string) => uuid5(`${LEVEL}/terrain/${k}`);
+	const terrainSet = terrain ? terrainMaterials(LEVEL, terrain.size, () => groundType(TERRAIN_GROUND), id) : null;
+	if (terrainSet) {
+		await put(`${terrainDir}/main.materials.json`, JSON.stringify(terrainSet.materials, null, 1));
+		await put(
+			`${level}/${LEVEL}.terrain.json`,
+			JSON.stringify(
+				{
+					binaryFormat:
+						"version(char), size(unsigned int), heightMap(heightMapSize * heightMapItemSize), layerMap(layerMapSize * layerMapItemSize), materialNames",
+					datafile: `/levels/${LEVEL}/${LEVEL}.ter`,
+					heightMapItemSize: 2,
+					heightMapSize: (terrain as TerrainMade).size ** 2,
+					layerMapItemSize: 1,
+					layerMapSize: (terrain as TerrainMade).size ** 2,
+					materials: LAYERS.map((l) => `${LEVEL}_${l}`),
+					size: (terrain as TerrainMade).size,
+					version: 9,
+				},
+				null,
+				2,
+			),
+		);
+		Object.assign(materials, grassMaterials(LEVEL, id));
+	}
 
 	// ---- the forest: each tree made once, a shape with its trunk to hit, and the placings that stand it
 	const src: CatalogueSource = {
@@ -1002,7 +1130,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const items: Record<string, unknown> = {};
 		const fmats: Record<string, string> = {};
 		const forestMaterial = async (mat: string) => {
-			const name = ident(`velopark_forest_${mat}`);
+			// (named after its own level: BeamNG's materials are one list for every level and mod, so two tracks' would be one)
+			const name = ident(`${LEVEL}_forest_${mat}`);
 			if (fmats[mat]) return name;
 			fmats[mat] = name;
 			const e = lib[mat] ?? {};
@@ -1059,6 +1188,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 					meshes.push({ name: p.part, material: await forestMaterial(p.material), P, N, U, F });
 				}
 			}
+			windColours(meshes);
 			await put(`${fshapes}/${model}.dae`, writeDae(meshes, { sizes: meshes.map(() => 2), ...(collision.length ? { collision } : {}) }));
 			items[model] = {
 				name: model,
@@ -1068,6 +1198,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 				radius: r,
 				shapeFile: `levels/${LEVEL}/art/shapes/forest/${model}.dae`,
 				...FOREST_WIND,
+				// (one with no trunk to hit, a mass of shrubs, driven through)
+				...(collision.length ? {} : { collidable: false }),
 			};
 		};
 		for (const model of [...new Set(trees.map((t) => t[0]))].sort(byCodePoint)) await treeShape(model);
@@ -1090,7 +1222,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			if ((f.endsWith(".dae") || f.startsWith("textures/")) && !written.has(path)) await files.remove?.(path);
 		}
 		for (const f of Object.keys(texState)) if (!written.has(`${texDir}/${f}`)) delete texState[f];
-		for (const k of Object.keys(state)) if (!["format", "grass", "grassTiles", "textures"].includes(k) && !stems.includes(k)) delete state[k];
+		for (const k of Object.keys(state)) if (!["format", "terrain", "textures"].includes(k) && !stems.includes(k)) delete state[k];
+		if (!terrain) delete state.terrain;
 	};
 	await sweep();
 	await put(`${shapes}/main.materials.json`, JSON.stringify(materials, null, 1));
@@ -1100,6 +1233,12 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const road = new Ground(all);
 	log(`  the ground under the starts: ${all.length / 9} triangles`);
 	const onRoad = (p: V3) => road.on(p);
+	// (each layout's TV cameras, where the AC build wrote any)
+	const camerasOf = new Map<string, Record<string, unknown>[]>();
+	for (const [lay, ai] of aiOf) {
+		const ini = `${o.ai}/${lay}/data/cameras.ini`;
+		if (await exists(ini)) camerasOf.set(lay, cameraObjects(lay, dec(await files.read(ini)), ai, toBeamng, onRoad, "SimGroup_", LIFT));
+	}
 	await put(`${level}/groundModels/velopark.json`, JSON.stringify(GROUND_MODELS, null, 1));
 	// (the boards' cards: one sheet of every layout's boards' texts, each board's face on its own text's card)
 	const boardsPlaced = Object.values(places).flatMap((L) => (L.objects ?? []).filter((ob) => cat[ob.model]?.kind === "boards"));
@@ -1316,13 +1455,14 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const sets: ConeSet[] = [];
 	const gameplay = `${out}/gameplay/missions/${LEVEL}`;
 	await clearFolders(files, [`${gameplay}/timeTrial`, `${gameplay}/aiRace`, `${level}/quickrace`]);
-	/** A race's prefab: its cones and boards (a set of the level's cones prop), and the models only its layout loads; none, null. */
+	/** A race's prefab: its cones and boards (a set of the level's cones prop), the models only its layout loads and its TV cameras; none, null. */
 	const racePrefab = (r: LevelRace): string | null => {
 		const tag = `${LEVEL}/${r.layout}`;
-		const own = statics
-			.filter((st) => ownOf(r.layout).includes(st.stem))
-			.map((st) => `${JSON.stringify(staticItem(st, tag, "SimGroup_"))}\n`)
-			.join("");
+		const own =
+			statics
+				.filter((st) => ownOf(r.layout).includes(st.stem))
+				.map((st) => `${JSON.stringify(staticItem(st, tag, "SimGroup_"))}\n`)
+				.join("") + (camerasOf.get(r.layout) ?? []).map((c) => `${JSON.stringify(c)}\n`).join("");
 		if (r.cones.length || r.boards.length) {
 			const made = conePrefab(`${LEVEL}/${r.layout}/cones`, r.cones, r.boards);
 			sets.push(made.set);
@@ -1405,7 +1545,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const items: unknown[] = [
 			obj("LevelInfo", "theLevelInfo", {
 				gravity: -9.81,
-				visibleDistance: 1500,
+				// (as far as the farthest of what is seen, from across the track: the land round it)
+				visibleDistance: Math.max(VISIBLE, Math.ceil(seenReach * 1.1)),
 				canvasClearColor: [0, 0, 0, 255],
 				globalEnviromentMap: "BNG_Sky_02_cubemap",
 			}),
@@ -1424,6 +1565,11 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			);
 		for (const [name, p, r] of net.waypoints as Waypoint[]) items.push(obj("BeamNGWaypoint", name, { position: [p[0], p[1], p[2] + LIFT], scale: [r, r, r] }));
 		items.push(...(await lightObjects(files, project, models, obj)));
+		// (the ground: the terrain, BeamNG's grass growing on its grass)
+		if (terrain && terrainSet) {
+			items.push(obj("TerrainBlock", "theTerrain", terrainBlock(LEVEL, terrain, terrain.maxHeight, terrainSet.set)));
+			for (const { name, ...cover } of grassCovers(LEVEL)) items.push(obj("GroundCover", name as string, cover));
+		}
 		if (forestData) {
 			const mid = forestMiddle(forestData);
 			items.push(
@@ -1448,7 +1594,9 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	/** The level's info: its title, its picture (the layout it loads at's), and its spawns. */
 	const levelInfo = async () => {
 		const lui = await uiOf(o.layout);
-		const preview = `${ui}/${o.layout}/preview.png`;
+		// (the AC build's preview of it, as this build drew it or the track keeps it; else source/track's)
+		const acPreview = `${o.ai}/ui/${o.layout}/preview.png`;
+		const preview = (await exists(acPreview)) ? acPreview : `${ui}/${o.layout}/preview.png`;
 		if (await exists(preview)) await put(`${level}/${LEVEL}_preview.png`, await files.read(preview));
 		await put(
 			`${level}/info.json`,
@@ -1486,6 +1634,9 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		),
 	);
 	await files.write(stateFile, enc(JSON.stringify(state, null, 1)));
+	// (the pictures the track keeps laid over those drawn: keptpictures.ts)
+	const kept = await applyKept(files, project, "beamng", out);
+	if (kept) log(`  pictures: ${kept} kept pictures laid over those drawn`);
 	const counts = `${Object.keys(materials).length} materials, ${spawns.length} spawns, ${net.waypoints.length} waypoints`;
 	const built = (zip: string | null, size: number): BeamngBuilt => ({
 		level,

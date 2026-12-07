@@ -9,6 +9,8 @@ export interface DaeMesh {
 	N: ArrayLike<number>;
 	U: ArrayLike<number>;
 	F: ArrayLike<number>;
+	/** each point's colour, red green blue alpha 0..1: a forest item's wind (red how far a branch bends, green its phase, blue its leaves' flutter) */
+	C?: ArrayLike<number>;
 }
 
 const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -38,8 +40,8 @@ function geometry(id: string, m: DaeMesh): string {
 <source id="${id}-p"><float_array id="${id}-pa" count="${m.P.length}">${floats(m.P, 5)}</float_array><technique_common><accessor source="#${id}-pa" count="${nv}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
 <source id="${id}-n"><float_array id="${id}-na" count="${m.N.length}">${floats(m.N, 4)}</float_array><technique_common><accessor source="#${id}-na" count="${nv}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
 <source id="${id}-t"><float_array id="${id}-ta" count="${m.U.length}">${floats(m.U, 6)}</float_array><technique_common><accessor source="#${id}-ta" count="${nv}" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>
-<vertices id="${id}-v"><input semantic="POSITION" source="#${id}-p"/><input semantic="NORMAL" source="#${id}-n"/></vertices>
-<triangles material="${esc(m.material)}" count="${m.F.length / 3}"><input semantic="VERTEX" source="#${id}-v" offset="0"/><input semantic="TEXCOORD" source="#${id}-t" offset="0" set="0"/><p>${ints(m.F)}</p></triangles>
+${m.C ? `<source id="${id}-c"><float_array id="${id}-ca" count="${m.C.length}">${floats(m.C, 3)}</float_array><technique_common><accessor source="#${id}-ca" count="${nv}" stride="4"><param name="R" type="float"/><param name="G" type="float"/><param name="B" type="float"/><param name="A" type="float"/></accessor></technique_common></source>\n` : ""}<vertices id="${id}-v"><input semantic="POSITION" source="#${id}-p"/><input semantic="NORMAL" source="#${id}-n"/></vertices>
+<triangles material="${esc(m.material)}" count="${m.F.length / 3}"><input semantic="VERTEX" source="#${id}-v" offset="0"/><input semantic="TEXCOORD" source="#${id}-t" offset="0" set="0"/>${m.C ? `<input semantic="COLOR" source="#${id}-c" offset="0" set="0"/>` : ""}<p>${ints(m.F)}</p></triangles>
 </mesh></geometry>`;
 }
 

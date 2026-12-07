@@ -1,14 +1,12 @@
-import { useEffect } from "react";
 import type { LineColour, TrackObjects, Vec2 } from "../domain/types";
 import { BOX_NUMBER, type BoxNumber, type BoxPaint, BRACKET_ARM, isPaint, type LineUp, type LineUpKind, PAINT_PREFIX, paintAt } from "../editing/lineup";
 import { useEditor, useEditorShallow } from "../store/EditorContext";
 import { Group, NumberField, Row, Segmented } from "./fields";
 
-const POSITIONS: readonly (readonly [LineUpKind, string])[] = [
+/** what is laid out: a layout's grid slots and pit boxes, or (every layout's) their paint */
+const KINDS: readonly (readonly [LineUpKind, string])[] = [
 	["grid", "Grid"],
 	["pits", "Pit Boxes"],
-];
-const PAINT: readonly (readonly [LineUpKind, string])[] = [
 	["gridPaint", "Grid Paint"],
 	["pitPaint", "Pit Box Paint"],
 ];
@@ -64,11 +62,12 @@ function liningNote({
 	own,
 	there,
 }: Readonly<{ kind: LineUpKind; layout: string; ready: boolean; spots: At; marks: number; own: At; there: (at: At) => number }>): string {
-	if (!isPaint(kind)) return `Replaces ${layout}'s ${WHAT[kind].many} (and those of the layouts with the same set). Their paint is apart (Paint).`;
+	if (!isPaint(kind))
+		return `Replaces ${layout}'s ${WHAT[kind].many} (and those of the layouts with the same set). Their paint is apart (Grid Paint, Pit Box Paint).`;
 	const what = kind === "gridPaint" ? "grid" : "pit box";
 	const here = ready ? ` (${there(spots)} marks, with ${marks})` : "";
 	const round = own.length ? `, or round ${layout}'s own (${there(own)} marks)` : "";
-	return `For every layout (paint is the track's): replaces the ${what} paint laid out before where these boxes go${here}${round}; the paint elsewhere is kept. The positions are the layout's own (Grid, timing & lines).`;
+	return `For every layout (paint is the track's): replaces the ${what} paint laid out before where these boxes go${here}${round}; the paint elsewhere is kept. The positions are the layout's own (Grid, Pit Boxes).`;
 }
 
 /** A box's number's: how high its digits are, how far in front of the box. */
@@ -142,21 +141,15 @@ function BoxRows({ box, setBox }: Readonly<{ box: BoxPaint; setBox: (patch: Part
 	);
 }
 
-/** Grid slots and pit boxes (a layout's), or their paint (every layout's), laid out along a line drawn on the map: how many, in one file or in rows, how far
+/** Grid slots and pit boxes (a layout's), and their paint (every layout's), laid out along a line drawn on the map: how many, in one file or in rows, how far
  * apart, the way they face, leaning; put down when asked. */
-export function LiningPanel({ paint = false }: Readonly<{ paint?: boolean }>) {
+export function LiningPanel() {
 	const ed = useEditor();
 	const { lining, layout, objects } = useEditorShallow((s) => ({
 		lining: s.lining,
 		layout: s.layout,
 		objects: s.objects,
 	}));
-	const kinds = paint ? PAINT : POSITIONS;
-	const mine = kinds.some(([k]) => k === lining.kind);
-	useEffect(() => {
-		if (!mine) ed.setLining(kinds[0][0]);
-	}, [mine, ed, kinds]);
-	if (!mine) return null;
 	const { kind, plans, lines, drawing } = lining;
 	const u = plans[kind];
 	const set = (patch: Partial<typeof u>) => ed.setLining(kind, patch);
@@ -171,8 +164,8 @@ export function LiningPanel({ paint = false }: Readonly<{ paint?: boolean }>) {
 	const there = (at: At) => paintedThere(kind, box, objects, at);
 	const n = ready ? spots.length : u.count;
 	return (
-		<Group id={paint ? "paintlining" : "lining"} title="Lay Out Along a Line" label="Lay Out Along a Line">
-			<Segmented label="Laid out" value={kind} options={kinds} onChange={(k) => ed.setLining(k)} />
+		<Group id="lining" title="Lay Out Along a Line" label="Lay Out Along a Line">
+			<Segmented label="Laid out" value={kind} options={KINDS} onChange={(k) => ed.setLining(k)} />
 			<Row label="How many">
 				<NumberField label="How many" step={1} value={u.count} onCommit={num("count", 1)} />
 			</Row>

@@ -11,6 +11,7 @@
 
 import { acFolder, buildAc } from "./acbuild";
 import { layoutsMissing } from "./exportcheck";
+import { applyKept, layoutLogos } from "./keptpictures";
 import { writeZip } from "./npz";
 import { byCodePoint } from "./order";
 import type { HostFiles } from "./placehost";
@@ -75,6 +76,17 @@ const LOG = 400;
 const SEVEN_ZIP = ["C:/Program Files/7-Zip/7z.exe", "C:/Program Files (x86)/7-Zip/7z.exe"];
 export const GAMES = { ac: "Assetto Corsa", beamng: "BeamNG.drive", rf2: "rFactor 2" } as const;
 export type Game = keyof typeof GAMES;
+/** A game a build here can be for: where it is made, whether it can be made here, and why not. */
+interface GameOffer {
+	id: Game;
+	label: string;
+	archive: string;
+	available: boolean;
+	why?: string;
+	everyLayout?: boolean;
+}
+/** why rFactor 2 is not built here: its ModMgr not found */
+const NO_MODMGR = "rFactor 2's ModMgr is not found (Bin64/ModMgr.exe in rFactor 2's folder: RF2_FOLDER names it)";
 /** the layout BeamNG starts the level on (every layout is the level's) where the track has it: the Velopark's */
 const BEAMNG_LAYOUT = "vp_1500";
 /** The layout BeamNG starts a track's level on (its track file's layouts): BEAMNG_LAYOUT, else the first with models. */
@@ -474,6 +486,19 @@ export class Builder {
 		return null;
 	}
 
+	/** rFactor 2's ModMgr (Bin64/ModMgr.exe in its folder: RF2_FOLDER, else rFactor 2 in one of Steam's libraries), the tool that packs a location for the
+	 * game; null where none is found. rFactor 2 is built only where it is. */
+	async modMgr(): Promise<string | null> {
+		const given = this.sys.env("RF2_FOLDER");
+		const folders = given ? [given] : (await this.steamLibraries()).map((lib) => `${lib}/steamapps/common/rFactor 2`);
+		for (const f of folders) {
+			const p = `${f.replace(/[\\/]+$/, "")}/Bin64/ModMgr.exe`;
+			const s = await this.sys.stat(p);
+			if (s && !s.dir) return p;
+		}
+		return null;
+	}
+
 	/** where the rFactor 2 location is made (rf2/build.ts) */
 	rf2Location(): string {
 		return `${this.project}/build/rf2/Locations`;
@@ -485,6 +510,27 @@ export class Builder {
 		const tid = why ? null : this.folderName();
 		const running = [...this.jobs.values()].find((j) => j.state === "running")?.id ?? null;
 		const archive = tid ? await this.archive(tid) : "";
+		const modMgr = await this.modMgr();
+		const games: GameOffer[] = [
+			{ id: "ac", label: GAMES.ac, archive, available: true },
+			{
+				id: "beamng",
+				label: GAMES.beamng,
+				// (one map of every layout, each its activities)
+				everyLayout: true,
+				archive: tid ? this.beamngArchive(tid) : "",
+				available: this.beamngAvailable(),
+			},
+			// (one location of every layout, its files as they are: tried in rFactor 2's Mod Mode; only where its ModMgr is found)
+			{
+				id: "rf2",
+				label: GAMES.rf2,
+				everyLayout: true,
+				archive: this.rf2Location(),
+				available: !!modMgr,
+				...(modMgr ? {} : { why: NO_MODMGR }),
+			},
+		];
 		return {
 			available: !why,
 			why,
@@ -497,19 +543,7 @@ export class Builder {
 			locked: !!(await this.lockOf()) && !running,
 			running,
 			last: this.last(),
-			games: [
-				{ id: "ac", label: GAMES.ac, archive, available: true },
-				{
-					id: "beamng",
-					label: GAMES.beamng,
-					// (one map of every layout, each its activities)
-					everyLayout: true,
-					archive: tid ? this.beamngArchive(tid) : "",
-					available: this.beamngAvailable(),
-				},
-				// (one location of every layout, its files as they are: tried in rFactor 2's Mod Mode)
-				{ id: "rf2", label: GAMES.rf2, everyLayout: true, archive: this.rf2Location(), available: true },
-			],
+			games,
 		};
 	}
 
@@ -564,6 +598,7 @@ export class Builder {
 		const games = (Object.keys(GAMES) as Game[]).filter((g) => asked.includes(g));
 		if (!games.length) throw new BuildError(`no game to build for: ${Object.keys(GAMES).join(", ")}`, 400);
 		if (games.includes("beamng") && !this.beamngAvailable()) throw new BuildError("the engine makes no BeamNG level here", 400);
+		if (games.includes("rf2") && !(await this.modMgr())) throw new BuildError(NO_MODMGR, 400);
 		// (installing in AC: its own; BeamNG's zip in its mods, BeamNG's)
 		const inGame = install && games.includes("ac");
 		const installBeamng = !!more.installBeamng && games.includes("beamng");
@@ -670,6 +705,10 @@ export class Builder {
 			this.stopped(job);
 			await this.opts.makeAcPictures({ out, log: this.sayer(job) });
 		}
+		// (the track's logo for each layout, and the pictures the track keeps laid over those drawn: keptpictures.ts)
+		const logos = await layoutLogos(this.files, out);
+		const kept = await applyKept(this.files, this.project, "ac", out);
+		if (logos || kept) job.say(`  pictures: the logo given to ${logos} layouts, ${kept} kept pictures laid over those drawn`);
 		if (job.install) {
 			this.stopped(job);
 			const dest = `${trimSlashes((await this.acTracks()) ?? "")}/${tid}`;

@@ -1,4 +1,4 @@
-import type { LayoutModels, RacingLines, Road, TrackObjects } from "../domain/types";
+import type { LayoutModels, LayoutObjects, RacingLines, Road, TrackObjects, TvCamera } from "../domain/types";
 import type { BumpsJson } from "../editing/bumps";
 import type { TreePlacement } from "../editing/trees";
 import { engineChannel } from "./engineport";
@@ -11,10 +11,12 @@ import type {
 	ContextResponse,
 	Drawings,
 	FitResponse,
+	GameId,
 	LightsResponse,
 	MeshResponse,
 	ObjectsResponse,
 	ObjectsSaveResponse,
+	PicturesResponse,
 	RoadMesh,
 	RoadsResponse,
 	SaveResponse,
@@ -194,6 +196,11 @@ export class EngineClient {
 		return this.call(`/api/lines/first?layout=${encodeURIComponent(layout)}`);
 	}
 
+	/** A layout's TV cameras placed, from its last Assetto Corsa build and its objects as given (those kept where they are kept); what was done. */
+	placeCameras(layout: string, objects: LayoutObjects): Promise<{ cameras: TvCamera[]; log: string[] }> {
+		return this.call("/api/cameras/place", { layout, objects });
+	}
+
 	/** Each layout's models (the track file's `layouts`). */
 	layouts(): Promise<{ layouts: Record<string, LayoutModels> }> {
 		return this.call("/api/layouts");
@@ -210,6 +217,26 @@ export class EngineClient {
 
 	saveTrees(trees: TreePlacement[]): Promise<TreesSaveResponse> {
 		return this.call("/api/trees", { trees });
+	}
+
+	/** The pictures the games' builds drew and the track keeps. */
+	pictures(): Promise<PicturesResponse> {
+		return this.call("/api/pictures");
+	}
+
+	/** Pictures a build drew kept in the track (source/pictures/<game>/), the builds' from then on; or the ones kept dropped (drawn again). */
+	keepPictures(pictures: { game: GameId; path: string }[]): Promise<PicturesResponse & { kept: number }> {
+		return this.call("/api/pictures/keep", { pictures });
+	}
+
+	dropPictures(pictures: { game: GameId; path: string }[]): Promise<PicturesResponse & { dropped: number }> {
+		return this.call("/api/pictures/drop", { pictures });
+	}
+
+	/** A picture to show, as built or as kept: a PNG or JPEG blob's URL (to be let go when no longer shown). */
+	picture(game: GameId, path: string, kept = false): Promise<string> {
+		const type = /\.jpe?g$/i.test(path) ? "image/jpeg" : "image/png";
+		return this.blob(`/api/picture?game=${game}&path=${encodeURIComponent(path)}${kept ? "&kept=1" : ""}`, type);
 	}
 
 	/** A tile of the satellite picture to show: its JPEG as a blob's URL (to be let go when no longer shown). */

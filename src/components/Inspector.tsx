@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { CATEGORIES, CATEGORY_ORDER, type Category, countIn, type Others, UNCOUNTED } from "../domain/categories";
+import { CATEGORIES, type Category, countIn, type Others, SIDEBAR_ORDER, UNCOUNTED } from "../domain/categories";
 import { useEditor, useEditorShallow, useEditorState } from "../store/EditorContext";
 import { TerrainPanel } from "../terrain/TerrainPanel";
 import { BumpsPanel } from "./BumpsPanel";
@@ -74,6 +74,7 @@ function Body({ focus }: Readonly<{ focus: Category }>) {
 					extra={
 						<>
 							<WearPanel part="lines" />
+							<AcrossRow />
 							<LiningPanel />
 						</>
 					}
@@ -175,18 +176,7 @@ function PaintFlow() {
 				{paintable ? <LinesForm /> : <PickRoad what="lines" />}
 			</>
 		);
-	else
-		flow = (
-			<ObjectsFlow
-				kinds={["marks"]}
-				extra={
-					<>
-						<AcrossRow />
-						<LiningPanel paint />
-					</>
-				}
-			/>
-		);
+	else flow = <ObjectsFlow kinds={["marks"]} />;
 	return (
 		<>
 			<Segmented
@@ -205,20 +195,20 @@ function PaintFlow() {
 	);
 }
 
-/** A line painted across a road, edge to edge (a start line): the next click on a road. */
+/** A start line painted across a road, edge to edge: the next click on a road. */
 function AcrossRow() {
 	const ed = useEditor();
-	const on = useEditorState((s) => s.mode === "place" && s.place === "marks" && s.markAcross);
+	const on = useEditorState((s) => s.mode === "place" && s.place === "racepaint");
 	return (
 		<div className="actions">
 			<button
 				type="button"
 				className={on ? "on" : undefined}
 				aria-pressed={on}
-				title="Click on a road: a line across it, from edge to edge (a start line)"
+				title="Click on a road: a start line across it, from edge to edge (paint, every layout's)"
 				onClick={() => (on ? ed.setMode("select") : ed.paintAcross())}
 			>
-				{on ? "Click on a Road…" : "Paint a Line Across a Road"}
+				{on ? "Click on a Road…" : "Paint a Start Line Across a Road"}
 			</button>
 		</div>
 	);
@@ -277,7 +267,7 @@ function Overview() {
 			{/* (the categories here only with the sidebar hidden: it lists them itself) */}
 			{s.sidebar ? null : (
 				<ul className="list overview" aria-label="Categories">
-					{CATEGORY_ORDER.filter((c) => c !== "all").map((c) => (
+					{SIDEBAR_ORDER.filter((c) => c !== "all").map((c) => (
 						<li key={c}>
 							<button type="button" className="row-button" onClick={() => ed.setFocus(c)}>
 								<span className={`side-icon side-${c}`}>

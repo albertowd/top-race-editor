@@ -240,16 +240,28 @@ describe("the track built from the editor", () => {
 		expect(page.log).not.toContain("step 4");
 	}, 60_000);
 
-	it("builds for the games chosen; no BeamNG level where the engine makes none", async () => {
-		const plain = await builder();
+	it("builds for the games chosen; no BeamNG level where the engine makes none, no rFactor 2 without its ModMgr", async () => {
+		// (rFactor 2's folder where the test says, its ModMgr not there yet)
+		const rf2 = join(tmp, "rf2");
+		const base = sys(join(tmp, "game"), false);
+		const host: SystemHost = { ...base, env: (n) => (n === "RF2_FOLDER" ? rf2 : base.env(n)) };
+		const plain = await builder({}, host);
 		const none = await plain.info();
 		expect(none.games.map((g) => [g.id, g.available])).toEqual([
 			["ac", true],
 			["beamng", false],
-			["rf2", true],
+			["rf2", false],
 		]);
+		expect(none.games.find((g) => g.id === "rf2")?.why).toContain("ModMgr is not found");
 		await expect(plain.start(false, false, [])).rejects.toThrow("no game to build for");
 		await expect(plain.start(false, false, ["beamng"])).rejects.toThrow("the engine makes no BeamNG level here");
+		await expect(plain.start(false, false, ["rf2"])).rejects.toThrow("rFactor 2's ModMgr is not found");
+		// (its ModMgr found: rFactor 2 can be built)
+		mkdirSync(join(rf2, "Bin64"), { recursive: true });
+		writeFileSync(join(rf2, "Bin64", "ModMgr.exe"), "");
+		const found = (await plain.info()).games.find((g) => g.id === "rf2");
+		expect(found).toMatchObject({ available: true });
+		expect(found?.why).toBeUndefined();
 		const b = await builder({ makeBeamng: async () => write("build/dist/fake_track_beamng.zip", "a level") });
 		// (BeamNG.drive alone: its level, from the AC track made; nothing packed for Assetto Corsa, nothing installed)
 		let page = await wait(b, (await b.start(true, false, ["beamng"])).id);

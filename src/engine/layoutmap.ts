@@ -1,32 +1,18 @@
 // Each layout's map and pictures, as the games show a layout: AC's preview.png (rendered: the gantry its lap runs under, else its place from above with its
 // whole lap in it: trackrender.ts) and outline.png (the layout's line alone, white edged black, as AC's own tracks' are, drawn over the preview by AC), and a
-// start's map where the track cannot be rendered (the roads, its racing line, where it starts and the way it runs, its name). The map is drawn in its own axes:
-// x, y (the track's -z), z up (BeamNG's axes too), which is half a turn from a compass's (the track's x runs west, its z north): the outline and the preview are
-// turned to the track's real north (northOf). The pictures are drawn where there is a canvas and a GPU (the app's engine window: PictureHost);
-// the AC build's are made here once its track is.
+// start's map where the track cannot be rendered (the roads, its racing line, where it starts and the way it runs, its name). The map is drawn in a
+// compass's axes (compass.ts's enu: east, north, up; BeamNG's too), north up; the outline and the preview turned to the track's true north (northOf). The
+// pictures are drawn where there is a canvas and a GPU (the app's engine window: PictureHost); the AC build's are made here once its track is.
 import { readAiFile } from "./acai";
+import { enu, northOf, toTrueNorth } from "./compass";
 import type { HostFiles } from "./placehost";
 import type { Spot } from "./places";
 import { acPoint, layoutViews, type RenderHost, type Shot, trackScene, type View } from "./trackrender";
 
 type V3 = [number, number, number];
 
-/** The track's point (y up) in the map's axes: x stays, y is -z, z is up. */
-export const mapPoint = (x: number, y: number, z: number): V3 => [x, -z, y];
-
-/** The way to a track's real north, its x and z: +z, turned as its location.json says (its theta: east, north = R(theta) (-x, z)); no location: +z. */
-export async function northOf(files: HostFiles, project: string): Promise<[number, number]> {
-	const p = `${project}/tools/reference/elevation/location.json`;
-	if (!(await files.exists(p))) return [0, 1];
-	const { theta } = JSON.parse(new TextDecoder().decode(await files.read(p)).replace(/^﻿/, "")) as { theta?: number };
-	return theta ? [-Math.sin(theta), Math.cos(theta)] : [0, 1];
-}
-
-/** A point of the map's axes as a picture with north (northOf's) up has it: x east, y north. */
-export const northUp = (p: readonly number[], north: [number, number]): [number, number] => {
-	const [x, z] = [p[0] as number, -(p[1] as number)];
-	return [-x * north[1] + z * north[0], x * north[0] + z * north[1]];
-};
+/** The track's point (y up) in the map's axes: a compass's (compass.ts's enu: east, north, up). */
+export const mapPoint = enu;
 
 /** A start's map drawn (a JPEG): the roads from above (triangles, x y each corner), the lap's line, the start and the way it runs, the layout's name; frame the
  * corners shown. */
@@ -134,7 +120,7 @@ export async function acPictures(files: HostFiles, host: PictureHost, o: { proje
 		wrote++;
 	};
 	const north = await northOf(files, project);
-	const flat = (l: V3[]) => l.flatMap((p) => northUp(p, north));
+	const flat = (l: V3[]) => l.flatMap((p) => toTrueNorth(p, north));
 	for (const [lay, line] of lines) await write(`${o.out}/ui/${lay}/outline.png`, await host.outline({ line: flat(line), size: OUTLINE_SIZE }));
 	let rendered = 0;
 	if (host.render) {

@@ -3,7 +3,7 @@ import { useEditor, useEditorState } from "../store/EditorContext";
 const KEYS: readonly [string, string][] = [
 	[
 		"1 to 9, 0, -, =",
-		"the categories, in the sidebar’s order: Overview, Roads, Rumbles, Paint, Grid, timing & lines, Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, Terrain. In one, only its own things can be picked; the rest are shown, dimmed or hidden",
+		"the categories: Overview, Roads, Rumbles, Paint, Grid, timing & lines, Light poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, Terrain (TV cameras has no key). In one, only its own things can be picked; the rest are shown, dimmed or hidden",
 	],
 	["\\", "show or hide the sidebar"],
 	["Wheel", "zoom at the cursor"],
@@ -36,7 +36,7 @@ const KEYS: readonly [string, string][] = [
 	["C", "check the surface where you look (up to 150 m across): built as the build makes it, every region merged; its seams drawn, any problem ringed red"],
 	[
 		"Objects (the panel, the Objects layer)",
-		"each layout's grid, pit boxes, hotlap start, timing gates, cones and boards, and the track's light poles and tyre walls, saved to the track's objects file for the build to place",
+		"each layout's grid, pit boxes, hotlap start, timing gates, TV cameras, cones and boards, and the track's light poles and tyre walls, saved to the track's objects file for the build to place",
 	],
 	["Click an object", "pick it (its form shows); drag it to move it, Shift + drag: all of its kind in the layout (a tyre wall: the whole wall)"],
 	["Drag the picked object's white handle", "turn it to look that way; Shift: all of its kind turned with it, about it"],

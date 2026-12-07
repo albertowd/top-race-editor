@@ -29,8 +29,10 @@ import {
 	countOf,
 	isCurve,
 	isLayoutKind,
+	isMarkKind,
 	isModelKind,
 	isSingleSpot,
+	markIndices,
 	OBJECT_KINDS,
 	OBJECT_LABELS,
 	objectsOf,
@@ -46,6 +48,7 @@ import { boardText } from "../engine/boardfaces";
 import { lightValues, withLightOption } from "../engine/lightoptions";
 import { START_GATE } from "../engine/paint";
 import { useEditor, useEditorShallow, useEditorState } from "../store/EditorContext";
+import { CameraRows } from "./CameraRows";
 import { ExportName, Group, NumberField, type Options, Row, SelectField, TextField } from "./fields";
 import { type IconOption, IconSelect } from "./IconSelect";
 import { Icon } from "./icons";
@@ -62,6 +65,35 @@ const modelOptions = (models: readonly ModelInfo[]): IconOption<string>[] =>
 
 /** A kind's picture, beside its name (decoration: the name says what it is). */
 function KindIcon({ kind, size = 28 }: Readonly<{ kind: ObjectKind; size?: number }>) {
+	// (a TV camera: a ring, as on the map)
+	if (kind === "cameras")
+		return (
+			<span
+				className="kind-icon"
+				aria-hidden="true"
+				style={{
+					display: "inline-block",
+					width: size,
+					height: size,
+					background: "radial-gradient(circle, #222 26%, #ff6b6b 27%, #ff6b6b 38%, transparent 39%)",
+				}}
+			/>
+		);
+	// (the grid's and start's paint: a chequered start line across a road)
+	if (kind === "racepaint")
+		return (
+			<span
+				className="kind-icon"
+				aria-hidden="true"
+				style={{
+					display: "inline-block",
+					width: size,
+					height: size,
+					background:
+						"linear-gradient(#8a8f98 0 0) top / 100% 36% no-repeat, linear-gradient(#8a8f98 0 0) bottom / 100% 36% no-repeat, repeating-conic-gradient(#f2f2f2 0 25%, #222 0 50%) 0 0 / 7px 7px",
+				}}
+			/>
+		);
 	// (a racing line: a stroke of its colour on the map)
 	if (isLineKind(kind))
 		return (
@@ -126,15 +158,15 @@ export function ObjectsPanel({ kinds = OBJECT_KINDS }: Readonly<{ kinds?: readon
 			</table>
 			{kinds.includes("grid") && kinds.includes("pits") ? <RaceCars grid={countOf(objects, layout, "grid")} pits={countOf(objects, layout, "pits")} /> : null}
 			{/* (the start lines with the paint, as the grid's and pits' paint: every layout's at once) */}
-			{kinds.includes("marks") ? <StartLines objects={objects} /> : null}
+			{kinds.includes("racepaint") ? <StartLines objects={objects} /> : null}
 			{shown ? null : <p className="note">The Objects layer is off (View menu).</p>}
 			{perLayout.length ? <CopyRow objects={objects} layout={layout} kinds={perLayout} /> : null}
 		</section>
 	);
 }
 
-/** What a kind's row offers beside its name: a racing line made from roads (the fast one optimised), the model to place where it has more than one, or else the
- * layouts with the same set. */
+/** What a kind's row offers beside its name: a racing line made from roads (the fast one optimised), the TV cameras placed, the model to place where it has
+ * more than one, or else the layouts with the same set. */
 function KindTool({ k, same, choices, models }: Readonly<{ k: ObjectKind; same: string[]; choices: readonly ModelInfo[]; models: Record<ModelKind, string> }>) {
 	const ed = useEditor();
 	if (isLineKind(k))
@@ -159,6 +191,19 @@ function KindTool({ k, same, choices, models }: Readonly<{ k: ObjectKind; same: 
 						From roads
 					</button>
 				)}
+			</td>
+		);
+	if (k === "cameras")
+		return (
+			<td title={same.length ? `The same in ${same.join(", ")}` : undefined}>
+				<button
+					type="button"
+					className="small"
+					title="Place the layout's TV cameras round its lap, from its last Assetto Corsa build: where each sees its stretch whole, near and from in front, with few cuts between them. Those kept where they are stay; the others are replaced. Build for Assetto Corsa first"
+					onClick={() => void ed.placeCameras()}
+				>
+					Place
+				</button>
 			</td>
 		);
 	if (choices.length > 1 && isModelKind(k))
@@ -274,7 +319,10 @@ function RaceCars({ grid, pits }: Readonly<{ grid: number; pits: number }>) {
 const placedOf = (o: TrackObjects, kind: ObjectKind, i: number): PlacedObject | undefined => (isModelKind(kind) ? o.objects[i] : undefined);
 
 /** Its number among its kind in the layout (an object: i is its place in the whole list). */
-const numberOf = (o: TrackObjects, layout: string, kind: ObjectKind, i: number) => (isModelKind(kind) ? objectsOf(o, layout, kind).indexOf(i) + 1 : i + 1);
+const numberOf = (o: TrackObjects, layout: string, kind: ObjectKind, i: number) => {
+	if (isModelKind(kind)) return objectsOf(o, layout, kind).indexOf(i) + 1;
+	return isMarkKind(kind) ? markIndices(o, kind).indexOf(i) + 1 : i + 1;
+};
 
 /** What an object is called in the list: its kind and number (a board: what it says, as its name tells; the rest: the model it is, where its kind has more than
  * one). */
@@ -286,6 +334,10 @@ function itemLabel(o: TrackObjects, layout: string, kind: ObjectKind, i: number)
 		return line ? `${one} · ${line.curve.length} nodes` : one;
 	}
 	const n = numberOf(o, layout, kind, i);
+	if (kind === "cameras") {
+		const name = o.layouts[layout]?.cameras?.[i]?.name;
+		return name ? `${one} ${n} · ${name}` : `${one} ${n}`;
+	}
 	const placed = placedOf(o, kind, i);
 	if (placed && kind === "boards") return `${one} ${n} · ${boardText(placed.name, placed.text) || "blank"}`;
 	if (placed && isModelKind(kind) && modelsOf(kind).length > 1) return `${one} ${n} · ${(modelInfo(placed.model)?.label ?? placed.model).toLowerCase()}`;
@@ -296,8 +348,8 @@ function itemLabel(o: TrackObjects, layout: string, kind: ObjectKind, i: number)
 /** Every object of the kinds (in the layout shown, for a layout's own). */
 function placedItems(objects: TrackObjects, layout: string, kinds: readonly ObjectKind[]) {
 	return kinds.flatMap((kind): { kind: ObjectKind; i: number }[] =>
-		isModelKind(kind)
-			? objectsOf(objects, layout, kind).map((i) => ({ kind, i }))
+		isModelKind(kind) || isMarkKind(kind)
+			? (isModelKind(kind) ? objectsOf(objects, layout, kind) : markIndices(objects, kind)).map((i) => ({ kind, i }))
 			: Array.from({ length: countOf(objects, layout, kind) }, (_, i) => ({ kind, i })),
 	);
 }
@@ -411,7 +463,7 @@ function CopyRow({ objects, layout, kinds }: Readonly<{ objects: TrackObjects; l
 	);
 }
 
-const ORDERED: ReadonlySet<ObjectKind> = new Set<ObjectKind>(["grid", "pits", "timing", "boards", "poles", "tyres", "marks", "rubber"]);
+const ORDERED: ReadonlySet<ObjectKind> = new Set<ObjectKind>(["grid", "pits", "timing", "boards", "poles", "tyres", "marks", "racepaint", "rubber"]);
 
 const SINGLE: readonly ObjectCollision[] = ["none", "static", "dynamic", "model"];
 const ALONG: readonly ObjectCollision[] = ["none", "wall"];
@@ -457,7 +509,8 @@ export function ObjectForm() {
 			{spot ? <SpotRows spot={spot} pick={obj} change={change} /> : null}
 			{isModelKind(obj.kind) ? <ObjectRows objects={objects} layout={layout} pick={obj} change={change} /> : null}
 			{obj.kind === "timing" ? <GateRows objects={objects} layout={layout} pick={obj} change={change} /> : null}
-			{obj.kind === "marks" ? <MarkRows objects={objects} pick={obj} change={change} /> : null}
+			{obj.kind === "cameras" ? <CameraRows objects={objects} layout={layout} i={obj.i} change={change} /> : null}
+			{obj.kind === "marks" || obj.kind === "racepaint" ? <MarkRows objects={objects} pick={obj} change={change} /> : null}
 			{obj.kind === "rubber" ? <RubberRows objects={objects} pick={obj} change={change} /> : null}
 			{isLineKind(obj.kind) ? <LineRows objects={objects} layout={layout} pick={obj} change={change} /> : null}
 			{obj.kind === "areas" ? <AreaRows objects={objects} layout={layout} pick={obj} change={change} /> : null}
@@ -519,6 +572,8 @@ function ObjectHero({ objects, layout, pick }: Readonly<{ objects: TrackObjects;
 				<div className="card-preview" aria-hidden="true">
 					<span style={{ fontSize: `${Math.max(11, Math.min(34, 120 / Math.max(text.length, 1)))}px` }}>{text}</span>
 				</div>
+			) : pick.kind === "cameras" ? (
+				<KindIcon kind="cameras" size={72} />
 			) : (
 				<img className="hero-picture" src={it ? modelIcon(it.model) : kindIcon(pick.kind)} alt="" width={72} height={72} />
 			)}

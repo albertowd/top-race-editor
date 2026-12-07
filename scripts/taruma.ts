@@ -1,12 +1,14 @@
 // What stands round the kart track at Tarumã, as its satellite picture and two onboard videos show it: the race direction's tower, the concrete grandstand, the
 // pit's two long roofs and its low wall with its banners, the lounge and its veranda, the sheds, the white kiosk, the water tower, the fence of concrete posts
-// bent at their tops, a utility pole, a drum and the pines. Each at its own origin, its foot on the ground, its front along +z, metres; its own materials, their
-// pictures made here, inside its file. A panel (the grandstand, the walls, the fence) lies along x, to be bent along a curve.
+// bent at their tops, a utility pole, the drums, the ambulance parked by the pit exit, the podium and its backdrop, and the pines. Each at its own origin, its
+// foot on the ground, its front along +z, metres; its own materials, their pictures made here, inside its file. A panel (the grandstand, the walls, the fence)
+// lies along x, to be bent along a curve.
 //
 //   npm run model:taruma   (then npm run pictures -- race_tower grandstand_steps ...)
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { convert, readPng } from "../src/engine/dds";
 import { pngRgba } from "../src/engine/pictures";
 
 const MODELS = join(dirname(fileURLToPath(import.meta.url)), "..", "models");
@@ -142,6 +144,33 @@ interface Pic {
 	h: number;
 	px: Uint8Array;
 	mask?: boolean;
+	/** seen through as its alpha says (glass), not cut out */
+	blend?: boolean;
+	/** a PNG of the same size laid over it (its own see-through) */
+	over?: string;
+}
+
+/** The banner's words: Techspeed's red T on a white tile, TECHSPEED and TARUMÃ in Techspeed's own faces, on nothing (drawn by the tracks'
+ * tools/techspeed_brand.py: python tools/techspeed_brand.py banner "TARUMÃ" 1024 205 <this> 150 30 990 150). */
+const BANNER_WORDS = join(dirname(fileURLToPath(import.meta.url)), "pictures", "taruma_banner_words.png");
+/** The ambulance's sides' lettering: the blue star of life over AMBULÂNCIA, on nothing (drawn by the track's tools/ambulance_lettering.py, 512 by 256). */
+const AMBULANCE_WORDS = join(dirname(fileURLToPath(import.meta.url)), "pictures", "taruma_ambulance.png");
+/** The podium's backdrop's step and repeat (the T on its white tile, TECHSPEED, in staggered rows, 1024 by 492) and its places' numbers (4 2 1 3 5, a cell
+ * 128 square each, 640 by 128), on nothing (drawn by the track's tools/podium_art.py). */
+const BACKDROP_WORDS = join(dirname(fileURLToPath(import.meta.url)), "pictures", "taruma_backdrop.png");
+const PODIUM_NUMBERS = join(dirname(fileURLToPath(import.meta.url)), "pictures", "taruma_podium.png");
+
+/** A picture's pixels, with its PNG laid over them where it has one. */
+async function pixelsOf(pic: Pic): Promise<Uint8Array> {
+	if (!pic.over) return pic.px;
+	const top = convert(await readPng(new Uint8Array(readFileSync(pic.over))), "RGBA");
+	if (top.width !== pic.w || top.height !== pic.h) throw new Error(`${pic.over}: ${top.width} x ${top.height}, not ${pic.w} x ${pic.h}`);
+	const out = pic.px.slice();
+	for (let i = 0; i < pic.w * pic.h; i++) {
+		const a = (top.data[i * 4 + 3] as number) / 255;
+		for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round((out[i * 4 + c] as number) * (1 - a) + (top.data[i * 4 + c] as number) * a);
+	}
+	return out;
 }
 
 function hash(i: number, j: number, k: number): number {
@@ -172,6 +201,8 @@ function picture(w: number, h: number, at: (u: number, v: number, x: number, y: 
 		}
 	return { w, h, px, mask };
 }
+/** A picture drawn, a PNG (over) laid over it when it is written. */
+const overlaid = (over: string, w: number, h: number, at: (u: number, v: number, x: number, y: number) => RGB | RGBA): Pic => ({ ...picture(w, h, at), over });
 /** A plain colour with its grain (amount of it). */
 const plain = (c: RGB, k: number, amount = 0.06) =>
 	picture(256, 256, (u, v) => {
@@ -184,60 +215,6 @@ const corrugated = (c: RGB, k: number, waves: number, dirt: number) =>
 		const s = 1 + 0.16 * Math.sin(u * waves * 2 * Math.PI) + dirt * grain(u, v, k) + 0.08 * noise(u, v, 3, k + 4);
 		return [c[0] * s, c[1] * s, c[2] * s];
 	});
-
-/** Block letters, each the filled shapes of a 4 by 6 cell: rectangles (x0 y0 x1 y1), or slanted ones by their four corners. */
-const STEM = [0, 0, 1.3, 6];
-const FAR_STEM = [2.7, 0, 4, 6];
-const TOP = [0, 0, 4, 1.2];
-const FOOT = [0, 4.8, 4, 6];
-const ARCH = [
-	[0, 0.6, 1.3, 6],
-	[2.7, 0.6, 4, 6],
-	[0.5, 0, 3.5, 1.2],
-	[0, 3, 4, 4.1],
-];
-const LETTERS: Record<string, number[][]> = {
-	T: [TOP, [1.35, 0, 2.65, 6]],
-	E: [STEM, TOP, [0, 2.4, 3.6, 3.6], FOOT],
-	C: [STEM, TOP, FOOT, [2.7, 0, 4, 2], [2.7, 4, 4, 6]],
-	H: [STEM, FAR_STEM, [0, 2.4, 4, 3.6]],
-	S: [TOP, [0, 0, 1.3, 3.6], [0, 2.4, 4, 3.6], [2.7, 2.4, 4, 6], FOOT],
-	P: [STEM, TOP, [0, 2.6, 4, 3.8], [2.7, 0, 4, 3.8]],
-	D: [STEM, [0, 0, 3.4, 1.2], [0, 4.8, 3.4, 6], [2.7, 0.6, 4, 5.4]],
-	A: ARCH,
-	Ã: [...ARCH, [0.5, -1.5, 2.2, -0.8], [1.9, -1.1, 3.5, -0.4]],
-	R: [STEM, TOP, [0, 2.6, 4, 3.7], [2.7, 0, 4, 3.7], [1.5, 3.6, 2.9, 3.6, 4.1, 6, 2.6, 6]],
-	U: [STEM, FAR_STEM, FOOT],
-	M: [
-		[0, 0, 1.2, 6],
-		[2.8, 0, 4, 6],
-		[0, 0, 1.3, 0, 2.5, 3.6, 1.5, 3.6],
-		[2.7, 0, 4, 0, 2.5, 3.6, 1.5, 3.6],
-	],
-};
-function inQuad(q: number[], x: number, y: number): boolean {
-	let sign = 0;
-	for (let i = 0; i < 8; i += 2) {
-		const [ax, ay, bx, by] = [q[i], q[i + 1], q[(i + 2) % 8], q[(i + 3) % 8]] as [number, number, number, number];
-		const s = Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));
-		if (s && sign && s !== sign) return false;
-		sign ||= s;
-	}
-	return true;
-}
-const inShape = (s: number[], x: number, y: number) => {
-	const [x0, y0, x1, y1] = s as [number, number, number, number];
-	return s.length === 4 ? x >= x0 && y >= y0 && x <= x1 && y <= y1 : inQuad(s, x, y);
-};
-/** Whether (x, y) is on a word's letters: its top left at (0, 0), each cell cw by ch, the gap between them. */
-function onWord(word: string, x: number, y: number, cw: number, ch: number, gap: number): boolean {
-	const i = Math.floor(x / (cw + gap));
-	const letter = LETTERS[word[i] ?? ""];
-	if (!letter || i < 0) return false;
-	const lx = ((x - i * (cw + gap)) / cw) * 4;
-	const ly = (y / ch) * 6;
-	return letter.some((s) => inShape(s, lx, ly));
-}
 
 /** Wire mesh: n lines across and down the picture, nothing between them. */
 const wires = (n: number, c: RGB, thick: number) => {
@@ -273,6 +250,8 @@ const PICS: Record<string, Pic> = {
 	TarumaWallBlue: plain([124, 142, 156], 1, 0.07),
 	TarumaWallWhite: plain([226, 224, 216], 11, 0.05),
 	TarumaWallDark: plain([74, 82, 90], 21, 0.07),
+	// (the lounge's plastered walls: a plain mid grey, as in the onboards)
+	TarumaWallGrey: plain([122, 126, 128], 23, 0.07),
 	TarumaConcrete: plain([158, 152, 140], 31, 0.12),
 	TarumaSlab: plain([186, 182, 172], 35, 0.1),
 	TarumaBrick: picture(256, 256, (u, v) => {
@@ -290,9 +269,15 @@ const PICS: Record<string, Pic> = {
 	}),
 	TarumaRoof: corrugated([112, 108, 102], 61, 12, 0.16),
 	TarumaRoofLight: corrugated([196, 192, 182], 63, 12, 0.08),
+	// (old fibre cement weathered grey: the lounge's own roof, darker than its veranda's, as from above)
+	TarumaRoofGrey: corrugated([150, 148, 142], 69, 12, 0.12),
+	// (the pit roofs' trapezoidal sheets, fibre cement, a light grey beige: their ribs are in the model)
+	TarumaRoofSheet: plain([178, 174, 162], 67, 0.12),
 	TarumaDoor: corrugated([128, 136, 142], 65, 18, 0.06),
 	TarumaPost: plain([88, 100, 110], 71, 0.06),
 	TarumaSteel: plain([132, 136, 138], 73, 0.08),
+	// (the pit roofs' posts and beams, painted dark grey)
+	TarumaSteelDark: plain([64, 68, 72], 79, 0.08),
 	TarumaWood: plain([104, 88, 72], 75, 0.16),
 	TarumaTiles: picture(256, 256, (u, v) => {
 		const s = (0.72 + 0.36 * Math.abs(Math.sin(u * 8 * Math.PI))) * ((v * 8) % 1 < 0.1 ? 0.7 : 1) * (1 + 0.14 * grain(u, v, 85));
@@ -309,16 +294,54 @@ const PICS: Record<string, Pic> = {
 		const s = 1 + 0.25 * (1 - v) + 0.1 * noise(u, v, 4, 91);
 		return [62 * s, 74 * s, 84 * s];
 	}),
+	// (the tower's windows: glass, a little blue and dim, seen through; their aluminium frames; its rooms' plaster; a ceiling lamp's diffuser, which the
+	// track's Custom Shaders Patch config lights at night)
+	TarumaGlass: {
+		...picture(64, 64, (u, v): RGBA => {
+			const s = 1 + 0.05 * noise(u, v, 2, 93);
+			return [70 * s, 86 * s, 96 * s, 92];
+		}),
+		blend: true,
+	},
+	TarumaFrame: plain([196, 198, 196], 97, 0.05),
+	TarumaPlaster: plain([214, 208, 194], 99, 0.08),
+	TarumaLamp: plain([246, 242, 230], 101, 0.01),
 	TarumaWire: wires(10, [132, 134, 132], 0.035),
 	TarumaNeedles: needles(),
-	// (a banner, 6 m by 1.2 m: navy, its orange corners, its words)
-	TarumaBanner: picture(1024, 205, (_u, _v, x, y) => {
+	// (a banner, 6 m by 1.2 m: navy, its orange corners, its words laid over it: BANNER_WORDS)
+	TarumaBanner: overlaid(BANNER_WORDS, 1024, 205, (_u, _v, x, y) => {
 		const s = 1 + 0.03 * grain(x / 1024, y / 205, 95);
 		const orange: RGB = [226 * s, 84 * s, 40 * s];
-		if (onWord("TECHSPEED", x - 190, y - 26, 62, 92, 12) || onWord("TARUMÃ", x - 400, y - 150, 30, 38, 6)) return [236 * s, 236 * s, 238 * s];
 		if (x < 120 - y * 0.35 && x > 14 && y > 18 + x * 0.6) return orange;
 		if (x > 700 + (205 - y) * 2.6 && y > 130) return orange;
 		return [30 * s, 38 * s, 56 * s];
+	}),
+	// (the ambulance: a white van, its sides lettered, its bumpers and tyres black)
+	TarumaVan: plain([236, 236, 232], 103, 0.02),
+	TarumaVanSide: overlaid(AMBULANCE_WORDS, 512, 256, (_u, _v, x, y) => {
+		const s = 1 + 0.02 * grain(x / 512, y / 256, 103);
+		return [236 * s, 236 * s, 232 * s];
+	}),
+	TarumaRubber: plain([34, 34, 36], 107, 0.08),
+	// (its seats, its cab's lining, its indicators)
+	TarumaSeat: plain([58, 60, 64], 113, 0.1),
+	TarumaCabin: plain([128, 130, 132], 115, 0.04),
+	TarumaAmber: plain([236, 146, 36], 119, 0.03),
+	// (its wheels' black steel rims; its back doors' windows, tinted dark)
+	TarumaRim: plain([54, 56, 58], 121, 0.06),
+	TarumaTint: plain([26, 30, 34], 123, 0.03),
+	// (the water tower's tank: pale green; the drums by the pit wall: blue plastic)
+	TarumaTank: plain([164, 204, 190], 109, 0.08),
+	TarumaBlue: plain([34, 104, 186], 111, 0.05),
+	// (the podium: black, its numbers white; its backdrop black, Techspeed's brand over it)
+	TarumaPodium: plain([30, 31, 34], 125, 0.06),
+	TarumaPodiumNumbers: overlaid(PODIUM_NUMBERS, 640, 128, (_u, _v, x, y) => {
+		const s = 1 + 0.06 * grain(x / 640, y / 128, 125);
+		return [30 * s, 31 * s, 34 * s];
+	}),
+	TarumaBackdrop: overlaid(BACKDROP_WORDS, 1024, 492, (_u, _v, x, y) => {
+		const s = 1 + 0.03 * grain(x / 1024, y / 492, 127);
+		return [20 * s, 20 * s, 22 * s];
 	}),
 };
 
@@ -368,29 +391,231 @@ function wallsUnder(m: Model, material: string, x0: number, x1: number, z0: numb
 	if (!open.includes("x")) side(x0, false);
 }
 
-/** A gabled house's walls from y up into its roof, and its roof: half as long and deep, its eaves (the roof's edges, over out of the walls) and its ridge. */
-function gable(m: Model, wall: string, x: number, z: number, y: number, eave: number, ridge: number, over: number) {
-	const front = underOf(0, z + over, ridge, eave);
-	const back = underOf(-z - over, 0, eave, ridge);
-	wallsUnder(m, wall, -x, x, 0, z, y, front, 3, "z");
-	wallsUnder(m, wall, -x, x, -z, 0, y, back, 3, "Z");
-	slope(m, "TarumaRoofLight", -x - over, x + over, 0, z + over, ridge, eave);
-	slope(m, "TarumaRoofLight", -x - over, x + over, -z - over, 0, eave, ridge);
+// ---- windows you see into ------------------------------------------------------------------------------------------
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** A flat quad facing want (its corners turned round if they face away), its UVs the world's metres over tile along its plane. */
+function quad(p: Part, pts: V3[], want: V3, tile = 2) {
+	const [a, , c, d] = pts as [V3, V3, V3, V3];
+	const q = dot(cross(sub(c, a), sub(d, a)), want) < 0 ? pts.toReversed() : pts;
+	const flat = Math.abs(want[1]) > 0.7;
+	const u: V3 = flat ? [1, 0, 0] : unit(cross([0, 1, 0], want));
+	const v: V3 = flat ? [0, 0, 1] : [0, 1, 0];
+	face(
+		p,
+		q,
+		q.map((k): V2 => [dot(k, u) / tile, -dot(k, v) / tile]),
+	);
 }
 
-// the race direction's tower: two storeys of blue grey plaster, its upper windows on three sides, a roof slab over it
+/** A side of a box round the origin (x and z its half sizes, as the walls' Z, z, X and x name them): its corner on its left seen from outside, along it,
+ * out of it, its length. */
+type Side = "Z" | "X" | "z" | "x";
+function sideOf(s: Side, x: number, z: number): { a: V3; along: V3; n: V3; L: number } {
+	if (s === "Z") return { a: [-x, 0, z], along: [1, 0, 0], n: [0, 0, 1], L: 2 * x };
+	if (s === "X") return { a: [x, 0, z], along: [0, 0, -1], n: [1, 0, 0], L: 2 * z };
+	if (s === "z") return { a: [x, 0, -z], along: [-1, 0, 0], n: [0, 0, -1], L: 2 * x };
+	return { a: [-x, 0, -z], along: [0, 0, 1], n: [-1, 0, 0], L: 2 * z };
+}
+/** A point on a side: s along it, at height h, o out of its outer face (in: less than 0). */
+const onSide = (sd: ReturnType<typeof sideOf>, s: number, h: number, o = 0): V3 => [
+	sd.a[0] + sd.along[0] * s + sd.n[0] * o,
+	h,
+	sd.a[2] + sd.along[2] * s + sd.n[2] * o,
+];
+
+/** A hole in a wall: from s0 to s1 along its side, from its sill h0 to its head h1. */
+type Hole = [number, number, number, number];
+/** a window's frame, its side; the walls' thickness where they have windows */
+const FRAME = 0.06;
+const WALL = 0.15;
+
+/** Walls round a box from y0 to y1, holes in them: outside of the material out, inside (WALL in) of inside, the holes' reveals between. */
+function holedWalls(m: Model, out: string, inside: string, x: number, z: number, y0: number, y1: number, holes: Partial<Record<Side, Hole[]>>) {
+	const [po, pi] = [part(m, out), part(m, inside)];
+	for (const s of ["Z", "X", "z", "x"] as Side[]) {
+		const sd = sideOf(s, x, z);
+		const hs = holes[s] ?? [];
+		for (const [s0, s1, h0, h1] of hs) {
+			const at = (a: number, h: number, o: number) => onSide(sd, a, h, o);
+			quad(po, [at(s0, h0, 0), at(s1, h0, 0), at(s1, h0, -WALL), at(s0, h0, -WALL)], [0, 1, 0], 1);
+			quad(po, [at(s0, h1, 0), at(s1, h1, 0), at(s1, h1, -WALL), at(s0, h1, -WALL)], [0, -1, 0], 1);
+			quad(po, [at(s0, h0, 0), at(s0, h1, 0), at(s0, h1, -WALL), at(s0, h0, -WALL)], sd.along, 1);
+			quad(po, [at(s1, h0, 0), at(s1, h1, 0), at(s1, h1, -WALL), at(s1, h0, -WALL)], mulOf(sd.along, -1), 1);
+		}
+		const xs = [...new Set([0, sd.L, ...hs.flatMap((h) => [h[0], h[1]])])].sort((a, b) => a - b);
+		const ys = [...new Set([y0, y1, ...hs.flatMap((h) => [h[2], h[3]])])].sort((a, b) => a - b);
+		for (let i = 0; i + 1 < xs.length; i++)
+			for (let j = 0; j + 1 < ys.length; j++) {
+				const [xa, xb, ya, yb] = [xs[i] as number, xs[i + 1] as number, ys[j] as number, ys[j + 1] as number];
+				const [xm, ym] = [(xa + xb) / 2, (ya + yb) / 2];
+				if (hs.some(([s0, s1, h0, h1]) => s0 < xm && xm < s1 && h0 < ym && ym < h1)) continue;
+				const cell = (o: number): V3[] => [onSide(sd, xa, ya, o), onSide(sd, xb, ya, o), onSide(sd, xb, yb, o), onSide(sd, xa, yb, o)];
+				quad(po, cell(0), sd.n, 3);
+				quad(pi, cell(-WALL), mulOf(sd.n, -1), 3);
+			}
+	}
+}
+const mulOf = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+
+/** A bar of the frame from one point to another, FRAME square. */
+function bar(p: Part, from: V3, to: V3) {
+	const axis = unit(sub(to, from));
+	const s1 = unit(cross(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+	const s2 = cross(axis, s1);
+	const f = FRAME / 2;
+	const off = (q: V3, a: number, b: number): V3 => [0, 1, 2].map((k) => (q[k] as number) + (s1[k] as number) * a + (s2[k] as number) * b) as V3;
+	for (const [a, b, n] of [
+		[f, 0, s1],
+		[-f, 0, mulOf(s1, -1)],
+		[0, f, s2],
+		[0, -f, mulOf(s2, -1)],
+	] as [number, number, V3][]) {
+		const [c, d] = a ? [b - f, b + f] : [a - f, a + f];
+		const [e0, e1] = a ? [off(from, a, c), off(from, a, d)] : [off(from, c, b), off(from, d, b)];
+		const [e2, e3] = a ? [off(to, a, d), off(to, a, c)] : [off(to, d, b), off(to, c, b)];
+		quad(p, [e0, e1, e2, e3], n, 0.5);
+	}
+}
+
+/** A pane of glass on four points, both its faces. */
+function glass(m: Model, pts: V3[]) {
+	const p = part(m, "TarumaGlass");
+	const [a, , c, d] = pts as [V3, V3, V3, V3];
+	const n = unit(cross(sub(c, a), sub(d, a)));
+	quad(p, pts, n, 1);
+	quad(p, pts, mulOf(n, -1), 1);
+}
+
+/** A window in a hole of a side: its frame round it, bars down it between its bays (at s), a transom across (at h); over the transom, when top is given
+ * (its height, and how far each bay's top light is open, degrees), each bay's top light, hinged at the hole's top and opened out (as the tower's are). */
+function windowIn(m: Model, sd: ReturnType<typeof sideOf>, hole: Hole, bars: number[], top?: [number, number[]]) {
+	const [s0, s1, h0, h1] = hole;
+	const fr = part(m, "TarumaFrame");
+	// (the frame and its glass a little in from the wall's face, so its reveal shows round it)
+	const IN = -0.05;
+	const at = (s: number, h: number, o = IN) => onSide(sd, s, h, o);
+	const f = FRAME / 2;
+	const fixedTop = top ? h1 - top[0] : h1;
+	for (const [p, q] of [
+		[at(s0, h0), at(s1, h0)],
+		[at(s0, h1), at(s1, h1)],
+		[at(s0, h0), at(s0, h1)],
+		[at(s1, h0), at(s1, h1)],
+	] as [V3, V3][])
+		bar(fr, p, q);
+	if (top) bar(fr, at(s0, fixedTop), at(s1, fixedTop));
+	for (const s of bars) bar(fr, at(s, h0), at(s, h1));
+	const ss = [s0, ...bars, s1];
+	for (let i = 0; i + 1 < ss.length; i++) {
+		const [a, b] = [(ss[i] as number) + f, (ss[i + 1] as number) - f];
+		glass(m, [at(a, h0 + f), at(b, h0 + f), at(b, fixedTop - f), at(a, fixedTop - f)]);
+		if (!top) continue;
+		const th = top[0] - 2 * f;
+		const r = ((top[1][i] ?? 0) * Math.PI) / 180;
+		// (its top light: down from the hinge at the hole's head, its foot swung out)
+		const tl = (s: number, k: number) => at(s, h1 - f - k * th * Math.cos(r), IN + k * th * Math.sin(r));
+		const c = [tl(a, 1), tl(b, 1), tl(b, 0), tl(a, 0)];
+		if (r > 0) for (let k = 0; k < 4; k++) bar(fr, c[k] as V3, c[(k + 1) % 4] as V3);
+		const g = r > 0 ? [tl(a + f, 1 - f / th), tl(b - f, 1 - f / th), tl(b - f, f / th), tl(a + f, f / th)] : c;
+		glass(m, g);
+	}
+}
+
+/** A room inside a box's walls: its floor and ceiling, and its ceiling lamps, at lamps along x (its middle unless said; lit at night: their lights are the
+ * catalogue's, each under its lamp). */
+function room(m: Model, x: number, z: number, floor: number, ceiling: number, lamps = [0]) {
+	const [ix, iz] = [x - WALL, z - WALL];
+	const corners = (y: number): V3[] => [
+		[-ix, y, -iz],
+		[ix, y, -iz],
+		[ix, y, iz],
+		[-ix, y, iz],
+	];
+	quad(part(m, "TarumaConcrete"), corners(floor), [0, 1, 0], 2);
+	quad(part(m, "TarumaPlaster"), corners(ceiling), [0, -1, 0], 2);
+	for (const l of lamps) box(m, "TarumaLamp", [l - 0.3, ceiling - 0.08, -0.3], [l + 0.3, ceiling, 0.3], 0, "Y");
+}
+
+/** A window's hole on a side of a box (as pane() places a window): its middle along the wall (x on Z and z, z on X and x), its sill, width and height. */
+function holeAt(way: Side, x: number, z: number, mid: number, y: number, w: number, h: number): Hole {
+	const s = way === "Z" ? mid + x : way === "z" ? x - mid : way === "X" ? z - mid : mid + z;
+	return [s - w / 2, s + w / 2, y, y + h];
+}
+
+/** A gabled house with windows you see into: half as long and deep; its walls round it from y, holes in them, up into its roof, its gable ends up to its ridge, its
+ * roof; inside, a ceiling at the walls' top. Each window two panes, but for the holes left bare (a hatch). The walls' top. */
+function gableHoled(
+	m: Model,
+	wall: string,
+	x: number,
+	z: number,
+	y: number,
+	eave: number,
+	ridge: number,
+	over: number,
+	holes: Partial<Record<Side, Hole[]>>,
+	roof = "TarumaRoofLight",
+	bare: Hole[] = [],
+) {
+	const top = underOf(0, z + over, ridge, eave)(z) + INTO;
+	holedWalls(m, wall, "TarumaPlaster", x, z, y, top, holes);
+	const p = part(m, wall);
+	for (const s of [1, -1]) {
+		const X = s * x;
+		const tri: V3[] = [
+			[X, top - INTO, s * z],
+			[X, top - INTO, -s * z],
+			[X, ridge + INTO, 0],
+		];
+		face(
+			p,
+			tri,
+			tri.map((q): V2 => [q[2] / 3, -q[1] / 3]),
+		);
+	}
+	slope(m, roof, -x - over, x + over, 0, z + over, ridge, eave);
+	slope(m, roof, -x - over, x + over, -z - over, 0, eave, ridge);
+	for (const [s, hs] of Object.entries(holes) as [Side, Hole[]][])
+		for (const h of hs) if (!bare.includes(h)) windowIn(m, sideOf(s, x, z), h, [h[0] + (h[1] - h[0]) / 2]);
+	return top;
+}
+
+// the race direction's tower: two storeys of blue grey plaster, a roof slab over it. Its upper room's windows in a band round three sides, each bay's top
+// light hinged at its top and opened out (as in the March onboard's first still), the lower room's two windows and its door; glass you see the rooms
+// through, plastered, a lamp in each ceiling.
+const TOWER_OPEN: Partial<Record<Side, number[]>> = { Z: [28, 0, 35, 12], X: [0, 30, 18], x: [22, 0, 0] };
 model("race_tower", (m) => {
 	const [x, z] = [2.4, 2.1];
-	wallsUnder(m, "TarumaWallBlue", -x, x, -z, z, BELOW, underOf(-z - 0.45, z + 0.55, 5.8, 6.2), 3);
+	const upper = (s: Side): Hole => {
+		const L = sideOf(s, x, z).L;
+		return [0.35, L - 0.35, 3.75, 5.3];
+	};
+	const holes: Partial<Record<Side, Hole[]>> = {
+		Z: [upper("Z"), [0.6, 2.6, 1.2, 2.3]],
+		X: [upper("X")],
+		x: [upper("x"), [1.65, 2.95, 1.45, 2.3]],
+	};
+	holedWalls(m, "TarumaWallBlue", "TarumaPlaster", x, z, BELOW, 5.8, holes);
+	wallsUnder(m, "TarumaWallBlue", -x, x, -z, z, 5.8, underOf(-z - 0.45, z + 0.55, 5.8, 6.2), 3);
 	slope(m, "TarumaSlab", -x - 0.45, x + 0.45, -z - 0.45, z + 0.55, 5.8, 6.2, 0.18);
-	for (const s of [-1, 1]) pane(m, "Z", s * 1.12, 4.05, 2.1, 1.35, z);
-	for (const s of [-1, 1]) {
-		pane(m, "X", s * 0.95, 4.05, 1.75, 1.35, x);
-		pane(m, "x", s * 0.95, 4.05, 1.75, 1.35, -x);
+	for (const [s, hs] of Object.entries(holes) as [Side, Hole[]][]) {
+		const sd = sideOf(s, x, z);
+		const [u, ...low] = hs as [Hole, ...Hole[]];
+		const bays = (TOWER_OPEN[s] ?? []).length;
+		windowIn(
+			m,
+			sd,
+			u,
+			Array.from({ length: bays - 1 }, (_, i) => u[0] + ((u[1] - u[0]) * (i + 1)) / bays),
+			[0.75, TOWER_OPEN[s] ?? []],
+		);
+		for (const h of low) windowIn(m, sd, h, [h[0] + (h[1] - h[0]) / 2]);
 	}
-	pane(m, "Z", -0.9, 1.5, 1.5, 0.85, z);
-	pane(m, "x", 0.2, 1.5, 1.3, 0.85, -x);
 	pane(m, "X", -0.9, 0, 0.9, 2.1, x, "TarumaDoor", 2);
+	room(m, x, z, 0.02, 2.95);
+	room(m, x, z, 3.1, 5.75);
 	// (a band between the storeys)
 	box(m, "TarumaWallDark", [-x - 0.04, 2.95, -z - 0.04], [x + 0.04, 3.1, z + 0.04], 2);
 });
@@ -444,14 +669,52 @@ function standEnd(m: Model, to: 1 | -1) {
 model("grandstand_start", (m) => standEnd(m, -1));
 model("grandstand_end", (m) => standEnd(m, 1));
 
-/** A long roof of sheets on two rows of posts, low to its front: L by D. */
+/** Trapezoidal sheets sloping in z, their ribs from back to front (their ends a row of teeth along the front and the back), from x0 to x1: under, the
+ * height of their foot at z. Seen from above and from below. */
+function ribbed(m: Model, material: string, x0: number, x1: number, z0: number, z1: number, under: (z: number) => number) {
+	const p = part(m, material);
+	const [PITCH, DEEP] = [1, 0.12];
+	// (one rib across: its foot, up, its top, down)
+	const prof: V2[] = [
+		[0, 0],
+		[0.32, 0],
+		[0.44, DEEP],
+		[0.88, DEEP],
+		[1, 0],
+	];
+	const n = Math.max(1, Math.round((x1 - x0) / PITCH));
+	const w = (x1 - x0) / n;
+	const L = Math.hypot(z1 - z0, under(z1) - under(z0));
+	for (let i = 0; i < n; i++)
+		for (let k = 0; k + 1 < prof.length; k++) {
+			const [[a, ya], [b, yb]] = [prof[k] as V2, prof[k + 1] as V2];
+			const [xa, xb] = [x0 + (i + a) * w, x0 + (i + b) * w];
+			const q: V3[] = [
+				[xa, under(z1) + ya, z1],
+				[xb, under(z1) + yb, z1],
+				[xb, under(z0) + yb, z0],
+				[xa, under(z0) + ya, z0],
+			];
+			const uv: V2[] = [
+				[xa / 2, 0],
+				[xb / 2, 0],
+				[xb / 2, L / 2],
+				[xa / 2, L / 2],
+			];
+			face(p, q, uv);
+			face(p, q.toReversed(), uv.toReversed());
+		}
+}
+
+/** A long roof of sheets on two rows of posts, low to its front: L by D. Its sheets light trapezoidal fibre cement, a deep beam under their front and back edges. */
 function canopy(m: Model, L: number, D: number, low: number, high: number) {
 	const bays = Math.round(L / 3.8);
 	const under = (z: number) => high + ((low - high) * (z + D / 2)) / D;
-	slope(m, "TarumaRoof", -L / 2, L / 2, -D / 2, D / 2, high, low);
+	ribbed(m, "TarumaRoofSheet", -L / 2, L / 2, -D / 2, D / 2, under);
+	for (const z of [-D / 2 + 0.05, D / 2 - 0.05]) box(m, "TarumaSteelDark", [-L / 2, under(z) - 0.42, z - 0.05], [L / 2, under(z) - 0.005, z + 0.05], 1);
 	for (let i = 0; i <= bays; i++) {
 		const x = -L / 2 + 0.25 + ((L - 0.5) * i) / bays;
-		for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "TarumaPost", [x - 0.12, BELOW, z - 0.12], [x + 0.12, under(z) + INTO, z + 0.12], 1, "yY");
+		for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "TarumaSteelDark", [x - 0.12, BELOW, z - 0.12], [x + 0.12, under(z) + INTO, z + 0.12], 1, "yY");
 		// (a beam under the sheets, from back to front, dropping with them)
 		const [b, f] = [-D / 2 + 0.3, D / 2 - 0.3];
 		for (const s of [1, -1]) {
@@ -462,10 +725,10 @@ function canopy(m: Model, L: number, D: number, low: number, high: number) {
 				[X, under(b), b],
 				[X, under(f), f],
 			];
-			face(part(m, "TarumaPost"), s > 0 ? q : q.toReversed(), WHOLE);
+			face(part(m, "TarumaSteelDark"), s > 0 ? q : q.toReversed(), WHOLE);
 		}
 	}
-	for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "TarumaPost", [-L / 2 + 0.1, under(z) - 0.3, z - 0.06], [L / 2 - 0.1, under(z) - 0.05, z + 0.06], 1);
+	for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "TarumaSteelDark", [-L / 2 + 0.1, under(z) - 0.3, z - 0.06], [L / 2 - 0.1, under(z) - 0.05, z + 0.06], 1);
 }
 
 // the pit's roof along the pit lane: open all round
@@ -480,44 +743,183 @@ model("pit_boxes", (m) => {
 	for (let i = 0; i < 3; i++) pane(m, "Z", L / 2 - 2.1 - i * 3.8, 0, 3.4, 2.5, 1.6, "TarumaDoor", 2);
 });
 
-// the lounge: a long gabled house, dark grey, its windows; the veranda out of its front (to the track), open, where people watch
+// the lounge: a long gabled house of grey plaster under an old grey roof, its rooms seen through their windows: at its east end the bar in front (to the
+// track, under the roof's north slope: its counter out through a hatch, a roller shutter rolled up over it, stools before it) and the office behind it, then
+// the men's and the women's locker rooms (their windows high), a store at its west end; the veranda out of the middle of its front, open, its light roof on
+// posts out to the fence, where people watch at its tables; a lean-to on the house's back at its west end (as the satellite and the onboards have them)
 model("kart_lounge", (m) => {
 	const [x, z, eave] = [17.5, 4.85, 2.85];
-	gable(m, "TarumaWallDark", x, z, BELOW, eave, 4.1, 0.5);
-	for (const at of [-15, -11.5]) pane(m, "Z", at, 1.1, 1.8, 1.1, z);
-	for (const at of [-14, -8, -2, 4, 10]) pane(m, "z", at, 1.1, 1.8, 1.1, -z);
-	pane(m, "X", 0, 1.1, 1.8, 1.1, x);
-	pane(m, "x", 0, 1.1, 1.8, 1.1, -x);
-	// (the veranda: its floor, its posts up into its low roof, which leans on the house's wall under its eaves)
-	const [a, b, f] = [-5.7, 8.3, 10.6];
-	const under = underOf(z, f + 0.4, 2.76, 2.42);
-	slope(m, "TarumaRoofLight", a - 0.4, b + 0.4, z, f + 0.4, under(z), under(f + 0.4));
-	box(m, "TarumaConcrete", [a, BELOW, z], [b, 0.15, f], 2, "y");
-	for (let i = 0; i <= 5; i++) {
-		const X = a + 0.1 + ((b - a - 0.2) * i) / 5;
-		box(m, "TarumaPost", [X - 0.07, 0.1, f - 0.2], [X + 0.07, under(f - 0.2) + INTO, f - 0.06], 1, "yY");
+	const WALLS = "TarumaWallGrey";
+	const win = (way: Side, mid: number) => holeAt(way, x, z, mid, 1.1, 1.8, 1.1);
+	// (a locker room's: high, narrow)
+	const high = (way: Side, mid: number) => holeAt(way, x, z, mid, 1.85, 1.2, 0.5);
+	// (the bar's hatch, near the veranda's east end)
+	const hatch = holeAt("Z", x, z, -8.8, 1.0, 2.6, 1.05);
+	const top = gableHoled(
+		m,
+		WALLS,
+		x,
+		z,
+		BELOW,
+		eave,
+		4.1,
+		0.5,
+		{
+			Z: [win("Z", -15.4), hatch, high("Z", -1.6), high("Z", 6.6), win("Z", 15)],
+			z: [win("z", -14), win("z", -9.5), high("z", -4), high("z", 0), high("z", 4), high("z", 8), win("z", 14)],
+			X: [win("X", 1.8)],
+			x: [win("x", 3.4)],
+		},
+		"TarumaRoofGrey",
+		[hatch],
+	);
+	const ceiling = top - INTO - 0.05;
+	room(m, x, z, 0.02, ceiling, [-14, -7, 0, 7, 14]);
+	// (its doors: the bar's, the locker rooms', the store's to the yard, at its west end; the office's at its east end)
+	for (const X of [-12.6, -4.4, 4, 12.6]) pane(m, "Z", X, 0, 0.9, 2.1, z, "TarumaDoor", 2);
+	pane(m, "X", -2.4, 0, 0.9, 2.1, x, "TarumaDoor", 2);
+	pane(m, "x", -2.4, 0, 0.9, 2.1, -x, "TarumaDoor", 2);
+	// (inside: the walls between its rooms, the bar's to the office along the house, a door through it; the locker rooms' lockers along their back walls, a
+	// bench before them; the office's desk and cabinet)
+	const [ix, iz] = [x - WALL, z - WALL];
+	for (const X of [-6.5, 2, 10.4]) box(m, "TarumaPlaster", [X - 0.05, 0.02, -iz], [X + 0.05, ceiling, iz], 2);
+	const bz = 0.6;
+	box(m, "TarumaPlaster", [-ix, 0.02, bz - 0.05], [-6.55, ceiling, bz + 0.05], 2);
+	pane(m, "Z", -7.6, 0, 0.8, 2.0, bz + 0.05, "TarumaDoor", 2);
+	pane(m, "z", -7.6, 0, 0.8, 2.0, bz - 0.05, "TarumaDoor", 2);
+	for (const [a, b] of [
+		[-6.2, -0.6],
+		[2.4, 9.6],
+	] as V2[]) {
+		box(m, "TarumaSteel", [a, 0.02, -iz], [b, 1.85, -iz + 0.45], 0.5, "z");
+		box(m, "TarumaWood", [a + 0.3, 0.02, -iz + 1.4], [b - 0.3, 0.45, -iz + 1.75], 1);
+	}
+	box(m, "TarumaWood", [-15.8, 0.72, -3.4], [-14, 0.77, -2.6], 1);
+	box(m, "TarumaSteelDark", [-15.7, 0.02, -3.3], [-15.6, 0.72, -2.7], 1);
+	box(m, "TarumaSteelDark", [-14.2, 0.02, -3.3], [-14.1, 0.72, -2.7], 1);
+	box(m, "TarumaSteel", [-ix, 0.02, -1.4], [-ix + 0.5, 1.3, -0.4], 0.5, "x");
+
+	// (the bar: its lamp; the counter through the hatch, its top out over the sill, the shutter's box over it outside; two fridges, the drinks' red one, along
+	// the wall to the office, shelves of bottles beside them; a dark board of its prices by its east window; stools before the hatch, outside)
+	box(m, "TarumaLamp", [-12.7, ceiling - 0.08, 2.4], [-12.1, ceiling, 3.0], 0, "Y");
+	const [h0, h1] = [hatch[0] - x, hatch[1] - x];
+	box(m, "TarumaWood", [h0 - 0.05, 1.0, z - 0.6], [h1 + 0.05, 1.06, z + 0.35], 1);
+	box(m, "TarumaWallWhite", [h0, 0.02, z - 0.6], [h1, 1.0, z - WALL], 1, "y");
+	box(m, "TarumaDoor", [h0 - 0.05, 2.05, z], [h1 + 0.05, 2.3, z + 0.18], 1);
+	box(m, "TarumaWallWhite", [-16.6, 0.02, bz + 0.05], [-15.8, 1.85, bz + 0.75], 1, "y");
+	box(m, "TarumaRed", [-15.6, 0.02, bz + 0.05], [-14.8, 1.85, bz + 0.75], 1, "y");
+	pane(m, "Z", -15.2, 0.25, 0.6, 1.45, bz + 0.75, "TarumaGlass", 1);
+	for (const y of [1.35, 1.75]) {
+		box(m, "TarumaWood", [-14.4, y, bz + 0.05], [-10.2, y + 0.04, bz + 0.33], 1);
+		for (let k = 0; k < 14; k++) {
+			const X = -14.25 + k * 0.29;
+			const c = ["TarumaGreen", "TarumaAmber", "TarumaRed", "TarumaTint"][k % 4] as string;
+			box(m, c, [X - 0.04, y + 0.04, bz + 0.15], [X + 0.04, y + 0.32, bz + 0.23], 0, "y");
+		}
+	}
+	pane(m, "X", 1.6, 1.2, 0.75, 0.85, -ix, "TarumaTint", 1);
+	for (const X of [h0 + 0.5, (h0 + h1) / 2, h1 - 0.5]) {
+		round(m, "TarumaSteelDark", [X, -0.1, z + 0.75], [X, 0.72, z + 0.75], 0.03, 0.03, 6, false);
+		round(m, "TarumaSeat", [X, 0.72, z + 0.75], [X, 0.77, z + 0.75], 0.18, 0.18, 10);
+	}
+
+	// (the veranda: its floor, its posts up into its low roof, which leans on the house's wall under its eaves; along the middle of the house, its eave out to
+	// the fence before it: the fence runs straight across the yard where the house is turned, so the veranda is deeper to the west, its eave at z = edge(x))
+	const [a, b] = [-6.3, 9.4];
+	const bx0 = b + 0.4;
+	const edge = (X: number) => 9.38 + 0.0996 * (X + 6.25);
+	const under = underOf(z, edge(b + 0.4), 2.76, 2.42);
+	{
+		const p = part(m, "TarumaRoofLight");
+		const t = 0.08;
+		const [x0, x1] = [a - 0.4, b + 0.4];
+		const at = (X: number, front: boolean, over: number): V3 => {
+			const Z = front ? edge(X) : z;
+			return [X, under(Z) + over, Z];
+		};
+		const L = Math.hypot(edge(x1) - z, under(edge(x1)) - under(z));
+		const uv = WHOLE.map(([u, v]): V2 => [(u * (x1 - x0)) / 2, (v * L) / 2]);
+		const quad4 = (...c: [number, boolean, number][]) =>
+			face(
+				p,
+				c.map((q) => at(...q)),
+				uv,
+			);
+		quad4([x0, true, t], [x1, true, t], [x1, false, t], [x0, false, t]);
+		quad4([x0, false, 0], [x1, false, 0], [x1, true, 0], [x0, true, 0]);
+		quad4([x0, true, 0], [x1, true, 0], [x1, true, t], [x0, true, t]);
+		quad4([x1, true, 0], [x1, false, 0], [x1, false, t], [x1, true, t]);
+		quad4([x0, false, 0], [x0, true, 0], [x0, true, t], [x0, false, t]);
+	}
+	{
+		const p = part(m, "TarumaConcrete");
+		const plan: V2[] = [
+			[a, z],
+			[bx0, z],
+			[bx0, edge(bx0) - 0.05],
+			[a, edge(a) - 0.05],
+		];
+		faceOut(
+			p,
+			plan.map(([X, Z]): V3 => [X, 0.15, Z]),
+			plan.map(([X, Z]): V2 => [X / 2, Z / 2]),
+			[0, 1, 0],
+		);
+		plan.forEach(([X, Z], i) => {
+			const [X1, Z1] = plan[(i + 1) % plan.length] as V2;
+			const s = Math.hypot(X1 - X, Z1 - Z) / 2;
+			faceOut(
+				p,
+				[
+					[X, BELOW, Z],
+					[X1, BELOW, Z1],
+					[X1, 0.15, Z1],
+					[X, 0.15, Z],
+				],
+				[
+					[0, BELOW / 2],
+					[s, BELOW / 2],
+					[s, 0.075],
+					[0, 0.075],
+				],
+				[(Z1 - Z) * 1, 0, -(X1 - X)],
+			);
+		});
+	}
+	for (let i = 0; i <= 6; i++) {
+		const X = a + 0.1 + ((b - a - 0.2) * i) / 6;
+		const f = edge(X) - 0.25;
+		box(m, "TarumaPost", [X - 0.07, 0.1, f - 0.14], [X + 0.07, under(f - 0.14) + INTO, f], 1, "yY");
 	}
 	for (let i = 0; i < 4; i++) {
 		// (a table and its benches)
-		const X = a + 1.8 + i * 3.4;
-		box(m, "TarumaWood", [X - 0.8, 0.82, 7.6], [X + 0.8, 0.88, 8.4], 1);
-		box(m, "TarumaWood", [X - 0.06, 0.15, 7.9], [X + 0.06, 0.82, 8.1], 1, "yY");
-		for (const Z of [7, 8.75]) {
+		const X = a + 1.9 + i * 3.6;
+		box(m, "TarumaWood", [X - 0.8, 0.82, 6.2], [X + 0.8, 0.88, 7], 1);
+		box(m, "TarumaWood", [X - 0.06, 0.15, 6.5], [X + 0.06, 0.82, 6.7], 1, "yY");
+		for (const Z of [5.6, 7.35]) {
 			box(m, "TarumaWood", [X - 0.8, 0.5, Z], [X + 0.8, 0.56, Z + 0.3], 1);
 			for (const s of [-0.55, 0.55]) box(m, "TarumaWood", [X + s - 0.04, 0.15, Z + 0.1], [X + s + 0.04, 0.5, Z + 0.2], 1, "yY");
 		}
 	}
+
+	// (the lean-to on the house's back at its west end: grey walls, a light roof, a door)
+	const lu = underOf(-z - 1.95, -z, 2.3, 2.55);
+	wallsUnder(m, WALLS, 13.5, x, -z - 1.95, -z, BELOW, lu, 2, "Z");
+	slope(m, "TarumaRoofLight", 13.35, x + 0.15, -z - 2.2, -z, lu(-z - 2.2), lu(-z));
+	pane(m, "z", 15.5, 0, 0.9, 2.0, -z - 1.95, "TarumaDoor", 2);
 });
 
 // a white gabled shed over a brick foot, windows along it
 model("shed_gable", (m) => {
 	const [x, z, eave] = [8.65, 4.85, 3.35];
-	box(m, "TarumaBrick", [-x, BELOW, -z], [x, 1, z], 1, "yY");
-	gable(m, "TarumaWallWhite", x, z, 1, eave, 4.5, 0.35);
-	for (const at of [-6, -2, 2, 6]) {
-		pane(m, "Z", at, 1.5, 1.6, 1.1, z);
-		pane(m, "z", at, 1.5, 1.6, 1.1, -z);
-	}
+	// (its brick foot a centimetre out over its white walls, which go down with it, so the room inside is walled all the way down)
+	box(m, "TarumaBrick", [-x - 0.01, BELOW, -z - 0.01], [x + 0.01, 1, z + 0.01], 1, "yY");
+	const win = (way: Side, mid: number) => holeAt(way, x, z, mid, 1.5, 1.6, 1.1);
+	const top = gableHoled(m, "TarumaWallWhite", x, z, BELOW, eave, 4.5, 0.35, {
+		Z: [-6, -2, 2, 6].map((a) => win("Z", a)),
+		z: [-6, -2, 2, 6].map((a) => win("z", a)),
+	});
+	room(m, x, z, 0.02, top - INTO - 0.05, [-5, 0, 5]);
 	pane(m, "X", 0, 0, 3.2, 2.8, x, "TarumaDoor", 2);
 });
 
@@ -538,10 +940,13 @@ model("shed_open", (m) => {
 // the white kiosk by the fence
 model("kiosk", (m) => {
 	const [x, z] = [1.2, 1];
-	box(m, "TarumaWallWhite", [-x, BELOW, -z], [x, 2.5, z], 2, "yY");
+	// (its window glass you see into it through, a lamp in its ceiling)
+	const win = holeAt("Z", x, z, 0.65, 1.3, 0.6, 0.7);
+	holedWalls(m, "TarumaWallWhite", "TarumaPlaster", x, z, BELOW, 2.5, { Z: [win] });
+	windowIn(m, sideOf("Z", x, z), win, []);
+	room(m, x, z, 0.02, 2.48);
 	box(m, "TarumaSlab", [-x - 0.15, 2.5, -z - 0.15], [x + 0.15, 2.62, z + 0.15], 2);
 	pane(m, "Z", -0.45, 0, 0.8, 2, z, "TarumaDoor", 2);
-	pane(m, "Z", 0.65, 1.5, 0.5, 0.5, z);
 	pane(m, "x", 0, 1.1, 0.55, 0.9, -x, "TarumaRed", 1);
 });
 
@@ -572,29 +977,37 @@ model("gazebo", (m) => {
 	box(m, "TarumaSlab", [-w - 0.2, BELOW, -w - 0.2], [w + 0.2, 0.08, w + 0.2], 2, "y");
 });
 
-// the water tower: a green tank on a frame of steel
+// the water tower: a pale green tank on a lattice of steel, its legs banded red and white, each bay crossed on its four sides
 model("water_tower", (m) => {
-	const [w, h] = [1.3, 6.4];
-	for (const sx of [-1, 1]) for (const sz of [-1, 1]) round(m, "TarumaSteel", [sx * w, BELOW, sz * w], [sx * w * 0.85, h, sz * w * 0.85], 0.09, 0.08, 6);
-	for (const y of [2.1, 4.2, 6.3]) {
-		const k = w * (1 - (0.15 * y) / h);
-		for (const s of [-k, k]) {
-			round(m, "TarumaSteel", [-k, y, s], [k, y, s], 0.05, 0.05, 5, false);
-			round(m, "TarumaSteel", [s, y, -k], [s, y, k], 0.05, 0.05, 5, false);
+	const [w, h, bays] = [1.3, 6.4, 6];
+	/** the legs' half spread at y: narrowing up */
+	const at = (y: number) => w * (1 - (0.15 * (y - BELOW)) / (h - BELOW));
+	const level = (i: number) => (i ? (h * i) / bays : BELOW);
+	for (let i = 0; i < bays; i++) {
+		const [y0, y1] = [level(i), level(i + 1)];
+		const [k0, k1] = [at(y0), at(y1)];
+		const band = i % 2 ? "TarumaWallWhite" : "TarumaRed";
+		for (const sx of [-1, 1]) for (const sz of [-1, 1]) round(m, band, [sx * k0, y0, sz * k0], [sx * k1, y1, sz * k1], 0.09, 0.09, 6, false);
+		// (a ring of rails at the bay's top, and its four sides crossed)
+		const yb = Math.max(y0, 0.2);
+		const kb = at(yb);
+		for (const s of [-1, 1]) {
+			round(m, "TarumaRed", [-k1, y1, s * k1], [k1, y1, s * k1], 0.04, 0.04, 5, false);
+			round(m, "TarumaRed", [s * k1, y1, -k1], [s * k1, y1, k1], 0.04, 0.04, 5, false);
+			for (const t of [-1, 1]) {
+				round(m, "TarumaRed", [-t * kb, yb, s * kb], [t * k1, y1, s * k1], 0.03, 0.03, 4, false);
+				round(m, "TarumaRed", [s * kb, yb, -t * kb], [s * k1, y1, t * k1], 0.03, 0.03, 4, false);
+			}
 		}
 	}
-	for (const s of [-1, 1]) {
-		round(m, "TarumaSteel", [-w, 0.2, s * w], [w * 0.95, 2.1, s * w * 0.95], 0.035, 0.035, 4, false);
-		round(m, "TarumaSteel", [s * w * 0.95, 2.1, -w * 0.95], [s * w * 0.9, 4.2, w * 0.9], 0.035, 0.035, 4, false);
-	}
 	box(m, "TarumaSteel", [-1.4, h, -1.4], [1.4, h + 0.12, 1.4], 1);
-	round(m, "TarumaGreen", [0, h + 0.12, 0], [0, h + 2.2, 0], 1.25, 1.2, 14, false);
-	round(m, "TarumaGreen", [0, h + 2.2, 0], [0, h + 2.6, 0], 1.2, 0.35, 14);
+	round(m, "TarumaTank", [0, h + 0.12, 0], [0, h + 2.2, 0], 1.25, 1.2, 14, false);
+	round(m, "TarumaTank", [0, h + 2.2, 0], [0, h + 2.6, 0], 1.2, 0.35, 14);
 });
 
 /** A panel of the pit's low wall, L long. */
 function wallPanel(m: Model, L: number) {
-	box(m, "TarumaWallBlue", [-L / 2, BELOW, -0.1], [L / 2, 1.5, 0.1], 2, "yY");
+	box(m, "TarumaWallDark", [-L / 2, BELOW, -0.1], [L / 2, 1.5, 0.1], 2, "yY");
 	box(m, "TarumaSlab", [-L / 2, 1.5, -0.14], [L / 2, 1.58, 0.14], 2);
 }
 model("wall_low", (m) => wallPanel(m, 3));
@@ -636,7 +1049,9 @@ model("fence_bent", (m) => {
 		face(p, side(x1).toReversed(), WHOLE);
 		face(p, side(x0), WHOLE);
 	}
+	// (the mesh both ways round, the games drawing a face from its front only: seen from inside the track as from outside)
 	rect(part(m, "TarumaWire"), [-L / 2, 0.02, 0], [L, 0, 0], [0, 2.1, 0], 0.9);
+	rect(part(m, "TarumaWire"), [L / 2, 0.02, 0], [-L, 0, 0], [0, 2.1, 0], 0.9);
 	for (const [y, z] of [
 		[2.36, 0.15],
 		[2.5, 0.26],
@@ -661,6 +1076,840 @@ model("drum", (m) => {
 	round(m, "TarumaRed", [0, 0.58, 0], [0, 0.88, 0], 0.29, 0.28, 14);
 });
 
+// a blue plastic drum, a black bag over its top, as the pit has by its wall
+model("drum_blue", (m) => {
+	round(m, "TarumaBlue", [0, 0, 0], [0, 0.44, 0], 0.28, 0.3, 14, false);
+	round(m, "TarumaBlue", [0, 0.44, 0], [0, 0.86, 0], 0.3, 0.28, 14);
+	round(m, "TarumaRubber", [0, 0.8, 0], [0, 0.9, 0], 0.31, 0.24, 14);
+});
+
+// the podium in the yard at the lounge's west end, where the drivers have their photos and their trophies: five places side by side, the first in the middle
+// and highest, the second and third either side of it, the fourth and fifth at the ends; black, each place's number on its front (+z)
+const PODIUM: [number, number][] = [
+	[4, 0.3],
+	[2, 0.55],
+	[1, 0.75],
+	[3, 0.45],
+	[5, 0.2],
+];
+model("podium", (m) => {
+	const [w, d] = [1, 0.9];
+	PODIUM.forEach(([, h], i) => {
+		const x0 = -2.5 + i * w;
+		box(m, "TarumaPodium", [x0, BELOW / 4, -d / 2], [x0 + w, h, d / 2], 1, "y");
+		// (its number on its front, a square of the cell its place has in the picture, as high as its front lets it be)
+		const s = Math.min(0.32, h - 0.06);
+		const y = h - 0.03 - s;
+		const c = i / PODIUM.length;
+		face(
+			part(m, "TarumaPodiumNumbers"),
+			[
+				[x0 + (w - s) / 2, y, d / 2 + 0.004],
+				[x0 + (w + s) / 2, y, d / 2 + 0.004],
+				[x0 + (w + s) / 2, y + s, d / 2 + 0.004],
+				[x0 + (w - s) / 2, y + s, d / 2 + 0.004],
+			],
+			WHOLE.map(([u, v]): V2 => [c + u / PODIUM.length, v]),
+		);
+	});
+});
+
+// its backdrop, on the fence behind it: a black banner 5 by 2.4 m on a frame of dark steel, Techspeed's brand over its front (+z), its back black (as
+// the track sees it)
+model("podium_backdrop", (m) => {
+	const [L, y0, y1] = [5, 0.2, 2.6];
+	rect(part(m, "TarumaBackdrop"), [-L / 2, y0, 0.02], [L, 0, 0], [0, y1 - y0, 0], 0);
+	rect(part(m, "TarumaPodium"), [L / 2, y0, -0.02], [-L, 0, 0], [0, y1 - y0, 0], 2);
+	for (const X of [-L / 2 - 0.05, 0, L / 2 + 0.05]) box(m, "TarumaSteelDark", [X - 0.04, BELOW, -0.1], [X + 0.04, y1 + 0.05, -0.02], 1, "yY");
+	for (const y of [y0 - 0.05, y1]) box(m, "TarumaSteelDark", [-L / 2 - 0.09, y, -0.1], [L / 2 + 0.09, y + 0.05, -0.02], 1, "xX");
+});
+
+/** A flat polygon facing out (its corners turned round when they face the other way), its corners that come together dropped; uv: each corner's (else its
+ * x + z, y, for a plain colour). */
+function faceOut(p: Part, pts: V3[], uv: V2[] | undefined, out: V3) {
+	const keep = pts.map((_, i) => i).filter((i) => Math.hypot(...sub(pts[i] as V3, pts[(i + 1) % pts.length] as V3)) > 1e-5);
+	if (keep.length < 3) return;
+	const q = keep.map((i) => pts[i] as V3);
+	const w = uv ? keep.map((i) => uv[i] as V2) : q.map(([x, y, z]): V2 => [x + z, y]);
+	// (its normal of all its corners, Newell's)
+	const n = q.reduce(
+		(s, a, i) => {
+			const b = q[(i + 1) % q.length] as V3;
+			return [s[0] + (a[1] - b[1]) * (a[2] + b[2]), s[1] + (a[2] - b[2]) * (a[0] + b[0]), s[2] + (a[0] - b[0]) * (a[1] + b[1])] as V3;
+		},
+		[0, 0, 0] as V3,
+	);
+	if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) face(p, q, w);
+	else face(p, q.toReversed(), w.toReversed());
+}
+
+// the ambulance parked by the pit's way out, as the onboards show it: a small white van of a Fiat Doblò Cargo's lines, 4.28 by 1.72 m, its nose to +z; the
+// star of life and AMBULÂNCIA on its sides, the word on its back and turned round on its hood (to be read in a mirror), a red light bar over its windscreen.
+// Its body one smooth skin, lofted from section to section (each a box rounded at its corners, its sides leaning in over its belt), its normals shared from
+// face to face so that it is lit round, not in facets; its nose rounded seen from above and from its side, its back's corners rounded; its bumpers black, of its
+// skin, round its corners to its wheels' arches. Near: its wheels in their arches, its doors' seams, handles and the sliding door's rail, its mirrors, wipers and
+// plates, its cab seen through its glass (seats, a dash, a steering wheel, a wall behind them); far (its parts "_far", drawn from 45 m as the catalogue's lods
+// say): its skin of fewer sections, its cab a grey block, of the same materials, so that each game swaps the one for the other.
+
+/** Its axles' z, its wheels' radius, its arches' radius, its belt (its windows' foot), its nose and tail. */
+const VAN = { axles: [1.36, -1.22], wheel: 0.3, arch: 0.37, belt: 1.12, nose: 2.14, tail: -2.14 };
+/** its side's lines from its nose to its tail, [z, y or x]: its top in the middle (its bumper's face, its nose, hood, windscreen, roof and back), its foot, its
+ * half width, its sides' lean in over its belt, its top corners' radius */
+const VAN_TOP: V2[] = [
+	[2.14, 0.55],
+	[2.135, 0.6],
+	[2.125, 0.645],
+	[2.11, 0.69],
+	[2.09, 0.74],
+	[2.065, 0.79],
+	[2.035, 0.84],
+	[2.0, 0.88],
+	[1.96, 0.91],
+	[1.91, 0.935],
+	[1.85, 0.955],
+	[1.6, 1.025],
+	[1.36, 1.1],
+	[1.33, 1.115],
+	[0.47, 1.715],
+	[0.42, 1.75],
+	[0.36, 1.778],
+	[0.28, 1.798],
+	[0.18, 1.812],
+	[0.0, 1.82],
+	[-1.9, 1.82],
+	[-2.0, 1.812],
+	[-2.06, 1.795],
+	[-2.1, 1.77],
+	[-2.125, 1.74],
+	[-2.14, 1.7],
+];
+const VAN_FOOT: V2[] = [
+	[2.14, 0.32],
+	[2.13, 0.285],
+	[2.1, 0.262],
+	[2.05, 0.252],
+	[1.9, 0.25],
+	[1.73, 0.26],
+	[0.99, 0.3],
+	[-2.0, 0.31],
+	[-2.07, 0.33],
+	[-2.115, 0.36],
+	[-2.14, 0.4],
+];
+const VAN_WIDE: V2[] = [
+	[2.14, 0.56],
+	[2.135, 0.62],
+	[2.125, 0.67],
+	[2.11, 0.715],
+	[2.09, 0.75],
+	[2.065, 0.78],
+	[2.035, 0.805],
+	[2.0, 0.823],
+	[1.96, 0.837],
+	[1.91, 0.848],
+	[1.85, 0.855],
+	[1.6, 0.861],
+	[-2.0, 0.861],
+	[-2.06, 0.856],
+	[-2.1, 0.845],
+	[-2.125, 0.825],
+	[-2.135, 0.8],
+	[-2.14, 0.77],
+];
+const VAN_LEAN: V2[] = [
+	[2.14, 0],
+	[1.4, 0.04],
+	[1.0, 0.085],
+	[0.05, 0.085],
+	[-0.1, 0.06],
+	[-2.14, 0.06],
+];
+const VAN_ROUND: V2[] = [
+	[2.14, 0.05],
+	[2.0, 0.08],
+	[1.36, 0.1],
+	[0.5, 0.12],
+	[0.3, 0.16],
+	[-2.0, 0.16],
+	[-2.14, 0.12],
+];
+/** the sections it is lofted through (and its arches', added), near and far */
+const VAN_AT = [
+	2.14, 2.135, 2.125, 2.11, 2.09, 2.065, 2.035, 2.0, 1.96, 1.91, 1.85, 1.5, 1.36, 1.33, 1.1, 0.9, 0.7, 0.47, 0.42, 0.36, 0.28, 0.18, 0.06, 0.03, -0.3, -0.6,
+	-1.75, -1.9, -2.0, -2.06, -2.1, -2.125, -2.135, -2.14,
+];
+const VAN_AT_FAR = [2.14, 2.125, 2.09, 2.035, 1.96, 1.85, 1.36, 1.33, 0.9, 0.47, 0.36, 0.18, 0.06, 0.03, -0.4, -1.85, -2.0, -2.1, -2.135, -2.14];
+/** its windscreen, its doors' windows: from z to z */
+const VAN_SCREEN: V2 = [1.33, 0.47];
+const VAN_WINDOWS: V2 = [1.31, 0.045];
+/** AMBULÂNCIA in its lettering's picture (the star over it): from u to u, v to v */
+const VAN_WORD = { u: [0.209, 0.793], v: [0.672, 0.92] };
+
+/** y at z along a line of [z, y], z falling */
+function alongZ(line: V2[], z: number): number {
+	for (let i = 0; i + 1 < line.length; i++) {
+		const [[za, ya], [zb, yb]] = [line[i], line[i + 1]] as [V2, V2];
+		if (z <= za && z >= zb) return ya + ((yb - ya) * (za - z)) / (za - zb || 1);
+	}
+	return ((z > (line[0] as V2)[0] ? line[0] : line.at(-1)) as V2)[1];
+}
+/** its foot at z: over a wheel, its arch's top */
+const vanFoot = (z: number) =>
+	VAN.axles.reduce(
+		(y, a) => {
+			const d = Math.abs(z - a);
+			return d < VAN.arch ? Math.max(y, VAN.wheel + Math.sqrt(VAN.arch ** 2 - d * d)) : y;
+		},
+		alongZ(VAN_FOOT, z),
+	);
+/** Its lines at z: its top, foot, half width, lean, its top and foot corners' radii, its belt, the top of its bumpers (or a line along its lower side), how far
+ * out it is there. */
+function vanLines(z: number) {
+	const [top, foot, w, lean] = [alongZ(VAN_TOP, z), vanFoot(z), alongZ(VAN_WIDE, z), alongZ(VAN_LEAN, z)];
+	const h = top - foot;
+	const [rt, rb] = [Math.min(alongZ(VAN_ROUND, z), h / 3), Math.min(0.06, h / 4)];
+	// (its roof, hood and windscreen a little higher in their middle)
+	const crown = z > 2.0 ? 0 : 0.02;
+	const belt = Math.min(VAN.belt, top - crown - rt - 0.005);
+	const ends = z > 1.73 || z < -1.59;
+	const lo = foot + rb + 0.01;
+	const mid = belt - 0.005 > lo ? Math.min(Math.max(z > 1.73 ? 0.56 : z < -1.59 ? 0.6 : 0.72, lo), belt - 0.005) : (lo + belt) / 2;
+	return { top, foot, w, lean, rt, rb, crown, belt, mid, bulge: ends ? 0.012 : 0.006 };
+}
+/** Its section at z on its right (+x), from its foot up round its top corner, [x, y]: fine, rounder. */
+function vanSection(z: number, fine: boolean): V2[] {
+	const { top, foot, w, lean, rt, rb, crown, belt, mid, bulge } = vanLines(z);
+	const arc = (deg: number): V2 => {
+		const a = (deg * Math.PI) / 180;
+		return [w - lean - rt + rt * Math.cos(a), top - crown - rt + rt * Math.sin(a)];
+	};
+	return fine
+		? [
+				[w - rb, foot],
+				[w - rb + rb * Math.SQRT1_2, foot + rb - rb * Math.SQRT1_2],
+				[w, foot + rb],
+				[w + bulge, mid],
+				[w, belt],
+				[w - lean, top - crown - rt],
+				arc(18),
+				arc(36),
+				arc(54),
+				arc(72),
+				[w - lean - rt, top - crown],
+			]
+		: [[w - rb * 0.4, foot], [w, foot + rb], [w + bulge, mid], [w, belt], [w - lean, top - crown - rt], arc(45), [w - lean - rt, top - crown]];
+}
+/** its whole section at z: up its right, over its top's middle, down its left */
+function vanRing(z: number, fine: boolean): V2[] {
+	const right = vanSection(z, fine);
+	return [...right, [0, alongZ(VAN_TOP, z)], ...right.toReversed().map(([x, y]): V2 => [-x, y])];
+}
+/** how far out its side is at z, y (its right; to its middle over its top) */
+function vanSide(z: number, y: number): number {
+	const s = [...vanSection(z, true), [0, alongZ(VAN_TOP, z)] as V2];
+	if (y <= (s[0] as V2)[1]) return (s[0] as V2)[0];
+	for (let i = 0; i + 1 < s.length; i++) {
+		const [[xa, ya], [xb, yb]] = [s[i], s[i + 1]] as [V2, V2];
+		if (y <= yb) return xa + ((xb - xa) * (y - ya)) / (yb - ya || 1);
+	}
+	return 0;
+}
+/** its top's height at z, x out from its middle (its roof, hood or windscreen) */
+function vanTopY(z: number, x: number): number {
+	const s = [[0, alongZ(VAN_TOP, z)] as V2, ...vanSection(z, true).toReversed()];
+	const ax = Math.abs(x);
+	for (let i = 0; i + 1 < s.length; i++) {
+		const [[xa, ya], [xb, yb]] = [s[i], s[i + 1]] as [V2, V2];
+		if (ax <= xb) return ya + ((yb - ya) * (ax - xa)) / (xb - xa || 1);
+	}
+	return (s.at(-1) as V2)[1];
+}
+/** Whether its body holds x, y at z. */
+const vanHolds = (z: number, x: number, y: number) => y >= vanFoot(z) && y <= alongZ(VAN_TOP, z) && Math.abs(x) <= vanSide(z, y);
+/** z of its skin at x, y on its nose (end 1) or its tail (-1), searched in from its end */
+function vanEnd(end: number, x: number, y: number): number {
+	const z0 = end > 0 ? VAN.nose : VAN.tail;
+	for (let d = 0; d < 0.6; d += 0.0025) if (vanHolds(z0 - end * d, x, y)) return z0 - end * d;
+	return z0 - end * 0.6;
+}
+
+/** A polygon on its nose or tail (end 1, -1), its corners [x, y] (a quadrilateral), laid on its skin so far off it as a grid of nx by ny; uv at x, y (else a
+ * plain colour's). */
+function vanOnEnd(p: Part, end: number, c: V2[], off: number, nx: number, ny: number, uv?: (x: number, y: number) => V2) {
+	const [a, b, cc, d] = c as [V2, V2, V2, V2];
+	const at = (u: number, v: number): V2 => [
+		(1 - v) * ((1 - u) * a[0] + u * b[0]) + v * ((1 - u) * d[0] + u * cc[0]),
+		(1 - v) * ((1 - u) * a[1] + u * b[1]) + v * ((1 - u) * d[1] + u * cc[1]),
+	];
+	const on = ([x, y]: V2): V3 => [x, y, vanEnd(end, x, y) + end * off];
+	for (let i = 0; i < nx; i++)
+		for (let j = 0; j < ny; j++) {
+			const q = [at(i / nx, j / ny), at((i + 1) / nx, j / ny), at((i + 1) / nx, (j + 1) / ny), at(i / nx, (j + 1) / ny)];
+			faceOut(p, q.map(on), uv && q.map(([x, y]) => uv(x, y)), [0, 0, end]);
+		}
+}
+/** A rectangle on its top, x0 to x1, z0 to z1, laid on its skin so far off it as a grid of nx by nz; uv at x, z (else a plain colour's). */
+function vanOnTop(p: Part, x0: number, x1: number, z0: number, z1: number, off: number, nx: number, nz: number, uv?: (x: number, z: number) => V2) {
+	for (let i = 0; i < nx; i++)
+		for (let j = 0; j < nz; j++) {
+			const q: V2[] = [
+				[x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz],
+				[x0 + ((x1 - x0) * (i + 1)) / nx, z0 + ((z1 - z0) * j) / nz],
+				[x0 + ((x1 - x0) * (i + 1)) / nx, z0 + ((z1 - z0) * (j + 1)) / nz],
+				[x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * (j + 1)) / nz],
+			];
+			faceOut(
+				p,
+				q.map(([x, z]): V3 => [x, vanTopY(z, x) + off, z]),
+				uv && q.map(([x, z]) => uv(x, z)),
+				[0, 1, 0],
+			);
+		}
+}
+
+/** A polygon, its normal at each of its corners given (anticlockwise as seen from outside it). */
+function faceLit(p: Part, pts: V3[], ns: V3[], uv: V2[]) {
+	const b = p.P.length / 3;
+	const t = unit(sub(pts[2] as V3, pts[0] as V3));
+	pts.forEach((q, i) => {
+		p.P.push(...q);
+		p.N.push(...(ns[i] as V3));
+		p.T.push(...t, 1);
+		p.U.push(...(uv[i] as V2));
+	});
+	for (let i = 1; i + 1 < pts.length; i++) p.I.push(b, b + i, b + i + 1);
+}
+
+/** Its body, lofted from section to section from its nose to its tail, each corner's normal shared by the faces round it; its ends closed. Glass where its
+ * windscreen and its doors' windows are (seen from inside too, near); black under it, in its arches, and its bumpers. */
+function vanBody(m: Model, fine: boolean) {
+	const arch = fine ? 8 : 4;
+	const zs = [
+		...(fine ? VAN_AT : VAN_AT_FAR),
+		...VAN.axles.flatMap((a) => Array.from({ length: arch + 1 }, (_, i) => a + VAN.arch * Math.cos((Math.PI * i) / arch))),
+	]
+		.sort((a, b) => b - a)
+		.filter((z, i, all) => i === 0 || (all[i - 1] as number) - z > 1e-3);
+	const rings = zs.map((z) => vanRing(z, fine).map(([x, y]): V3 => [x, y, z]));
+	const n = (rings[0] as V3[]).length;
+	const half = (n - 1) / 2;
+	const kinds = fine
+		? ["skirt", "skirt", "lower", "upper", "window", "pillar", "pillar", "pillar", "roof", "roof"]
+		: ["skirt", "lower", "upper", "window", "pillar", "roof"];
+	const kind = (i: number) => (i < half - 1 ? kinds[i] : i <= half ? "roof" : i < n - 1 ? kinds[n - 2 - i] : "under");
+	// (each face's corners, A ahead, B behind, turned to face out; its normal)
+	const quad = (j: number, i: number): V3[] => {
+		const [A, B] = [rings[j] as V3[], rings[j + 1] as V3[]];
+		return [A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]] as V3[];
+	};
+	const newell = (q: V3[]): V3 =>
+		unit(
+			q.reduce(
+				(s, a, k) => {
+					const b = q[(k + 1) % q.length] as V3;
+					return [s[0] + (a[1] - b[1]) * (a[2] + b[2]), s[1] + (a[2] - b[2]) * (a[0] + b[0]), s[2] + (a[0] - b[0]) * (a[1] + b[1])] as V3;
+				},
+				[0, 0, 0] as V3,
+			),
+		);
+	// (which way round they go: its right side's face out to +x)
+	const flip = newell(quad(0, 3))[0] < 0;
+	const corners = (j: number, i: number) => (flip ? quad(j, i).toReversed() : quad(j, i));
+	const normals = rings.map((r) => r.map((): V3 => [0, 0, 0]));
+	for (let j = 0; j + 1 < rings.length; j++)
+		for (let i = 0; i < n; i++) {
+			const f = newell(corners(j, i));
+			for (const [jj, ii] of [
+				[j, i],
+				[j + 1, i],
+				[j + 1, (i + 1) % n],
+				[j, (i + 1) % n],
+			] as V2[]) {
+				const s = (normals[jj] as V3[])[ii] as V3;
+				for (const k of [0, 1, 2]) s[k] = (s[k] as number) + (f[k] as number);
+			}
+		}
+	const normal = (q: V3): V3 => {
+		const j = zs.indexOf(q[2]);
+		const i = (rings[j] as V3[]).indexOf(q);
+		return unit((normals[j] as V3[])[i] as V3);
+	};
+	const within = (z: number, [a, b]: V2) => z < a && z > b;
+	for (let j = 0; j + 1 < rings.length; j++)
+		for (let i = 0; i < n; i++) {
+			const pts = corners(j, i);
+			const mid = pts.reduce((s, q): V3 => [s[0] + q[0] / 4, s[1] + q[1] / 4, s[2] + q[2] / 4], [0, 0, 0]);
+			const what = kind(i);
+			const high = Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
+			const glass = (what === "roof" && within(mid[2], VAN_SCREEN)) || (what === "window" && within(mid[2], VAN_WINDOWS) && high > 0.03);
+			// (its bumpers: its skin under the line along its lower side, ahead of its front wheels and behind its back ones, and the whole of its nose's foremost
+			// sections; its arches' lips, a black liner)
+			const low = what === "skirt" || what === "lower";
+			const bumper = (mid[2] > 1.73 && (low || Math.min(...pts.map((q) => q[2])) > 2.13)) || (mid[2] < -1.59 && low);
+			const liner = what === "skirt" && VAN.axles.some((a) => Math.abs(mid[2] - a) < VAN.arch);
+			const material = what === "under" || bumper || liner ? "TarumaRubber" : glass ? "TarumaGlass" : "TarumaVan";
+			const ns = pts.map(normal);
+			const uv = pts.map(([x, y, z]): V2 => (glass ? [x, y] : [z, y]));
+			faceLit(part(m, material), pts, ns, uv);
+			if (fine && glass)
+				faceLit(
+					part(m, material),
+					pts.toReversed(),
+					ns.toReversed().map(([a, b, c]): V3 => [-a, -b, -c]),
+					uv.toReversed(),
+				);
+		}
+	// (its nose: its bumper's face; its back: its doors, its bumper under them)
+	faceOut(part(m, "TarumaRubber"), rings[0] as V3[], undefined, [0, 0, 1]);
+	const back = rings.at(-1) as V3[];
+	const cut = (fine ? 3 : 2) as number;
+	const up = back.slice(cut, n - cut);
+	faceOut(part(m, "TarumaVan"), up, undefined, [0, 0, -1]);
+	faceOut(part(m, "TarumaRubber"), [...back.slice(n - cut - 1), ...back.slice(0, cut + 1)], undefined, [0, 0, -1]);
+}
+
+/** Its skin's normal on its side s at z, y, as its body's faces are lit there: each corner of a section the mean of the faces either side of it, between them
+ * from the one to the other. */
+function vanNormal(s: number, z: number, y: number): V3 {
+	const sec = [...vanSection(z, true), [0, alongZ(VAN_TOP, z)] as V2];
+	const seg = (i: number): V2 => {
+		const [[xa, ya], [xb, yb]] = [sec[Math.max(0, Math.min(i, sec.length - 2))], sec[Math.max(1, Math.min(i + 1, sec.length - 1))]] as [V2, V2];
+		const l = Math.hypot(xb - xa, yb - ya) || 1;
+		return [(yb - ya) / l, -(xb - xa) / l];
+	};
+	const at = (i: number): V2 => {
+		const [a, b] = [seg(i - 1), seg(i)];
+		return [a[0] + b[0], a[1] + b[1]];
+	};
+	let n: V2 = at(0);
+	for (let i = 0; i + 1 < sec.length; i++) {
+		const [ya, yb] = [(sec[i] as V2)[1], (sec[i + 1] as V2)[1]];
+		if (y <= yb || i + 2 === sec.length) {
+			const t = Math.max(0, Math.min(1, (y - ya) / (yb - ya || 1)));
+			const [na, nb] = [at(i), at(i + 1)];
+			n = [na[0] + (nb[0] - na[0]) * t, na[1] + (nb[1] - na[1]) * t];
+			break;
+		}
+	}
+	const dz = (vanSide(z + 0.005, y) - vanSide(z - 0.005, y)) / 0.01;
+	return unit([s * n[0], n[1], -dz * n[0]]);
+}
+
+/** A piece laid on its side s (1: +x, -1: -x) from z0 to z1, y0 to y1, off it so far, lit as its skin is; uv at each corner (else a plain colour's). Cut
+ * where its sections are and where they bend, so that it lies on its skin, not under it. */
+function vanSkin(p: Part, s: number, z0: number, z1: number, y0: number, y1: number, uv?: (z: number, y: number) => V2, off = 0.004) {
+	const zs = [z1, ...VAN_AT.filter((z) => z < z1 - 1e-3 && z > z0 + 1e-3), z0];
+	for (let k = 0; k + 1 < zs.length; k++) {
+		const [za, zb] = [zs[k + 1] as number, zs[k] as number];
+		const cuts = vanSection((za + zb) / 2, true)
+			.map(([, y]) => y)
+			.filter((y) => y > y0 + 1e-3 && y < y1 - 1e-3);
+		const ys = [y0, ...cuts, y1];
+		for (let i = 0; i + 1 < ys.length; i++) {
+			const c: V2[] = [
+				[za, ys[i] as number],
+				[zb, ys[i] as number],
+				[zb, ys[i + 1] as number],
+				[za, ys[i + 1] as number],
+			];
+			const q = c.map(([z, y]): V3 => [s * (vanSide(z, y) + off), y, z]);
+			// (turned to face out of its side)
+			const turn = cross(sub(q[1] as V3, q[0] as V3), sub(q[3] as V3, q[0] as V3))[0] * s < 0;
+			const ord = turn ? [3, 2, 1, 0] : [0, 1, 2, 3];
+			faceLit(
+				p,
+				ord.map((j) => q[j] as V3),
+				ord.map((j) => vanNormal(s, (c[j] as V2)[0], (c[j] as V2)[1])),
+				ord.map((j) => (uv ? uv(...(c[j] as V2)) : [(c[j] as V2)[0] + (c[j] as V2)[1], (c[j] as V2)[1]])),
+			);
+		}
+	}
+}
+
+/** A flat piece across z (on its nose or its tail), from x0 to x1, y0 to y1, facing +z (out 1) or -z (-1); uv at each corner (else a plain colour's). */
+function vanFlat(p: Part, z: number, out: number, x0: number, x1: number, y0: number, y1: number, uv?: (x: number, y: number) => V2) {
+	const c: V2[] = [
+		[x0, y0],
+		[x1, y0],
+		[x1, y1],
+		[x0, y1],
+	];
+	faceOut(
+		p,
+		c.map(([x, y]): V3 => [x, y, z]),
+		uv && c.map(([x, y]) => uv(x, y)),
+		[0, 0, out],
+	);
+}
+/** A block of a plan [x, z] (convex) from y0 to y1. */
+function vanPrism(p: Part, plan: V2[], y0: number, y1: number) {
+	const [cx, cz] = plan.reduce(([a, b], [x, z]) => [a + x / plan.length, b + z / plan.length], [0, 0]);
+	faceOut(
+		p,
+		plan.map(([x, z]): V3 => [x, y1, z]),
+		undefined,
+		[0, 1, 0],
+	);
+	faceOut(
+		p,
+		plan.map(([x, z]): V3 => [x, y0, z]),
+		undefined,
+		[0, -1, 0],
+	);
+	plan.forEach(([x, z], i) => {
+		const [x1, z1] = plan[(i + 1) % plan.length] as V2;
+		faceOut(
+			p,
+			[
+				[x, y0, z],
+				[x1, y0, z1],
+				[x1, y1, z1],
+				[x, y1, z],
+			],
+			undefined,
+			[(x + x1) / 2 - cx, 0, (z + z1) / 2 - cz],
+		);
+	});
+}
+/** A box on its side s, from x0 to x1 out from the middle. */
+const vanBox = (m: Model, material: string, s: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
+	box(m, material, [s > 0 ? x0 : -x1, y0, z0], [s > 0 ? x1 : -x0, y1, z1], 1);
+
+/** A wheel on its side s, its axle at z: turned round its axle from a profile of [x out from the middle, radius, material] from its tread in to its hub, n
+ * sides; each face facing out of the profile's left as it goes. */
+function vanWheel(m: Model, s: number, z: number, profile: [number, number, string][], n: number) {
+	for (let j = 0; j + 1 < profile.length; j++) {
+		const [[x0, r0, material], [x1, r1]] = [profile[j], profile[j + 1]] as [[number, number, string], [number, number, string]];
+		const p = part(m, material);
+		const at = (x: number, r: number, i: number): V3 => {
+			const a = (2 * Math.PI * i) / n;
+			return [s * x, VAN.wheel + r * Math.sin(a), z + r * Math.cos(a)];
+		};
+		for (let i = 0; i < n; i++) {
+			const a = (2 * Math.PI * (i + 0.5)) / n;
+			faceOut(p, [at(x0, r0, i), at(x0, r0, i + 1), at(x1, r1, i + 1), at(x1, r1, i)], undefined, [
+				s * -(r1 - r0),
+				Math.sin(a) * (x1 - x0),
+				Math.cos(a) * (x1 - x0),
+			]);
+		}
+	}
+}
+
+/** What it has but its body and its wheels: its lights, grille, plates, back windows, lettering and light bar; near, its seams, handles, rail, mirrors, wipers
+ * and cab too. */
+function vanDetails(m: Model, fine: boolean) {
+	const off = fine ? 0.004 : 0.008;
+	// (on its nose, further off: laid across its curve, a piece's edges cut under it between the points they are laid at)
+	const nose = fine ? 0.012 : 0.018;
+	const rubber = part(m, "TarumaRubber");
+	const lens = part(m, "TarumaFrame");
+	const red = part(m, "TarumaRed");
+	const amber = part(m, "TarumaAmber");
+	const [gx, gy] = fine ? [6, 3] : [2, 1];
+	// (its front: its headlights swept round its corners, their indicators at their outer ends; its grille between them, its plate and indicators in its bumper)
+	for (const s of [-1, 1]) {
+		const side = (c: V2[]) => (s > 0 ? c : c.map(([x, y]): V2 => [-x, y]).toReversed());
+		vanOnEnd(
+			lens,
+			1,
+			side([
+				[0.34, 0.6],
+				[0.69, 0.615],
+				[0.7, 0.8],
+				[0.36, 0.74],
+			]),
+			nose,
+			gx,
+			gy,
+		);
+		vanOnEnd(
+			amber,
+			1,
+			side([
+				[0.69, 0.615],
+				[0.79, 0.63],
+				[0.79, 0.83],
+				[0.7, 0.8],
+			]),
+			nose,
+			fine ? 3 : 1,
+			gy,
+		);
+		vanOnEnd(
+			amber,
+			1,
+			side([
+				[0.48, 0.44],
+				[0.62, 0.44],
+				[0.62, 0.48],
+				[0.48, 0.48],
+			]),
+			nose,
+			1,
+			1,
+		);
+	}
+	vanOnEnd(
+		rubber,
+		1,
+		[
+			[-0.3, 0.6],
+			[0.3, 0.6],
+			[0.32, 0.73],
+			[-0.32, 0.73],
+		],
+		nose,
+		fine ? 4 : 1,
+		fine ? 2 : 1,
+	);
+	vanFlat(part(m, "TarumaWallWhite"), VAN.nose + off, 1, -0.2, 0.2, 0.32, 0.45);
+	vanFlat(part(m, "TarumaBlue"), VAN.nose + off + 0.002, 1, -0.2, 0.2, 0.42, 0.45);
+	// (its back: its doors' windows tinted dark, the seam between its doors; its tail lights up its corners and round them, red, an amber band, white at their
+	// feet; its plate)
+	const B = VAN.tail - off;
+	for (const [x0, x1] of [
+		[0.18, 0.6],
+		[-0.6, 0.08],
+	] as V2[])
+		vanFlat(part(m, "TarumaTint"), B, -1, x0, x1, 1.2, 1.56);
+	for (const s of [-1, 1])
+		for (const [p, y0, y1] of [
+			[red, 0.98, 1.26],
+			[amber, 0.84, 0.98],
+			[lens, 0.66, 0.84],
+		] as [Part, number, number][]) {
+			faceOut(
+				p,
+				(
+					[
+						[0.63, y0],
+						[vanSide(VAN.tail, y0), y0],
+						[vanSide(VAN.tail, y1), y1],
+						[0.63, y1],
+					] as V2[]
+				).map(([x, y]): V3 => [s * x, y, B]),
+				undefined,
+				[0, 0, -1],
+			);
+			vanSkin(p, s, VAN.tail, VAN.tail + 0.05, y0, y1, undefined, off);
+		}
+	vanFlat(part(m, "TarumaWallWhite"), B - 0.001, -1, -0.2, 0.2, 0.44, 0.57);
+	vanFlat(part(m, "TarumaBlue"), B - 0.003, -1, -0.2, 0.2, 0.54, 0.57);
+	// (the lettering on its sides over its back wheels, read from outside: along -z on its right, +z on its left; the star of life high, the word low, the rail
+	// its sliding door runs on between them, along its back panel)
+	const words = part(m, "TarumaVanSide");
+	const decal = (s: number, mid: number, L: number, y0: number, y1: number, [ua, ub]: V2, [va, vb]: V2) =>
+		vanSkin(
+			words,
+			s,
+			mid - L / 2,
+			mid + L / 2,
+			y0,
+			y1,
+			(z, y) => {
+				const t = s > 0 ? (mid + L / 2 - z) / L : (z - mid + L / 2) / L;
+				return [ua + (ub - ua) * t, va + ((vb - va) * (y1 - y)) / (y1 - y0)];
+			},
+			off + 0.002,
+		);
+	for (const s of [-1, 1]) {
+		decal(s, -1.27, 0.572, 1.26, 1.709, [0.32, 0.68], [0.03, 0.68]);
+		decal(s, -1.27, 0.918, 1.03, 1.202, [0.2, 0.8], [0.68, 0.905]);
+		if (fine) vanSkin(rubber, s, -1.95, -0.81, 1.235, 1.248, undefined, off + 0.004);
+	}
+	const [[u0, u1], [v0, v1]] = [VAN_WORD.u, VAN_WORD.v];
+	// (the word on its back, on its wider door, to be read from behind; and on its hood turned round, to be read in a mirror from ahead of it)
+	vanFlat(words, B - 0.002, -1, -0.6, 0, 0.92, 1.048, (x, y) => [u0 + ((u1 - u0) * -x) / 0.6, v0 + ((v1 - v0) * (1.048 - y)) / 0.128]);
+	const [h0, h1, hw] = [1.56, 1.76, 0.42];
+	vanOnTop(words, -hw, hw, h0, h1, off, fine ? 4 : 1, fine ? 2 : 1, (x, z) => [
+		u0 + ((u1 - u0) * (hw - x)) / (2 * hw),
+		v0 + ((v1 - v0) * (z - h0)) / (h1 - h0),
+	]);
+	// (the light bar over its windscreen: red, its ends rounded, white between, on a black foot)
+	const foot = vanTopY(0.1, 0);
+	box(m, "TarumaRubber", [-0.56, foot - 0.01, -0.02], [0.56, foot + 0.035, 0.22], 1);
+	for (const s of [-1, 1])
+		vanPrism(
+			red,
+			(
+				[
+					[0.13, -0.02],
+					[0.56, -0.02],
+					[0.6, 0.01],
+					[0.61, 0.1],
+					[0.6, 0.19],
+					[0.56, 0.22],
+					[0.13, 0.22],
+				] as V2[]
+			).map(([x, z]): V2 => [s * x, z]),
+			foot + 0.035,
+			foot + 0.135,
+		);
+	box(m, "TarumaFrame", [-0.13, foot + 0.035, 0.0], [0.13, foot + 0.12, 0.2], 1);
+	if (!fine) return;
+	// (its third brake light; the little black box on its roof's back left corner)
+	vanFlat(red, B - 0.001, -1, -0.12, 0.12, 1.6, 1.63);
+	box(m, "TarumaRubber", [0.52, vanTopY(-1.95, 0.6) - 0.01, -2.0], [0.66, vanTopY(-1.95, 0.6) + 0.07, -1.9], 1);
+	// (its badge; the repeaters on its wings)
+	round(m, "TarumaSteel", [0, 0.665, vanEnd(1, 0, 0.665) - 0.01], [0, 0.665, vanEnd(1, 0, 0.665) + 0.008], 0.04, 0.04, 12);
+	for (const s of [-1, 1]) vanSkin(amber, s, 1.8, 1.86, 0.78, 0.81, undefined, off);
+	// (the seams of its doors, its handles; the seam and handle of its back doors; the fuel filler's lid under the word on its left)
+	for (const s of [-1, 1]) {
+		vanSkin(rubber, s, 1.0, 1.008, 0.42, VAN.belt, undefined, off);
+		vanSkin(rubber, s, -0.004, 0.004, 0.36, 1.74, undefined, off);
+		vanSkin(rubber, s, -0.81, -0.802, 0.36, 1.72, undefined, off);
+		vanSkin(rubber, s, -0.8, -0.004, 1.712, 1.72, undefined, off);
+		vanSkin(rubber, s, -0.8, -0.004, 0.36, 0.368, undefined, off);
+		for (const z of [0.12, -0.26]) vanSkin(rubber, s, z, z + 0.14, 0.97, 1.01, undefined, off + 0.004);
+		// (the black foot of its mirror, in its window's front corner)
+		vanSkin(rubber, s, 0.98, 1.12, VAN.belt - 0.01, 1.2, undefined, off + 0.002);
+	}
+	for (let i = 0; i < 12; i++) {
+		const [a, b] = [(2 * Math.PI * i) / 12, (2 * Math.PI * (i + 1)) / 12];
+		const r = 0.065;
+		const ring = (t: number, k: number): V2 => [-0.95 + k * Math.cos(t), 0.97 + k * Math.sin(t)];
+		const q = [ring(a, r), ring(b, r), ring(b, r - 0.006), ring(a, r - 0.006)];
+		faceOut(
+			rubber,
+			q.map(([z, y]): V3 => [vanSide(z, y) + off + 0.002, y, z]),
+			undefined,
+			[1, 0, 0],
+		);
+	}
+	vanFlat(rubber, B - 0.001, -1, 0.124, 0.134, 0.6, 1.62);
+	vanFlat(rubber, B - 0.001, -1, 0.16, 0.3, 0.98, 1.02);
+	// (the black under its windscreen, its wipers lying on its glass)
+	vanOnTop(rubber, -0.7, 0.7, 1.33, 1.41, off, 4, 1);
+	for (const [x0, x1] of [
+		[-0.66, -0.06],
+		[0.0, 0.6],
+	] as V2[])
+		vanOnTop(rubber, x0, x1, 1.26, 1.28, off + 0.008, 2, 1);
+	// (its mirrors: an arm, a black housing, the glass on its back)
+	for (const s of [-1, 1]) {
+		const w = vanSide(1.25, 1.15);
+		vanBox(m, "TarumaRubber", s, w - 0.01, w + 0.06, 1.12, 1.16, 1.22, 1.27);
+		vanBox(m, "TarumaRubber", s, w + 0.05, w + 0.21, 1.08, 1.32, 1.18, 1.3);
+		vanFlat(lens, 1.178, -1, s > 0 ? w + 0.065 : -w - 0.2, s > 0 ? w + 0.2 : -w - 0.065, 1.095, 1.305);
+	}
+	// (its cab, seen through its glass: its floor, the wall behind its seats, its lining, its doors' insides, its dash, the steering wheel on its left, its two
+	// seats)
+	const cabin = part(m, "TarumaCabin");
+	faceOut(
+		rubber,
+		[
+			[-0.8, 0.45, -0.03],
+			[0.8, 0.45, -0.03],
+			[0.8, 0.45, 1.2],
+			[-0.8, 0.45, 1.2],
+		],
+		undefined,
+		[0, 1, 0],
+	);
+	faceOut(
+		cabin,
+		vanRing(-0.035, true).map(([x, y]): V3 => [x * 0.95, Math.max(0.45, Math.min(y, 1.79)), -0.035]),
+		undefined,
+		[0, 0, 1],
+	);
+	faceOut(
+		cabin,
+		[
+			[-0.68, 1.765, -0.035],
+			[0.68, 1.765, -0.035],
+			[0.68, 1.765, 0.36],
+			[-0.68, 1.765, 0.36],
+		],
+		undefined,
+		[0, -1, 0],
+	);
+	for (const s of [-1, 1])
+		faceOut(
+			cabin,
+			[
+				[s * 0.825, 0.45, -0.03],
+				[s * 0.825, 0.45, 0.99],
+				[s * 0.825, 1.1, 0.99],
+				[s * 0.825, 1.1, -0.03],
+			],
+			undefined,
+			[-s, 0, 0],
+		);
+	box(m, "TarumaRubber", [-0.8, 0.82, 0.92], [0.8, 1.1, 1.3], 1);
+	round(m, "TarumaRubber", [0.38, 0.95, 0.95], [0.38, 1.06, 0.8], 0.03, 0.03, 6);
+	round(m, "TarumaRubber", [0.38, 1.055, 0.79], [0.38, 1.075, 0.76], 0.18, 0.18, 16, false);
+	round(m, "TarumaRubber", [0.38, 1.055, 0.79], [0.38, 1.07, 0.77], 0.05, 0.05, 8);
+	for (const c of [-0.4, 0.4]) {
+		box(m, "TarumaRubber", [c - 0.18, 0.45, 0.25], [c + 0.18, 0.6, 0.6], 1);
+		box(m, "TarumaSeat", [c - 0.24, 0.6, 0.18], [c + 0.24, 0.72, 0.68], 1);
+		box(m, "TarumaSeat", [c - 0.24, 0.72, 0.04], [c + 0.24, 1.4, 0.18], 1);
+		round(m, "TarumaRubber", [c, 1.38, 0.1], [c, 1.46, 0.1], 0.012, 0.012, 4, false);
+		box(m, "TarumaSeat", [c - 0.13, 1.44, 0.05], [c + 0.13, 1.62, 0.15], 1);
+	}
+}
+
+model("ambulance", (m) => {
+	// (near: its body, its wheels in their tyres, their black steel rims (holes in them) and hubs)
+	vanBody(m, true);
+	for (const s of [-1, 1])
+		for (const z of VAN.axles) {
+			vanWheel(
+				m,
+				s,
+				z,
+				[
+					[0.645, 0.29, "TarumaRubber"],
+					[0.66, 0.3, "TarumaRubber"],
+					[0.815, 0.3, "TarumaRubber"],
+					[0.835, 0.28, "TarumaRubber"],
+					[0.842, 0.25, "TarumaRubber"],
+					[0.838, 0.205, "TarumaRim"],
+					[0.835, 0.19, "TarumaRim"],
+					[0.805, 0.185, "TarumaRim"],
+					[0.81, 0.07, "TarumaRim"],
+					[0.825, 0.06, "TarumaRim"],
+					[0.825, 0, "TarumaRim"],
+				],
+				20,
+			);
+			for (let i = 0; i < 8; i++) {
+				const a = (2 * Math.PI * (i + 0.5)) / 8;
+				round(
+					m,
+					"TarumaRubber",
+					[s * 0.808, VAN.wheel + 0.13 * Math.sin(a), z + 0.13 * Math.cos(a)],
+					[s * 0.809, VAN.wheel + 0.13 * Math.sin(a), z + 0.13 * Math.cos(a)],
+					0.024,
+					0.024,
+					6,
+				);
+			}
+		}
+	vanDetails(m, true);
+	// (far: its body of fewer sections, its wheels of ten sides, its cab a grey block behind its glass; the same materials, each part named so, "_far")
+	const far: Model = new Map();
+	vanBody(far, false);
+	for (const s of [-1, 1])
+		for (const z of VAN.axles)
+			vanWheel(
+				far,
+				s,
+				z,
+				[
+					[0.645, 0.3, "TarumaRubber"],
+					[0.83, 0.3, "TarumaRubber"],
+					[0.83, 0.2, "TarumaRim"],
+					[0.83, 0, "TarumaRim"],
+				],
+				10,
+			);
+	box(far, "TarumaSeat", [-0.74, 0.45, -0.03], [0.74, 1.1, 1.1], 1);
+	box(far, "TarumaSeat", [-0.66, 1.1, -0.03], [0.66, 1.7, 0.36], 1);
+	vanDetails(far, false);
+	for (const [k, p] of far) m.set(`${k}_far`, { ...p, name: `${k}_far` });
+});
+
 /** A pine: a bare trunk, its crown of needle sprays, high up; from: where its crown begins (of its height). */
 function pine(m: Model, high: number, wide: number, from: number, sprays: number, seed: number) {
 	const r = (i: number, k: number) => hash(i, k, seed);
@@ -676,11 +1925,17 @@ function pine(m: Model, high: number, wide: number, from: number, sprays: number
 		if (out > 0.8 && i % 3 === 0) round(m, "TarumaBark", [lean[0] * f, c[1] - out * 0.35, lean[1] * f], c, 0.07, 0.03, 4, false);
 		const s = 1.5 + 1.1 * r(i, 6);
 		const turn = r(i, 7) * Math.PI;
-		for (const t of [0, Math.PI / 2]) {
+		// (three upright, a third of a turn apart: from any side round the tree one of them is seen nearly whole; none laid flat, which from a kart's seat
+		// is a blade across the sky)
+		for (const t of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
 			const [dx, dz] = [Math.cos(turn + t) * s, Math.sin(turn + t) * s];
 			rect(p, [c[0] - dx / 2, c[1] - s * 0.42, c[2] - dz / 2], [dx, 0, dz], [0, s * 0.84, 0], 0);
 		}
-		rect(p, [c[0] - s / 2, c[1], c[2] + s / 2], [s, 0.25, 0], [0, 0.2, -s], 0);
+		// (one more, tilted down and out from the trunk, for what is seen from under the tree, up into it)
+		const [ox, oz] = [Math.cos(a), Math.sin(a)];
+		const [hx, hz] = [-oz * s * 0.8, ox * s * 0.8];
+		const k = s * 0.8 * 0.7;
+		rect(p, [c[0] - hx / 2 - ox * k * 0.5, c[1] - k * 0.35, c[2] - hz / 2 - oz * k * 0.5], [hx, 0, hz], [ox * k, k * 0.7, oz * k], 0);
 	}
 }
 model("pine_0", (m) => pine(m, 15.5, 3.4, 0.55, 46, 3));
@@ -724,16 +1979,21 @@ async function write(id: string, m: Model) {
 	let triangles = 0;
 	const lo = [Infinity, Infinity, Infinity];
 	const hi = [-Infinity, -Infinity, -Infinity];
+	/** each material's index, written once however many parts have it (a model's near parts and its far ones) */
+	const made = new Map<string, number>();
 	for (const p of m.values()) {
 		const pic = PICS[p.material];
 		if (!pic) throw new Error(`${id}: no picture ${p.material}`);
 		if (p.P.length / 3 > 65535) throw new Error(`${id} ${p.name}: too many points`);
-		images.push({ bufferView: view(await pngRgba(pic.px, pic.w, pic.h)), mimeType: "image/png", name: p.material });
-		materials.push({
-			name: p.material,
-			...(pic.mask ? { alphaMode: "MASK", doubleSided: true } : {}),
-			pbrMetallicRoughness: { baseColorTexture: { index: images.length - 1 }, metallicFactor: 0, roughnessFactor: 0.85 },
-		});
+		if (!made.has(p.material)) {
+			images.push({ bufferView: view(await pngRgba(await pixelsOf(pic), pic.w, pic.h)), mimeType: "image/png", name: p.material });
+			materials.push({
+				name: p.material,
+				...(pic.mask ? { alphaMode: "MASK", doubleSided: true } : pic.blend ? { alphaMode: "BLEND" } : {}),
+				pbrMetallicRoughness: { baseColorTexture: { index: images.length - 1 }, metallicFactor: 0, roughnessFactor: 0.85 },
+			});
+			made.set(p.material, materials.length - 1);
+		}
 		const attributes = {
 			POSITION: accessor(new Float32Array(p.P), "VEC3", true),
 			NORMAL: accessor(new Float32Array(p.N), "VEC3"),
@@ -741,7 +2001,7 @@ async function write(id: string, m: Model) {
 			TANGENT: accessor(new Float32Array(p.T), "VEC4"),
 		};
 		const indices = accessor(new Uint16Array(p.I), "SCALAR");
-		meshes.push({ name: p.name, primitives: [{ attributes, indices, material: materials.length - 1, mode: 4 }] });
+		meshes.push({ name: p.name, primitives: [{ attributes, indices, material: made.get(p.material), mode: 4 }] });
 		nodes.push({ name: `${id}_${p.name}`.toUpperCase(), mesh: meshes.length - 1 });
 		triangles += p.I.length / 3;
 		p.P.forEach((v, i) => {

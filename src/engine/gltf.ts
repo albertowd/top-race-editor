@@ -651,29 +651,36 @@ function sphereOf(verts: Float32Array, faces: Uint16Array, x: Kx, moved: boolean
 	return measureSphere(verts);
 }
 
-/** A mesh split into pieces each within the 65536 corners a kn5 mesh can index. */
-export function* chunks(verts: Float32Array, faces: Uint32Array): Generator<[Float32Array, Uint16Array]> {
+/** The most faces a mesh AC collides with (its name starts with a digit: 1ROAD_, 1WALL_...) has in one piece. With more, AC's physics misses some of its faces:
+ * a ray cast straight down onto one finds nothing under it, the Custom Shaders Patch 0.2's at least, and AC, loading an AI line over one, crashes. */
+export const COLLIDER_FACES = 65535;
+
+/** A name AC collides with: a digit, then its ground's or WALL. */
+export const isCollider = (name: string): boolean => /^\d+[A-Z]/.test(name);
+
+/** A mesh split into pieces each within the 65536 corners a kn5 mesh can index, and within maxFaces faces. */
+export function* chunks(verts: Float32Array, faces: Uint32Array, maxFaces = Number.POSITIVE_INFINITY): Generator<[Float32Array, Uint16Array]> {
 	const nv = verts.length / VERT;
-	if (nv < 65536) {
+	const nf = faces.length / 3;
+	if (nv < 65536 && nf <= maxFaces) {
 		yield [verts, Uint16Array.from(faces)];
 		return;
 	}
-	const nf = faces.length / 3;
 	let start = 0;
 	while (start < nf) {
-		const { v, fs, end } = chunkAt(verts, faces, start);
+		const { v, fs, end } = chunkAt(verts, faces, start, maxFaces);
 		yield [v, fs];
 		start = end;
 	}
 }
 
-/** The piece of a mesh from face start on, as many faces as fit in 65536 corners: its corners (numbered anew as its faces reach them), its faces, and the face
- * after its last. */
-function chunkAt(verts: Float32Array, faces: Uint32Array, start: number): { v: Float32Array; fs: Uint16Array; end: number } {
+/** The piece of a mesh from face start on, as many faces as fit in 65536 corners and maxFaces: its corners (numbered anew as its faces reach them), its faces,
+ * and the face after its last. */
+function chunkAt(verts: Float32Array, faces: Uint32Array, start: number, maxFaces: number): { v: Float32Array; fs: Uint16Array; end: number } {
 	const nf = faces.length / 3;
 	const used = new Map<number, number>();
 	let end = start;
-	while (end < nf && used.size + 3 <= 65535) {
+	while (end < nf && end - start < maxFaces && used.size + 3 <= 65535) {
 		for (let c = 0; c < 3; c++) {
 			const v = faces[end * 3 + c] as number;
 			if (!used.has(v)) used.set(v, used.size);
@@ -921,7 +928,7 @@ function meshNodes(c: GltfIn, g: GltfNode, name: string, x: Kx, local: number[])
 			F = F.map(back);
 			verts = verts.slice(0, n0 * VERT);
 		}
-		for (const [v, fs] of chunks(verts, F)) out.push(kn5Mesh(name, x, v, fs, prim.material ?? 0, moved));
+		for (const [v, fs] of chunks(verts, F, isCollider(name) ? COLLIDER_FACES : undefined)) out.push(kn5Mesh(name, x, v, fs, prim.material ?? 0, moved));
 	}
 	return out;
 }
@@ -958,6 +965,8 @@ function nodesIn(c: GltfIn, i: number): Kn5Node[] {
 		if (kids.length) own.push({ kind: 1, name, active: 1, matrix: local, children: kids });
 		return own;
 	}
+	// (an empty mesh AC would collide with: a dummy, as the Custom Shaders Patch warns of an empty one, and AC's physics is better without it)
+	if (x.empty && isCollider(name)) return [{ kind: 1, name, active: flag(x, "active", 1), matrix: local, children: kids }];
 	if (x.empty) {
 		const n: Kn5Mesh = {
 			kind: 2,

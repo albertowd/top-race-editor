@@ -304,6 +304,19 @@ export interface Owner {
 	grass?: boolean;
 }
 
+/** The far ground's: how far out, its triangulator; its heights, its pictures and how its points spread, where given. */
+export interface FarOptions {
+	area: [[number, number], [number, number]];
+	triangle: Triangle;
+	/** its heights (by default the place's ground) */
+	height?: (x: number, z: number) => number;
+	/** its pictures, finest first, each over its area in its material: a face in the finest that has all of it, a mesh each (FAR_GROUND, FAR_GROUND_2 and
+	 * on). None: one mesh, mapped over the area, in the hand-made far ground's material or the ground's */
+	pictures?: { area: [[number, number], [number, number]]; material: string }[];
+	/** its points FAR_STEP apart near, as far apart as grow times how far out they are past that (none: FAR_STEP all over) */
+	grow?: number;
+}
+
 export interface FloorOptions {
 	project: string;
 	/** the floors' models (by default the track's hand-made: source/models), by file */
@@ -317,7 +330,7 @@ export interface FloorOptions {
 	/** only so much of the map merged (by default round every road and floor): a look at one place */
 	window?: Box;
 	/** the far ground made again round the merged floor, out to area (the land round the track's pictures: x and z, metres), by the triangulator given */
-	far?: { area: [[number, number], [number, number]]; triangle: Triangle };
+	far?: FarOptions;
 	/** the floors the editor makes besides the roads (its paved areas), by their meshes' names: merged as paving. Every other floor of the models (old paving,
 	 * grass, kerbs) is out: the floor is the roads, the rumbles, these and the ground. Not given: the old floors laid and merged as they were */
 	own?: string[];
@@ -573,25 +586,76 @@ function bumpFloor(result: Record<string, Mesh>, o: FloorOptions, log: (line: st
 }
 
 /** The far ground made again round the merged floor, in place of the hand-made one (emptied): in its model, under its first mesh's name; with none, in the
- * ground's model (at: its model, node and material). */
+ * ground's model (at: its model, node and material). Over pictures of its own: a mesh on each (FAR_GROUND, FAR_GROUND_2 and on), cast no shadow. */
 function writeFarGround(
 	run: FloorRun,
-	far: NonNullable<FloorOptions["far"]>,
+	far: FarOptions,
 	result: Record<string, Mesh>,
 	window: Box,
 	at: { model: string; node: Kn5Mesh | null; material: string },
 ): Mesh {
 	const { models, files, described } = run;
 	const fars = files.flatMap((f) => meshes(models[f] as Kn5).flatMap(([n]) => (floorKind(n.name, described) === "far" ? [[f, n] as const] : [])));
-	const g = farGround(result, window, far.area, run.ground, far.triangle);
+	const g = farGround(result, window, far.area, far.height ?? run.ground, far.triangle, far.grow);
 	const [file, template] = fars[0] ?? [at.model, at.node];
 	for (const [, n] of fars) n.faces = new Uint16Array(0);
 	const k = models[file] as Kn5;
+	const pictures = far.pictures ?? [];
+	if (pictures.length) {
+		const parts = byPicture(g, pictures);
+		parts.forEach((m, i) => {
+			if (!m.F.length) return;
+			const node = meshNode(k, i ? `FAR_GROUND_${i + 1}` : "FAR_GROUND", m, (pictures[i] as { material: string }).material, null, models);
+			node.cast_shadows = 0;
+			k.root.children.push(node);
+		});
+		run.log(
+			`the far ground: ${g.P.length / 3} points, ${g.F.length / 3} faces, out to the land round it; ${parts.map((m) => m.F.length / 3).join(" + ")} faces on its pictures`,
+		);
+		return g;
+	}
 	const name = template?.name ?? "GRASS_1";
 	const material = template ? (k.materials[template.material]?.name ?? "") : at.material;
 	k.root.children.push(meshNode(k, name, g, material, template ?? null, models));
 	run.log(`the far ground: ${g.P.length / 3} points, ${g.F.length / 3} faces, out to the land round it`);
 	return g;
+}
+
+/** A far ground's faces on its pictures (finest first): each face in the finest whose area has all its corners (the last where none has), a mesh each, its
+ * points mapped over that picture (its first pixel at x max, z max). */
+export function byPicture(g: { P: Float64Array; F: Int32Array }, pictures: { area: [[number, number], [number, number]] }[]): Mesh[] {
+	const has = ([[xa, xb], [za, zb]]: [[number, number], [number, number]], v: number) => {
+		const x = g.P[v * 3] as number;
+		const z = g.P[v * 3 + 2] as number;
+		return x >= xa - 1e-6 && x <= xb + 1e-6 && z >= za - 1e-6 && z <= zb + 1e-6;
+	};
+	const faces: number[][] = pictures.map(() => []);
+	for (let f = 0; f < g.F.length; f += 3) {
+		const c = [g.F[f] as number, g.F[f + 1] as number, g.F[f + 2] as number];
+		const i = pictures.findIndex((p) => c.every((v) => has(p.area, v)));
+		(faces[i < 0 ? pictures.length - 1 : i] as number[]).push(...c);
+	}
+	return pictures.map((p, i) => {
+		const [[xa, xb], [za, zb]] = p.area;
+		const own = new Map<number, number>();
+		const F = Int32Array.from(faces[i] as number[], (v) => {
+			let n = own.get(v);
+			if (n === undefined) {
+				n = own.size;
+				own.set(v, n);
+			}
+			return n;
+		});
+		const P = new Float64Array(own.size * 3);
+		const UV = new Float64Array(own.size * 2);
+		for (const [v, n] of own) {
+			const x = g.P[v * 3] as number;
+			const z = g.P[v * 3 + 2] as number;
+			P.set([x, g.P[v * 3 + 1] as number, z], n * 3);
+			UV.set([(xb - x) / (xb - xa), (zb - z) / (zb - za)], n * 2);
+		}
+		return { P, UV, F };
+	});
 }
 
 /** Each model's merged meshes, by name (a region's name before its @), in order. */
@@ -761,44 +825,71 @@ function edgePoints(meshes: Record<string, Mesh>, window: Box): [number, number,
 	return [...edge.values()].sort((a, b) => alongEdge(window, a[0], a[2]) - alongEdge(window, b[0], b[2]));
 }
 
-/** The points round an area's edge (x and z, metres), FAR_STEP apart along each side from its corner, the way the ring goes. */
-function areaRing([[xa, xb], [za, zb]]: [[number, number], [number, number]]): [number, number][] {
-	const outer: [number, number][] = [];
-	for (const [p, q] of [
-		[
-			[xa, za],
-			[xb, za],
-		],
-		[
-			[xb, za],
-			[xb, zb],
-		],
-		[
-			[xb, zb],
-			[xa, zb],
-		],
-		[
-			[xa, zb],
-			[xa, za],
-		],
-	] as [[number, number], [number, number]][]) {
+/** The spacing of the far ground's points out past a window (e metres out): FAR_STEP, or grow times e where that is more. */
+const farSpacing = (e: number, grow = 0) => Math.max(FAR_STEP, e * grow);
+
+/** Points along a box's edge the way the ring goes (along z0, up x1, back along z1, down x0) from its corner, about step apart (each side cut evenly);
+ * keep: whether a point is kept. */
+function boxRing({ x0, z0, x1, z1 }: Box, step: (side: number) => number, keep: (x: number, z: number) => boolean = () => true): [number, number][] {
+	const out: [number, number][] = [];
+	const corners: [number, number][] = [
+		[x0, z0],
+		[x1, z0],
+		[x1, z1],
+		[x0, z1],
+	];
+	corners.forEach((p, side) => {
+		const q = corners[(side + 1) % 4] as [number, number];
 		const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-		for (let t = 0; t < L; t += FAR_STEP) outer.push([p[0] + ((q[0] - p[0]) * t) / L, p[1] + ((q[1] - p[1]) * t) / L]);
-	}
-	return outer;
+		const n = Math.max(1, Math.round(L / step(side)));
+		for (let k = 0; k < n; k++) {
+			const x = p[0] + ((q[0] - p[0]) * k) / n;
+			const z = p[1] + ((q[1] - p[1]) * k) / n;
+			if (keep(x, z)) out.push([x, z]);
+		}
+	});
+	return out;
 }
 
-/** The points inside an area (x and z, metres), FAR_STEP apart from its corner, but for those within half a step of a window. */
-function farGrid([[xa, xb], [za, zb]]: [[number, number], [number, number]], { x0, z0, x1, z1 }: Box): [number, number][] {
+/** The points round an area's edge (x and z, metres), the way the ring goes: each side's as far apart as farSpacing has it that far out from the window. */
+function areaRing(area: [[number, number], [number, number]], window: Box, grow?: number): [number, number][] {
+	const [[xa, xb], [za, zb]] = area;
+	const out = [window.z0 - za, xb - window.x1, zb - window.z1, window.x0 - xa];
+	return boxRing({ x0: xa, z0: za, x1: xb, z1: zb }, (side) => farSpacing(out[side] as number, grow));
+}
+
+/** The points inside an area (x and z, metres) round a window: on boxes round it, each as far out from the last as farSpacing has it there, its points as
+ * far apart; none within half that of the area's edge. FAR_STEP apart all over (no grow): a grid from the area's corner, but for those within half a step of
+ * the window. */
+function farGrid(area: [[number, number], [number, number]], window: Box, grow?: number): [number, number][] {
+	const [[xa, xb], [za, zb]] = area;
+	const { x0, z0, x1, z1 } = window;
 	const grid: [number, number][] = [];
-	const m = FAR_STEP / 2;
-	for (let z = za + FAR_STEP; z < zb - FAR_STEP / 2; z += FAR_STEP)
-		for (let x = xa + FAR_STEP; x < xb - FAR_STEP / 2; x += FAR_STEP) if (x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m) grid.push([x, z]);
+	if (!grow) {
+		const m = FAR_STEP / 2;
+		for (let z = za + FAR_STEP; z < zb - FAR_STEP / 2; z += FAR_STEP)
+			for (let x = xa + FAR_STEP; x < xb - FAR_STEP / 2; x += FAR_STEP) if (x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m) grid.push([x, z]);
+		return grid;
+	}
+	for (let e = farSpacing(0, grow); ; ) {
+		const step = farSpacing(e, grow);
+		const m = step / 2;
+		const box = { x0: x0 - e, z0: z0 - e, x1: x1 + e, z1: z1 + e };
+		if (box.x0 <= xa + m && box.x1 >= xb - m && box.z0 <= za + m && box.z1 >= zb - m) break;
+		grid.push(
+			...boxRing(
+				box,
+				() => step,
+				(x, z) => x > xa + m && x < xb - m && z > za + m && z < zb - m,
+			),
+		);
+		e += step;
+	}
 	return grid;
 }
 
 /** The far ground (far_terrain.py's build, on the place): from the merged floor's outer edge out to area (the land round the track's pictures: x and z,
- * metres), a point every FAR_STEP, on the place's ground; along that edge the merged floor's own points at their own heights, so the two meet with no gap. Its
+ * metres), its points FAR_STEP apart (or, with grow, farther apart farther out: farGrid), at the heights given; along that edge the merged floor's own points at their own heights, so the two meet with no gap. Its
  * faces up, mapped onto the picture of the land round it as far_ground.py maps it ((x max - x, z max - z) over the area's size). */
 export function farGround(
 	meshes: Record<string, Mesh>,
@@ -806,13 +897,14 @@ export function farGround(
 	area: [[number, number], [number, number]],
 	height: (x: number, z: number) => number,
 	tri: Triangle,
+	grow?: number,
 ): { P: Float64Array; UV: Float64Array; F: Int32Array } {
 	const [[xa, xb], [za, zb]] = area;
 	const { x0, z0, x1, z1 } = window;
 	// (the merged floor's points on the window's edge, round it the way the ring goes: by how far along its perimeter)
 	const inner = edgePoints(meshes, window);
-	const outer = areaRing(area);
-	const grid = farGrid(area, window);
+	const outer = areaRing(area, window, grow);
+	const grid = farGrid(area, window, grow);
 	const ni = inner.length;
 	const no = outer.length;
 	const points = [...inner.map((p) => [p[0], p[2]]), ...outer, ...grid].flat();

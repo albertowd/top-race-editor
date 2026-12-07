@@ -373,10 +373,10 @@ describe("the objects panel", () => {
 
 	it("sets the layout’s start line: chequered, a solid line, none; saved with the layout", async () => {
 		const { ed, engine } = await setup();
-		// (with the paint: every layout's, each its own)
+		// (with the grid's and start lines' paint: every layout's, each its own)
 		render(
 			<EditorProvider editor={ed}>
-				<ObjectsPanel kinds={["marks"]} />
+				<ObjectsPanel kinds={["racepaint"]} />
 			</EditorProvider>,
 		);
 		const field = screen.getByLabelText("Start line of vp_a");

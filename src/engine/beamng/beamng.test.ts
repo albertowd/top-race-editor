@@ -10,9 +10,9 @@ import { fromGltf, readGlb, toGltf, writeGlb } from "../gltf";
 import type { Kn5 } from "../kn5tree";
 import { ASPHALT_GREY, isPaintPicture } from "../wear";
 import { boardConfig, type gantry, lampMaterial } from "./board";
-import { writeDae } from "./dae";
+import { type DaeMesh, writeDae } from "./dae";
 import { overGreyPng, writePng } from "./images";
-import { extensionFolder, levelModels, levelScripts, roadCover } from "./level";
+import { extensionFolder, levelModels, levelScripts, roadCover, windColours } from "./level";
 import { roadNetwork } from "./network";
 import { quat, type V3 } from "./races";
 import { groundOf, trackModel } from "./trackmodel";
@@ -263,5 +263,24 @@ describe("the BeamNG level's parts", () => {
 			[["a", "b"], "a"],
 			[["a", "b"], "b"],
 		]);
+	});
+});
+
+describe("a tree's wind", () => {
+	it("is in its points' colours: the trunk still, the leaves bending more out to the crown's edge, fluttering", () => {
+		const bark = { name: "bark", material: "b", P: [0, 0, 0, 0, 0, 10], N: [0, 0, 1, 0, 0, 1], U: [0, 0, 0, 1], F: [0, 1, 0] };
+		const leaves = { name: "broad", material: "l", P: [0.5, 0, 6, 4, 0, 8, 0, -4, 8], N: [0, 0, 1, 0, 0, 1, 0, 0, 1], U: [0, 0, 1, 0, 0, 1], F: [0, 1, 2] };
+		windColours([bark, leaves]);
+		const c = (m: DaeMesh, k: number) => Array.from(m.C as ArrayLike<number>).slice(k * 4, k * 4 + 4);
+		expect(c(bark, 0)).toEqual([0, 0, 0, 1]);
+		expect(c(leaves, 1)[0]).toBe(1);
+		expect(c(leaves, 0)[0]).toBeLessThan(c(leaves, 1)[0] as number);
+		expect(c(leaves, 1)[2]).toBe(1);
+		// (the crown's sides sway apart: another way round the trunk, another phase)
+		expect(c(leaves, 1)[1]).not.toBe(c(leaves, 2)[1]);
+		const dae = writeDae([leaves]);
+		expect(dae).toContain(`<input semantic="COLOR"`);
+		expect(dae).toContain(`stride="4"`);
+		expect(writeDae([{ ...tri }])).not.toContain("COLOR");
 	});
 });

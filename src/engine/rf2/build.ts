@@ -7,18 +7,19 @@
 //                                       TRACK_TO_RF2: x, y, -z), at their places (a static object's GMT is in the
 //                                       world's coordinates, its pivot nought)
 //   <venue>/Assets/Maps/*.dds           their textures (the AC build's DDS of each: the same file)
-//   <venue>/<layout>/<layout>.gdb .scn .AIW .wet, and its timing beams (xfinish, xsector1, xsector2, xpitin,
+//   <venue>/<layout>/<layout>.gdb .scn .AIW .wet .cam (its TV cameras, rf2/cameras.ts), and its timing beams (xfinish, xsector1, xsector2, xpitin,
 //                                       xpitout: unseen quads across the lap where its timing gates are, rf2/aiw.ts)
 //
 // Each layout's scene loads the GMTs of its models (track.json's layouts.<layout>.models) and its own beams; its AIW is made from its racing lines on the floor
 // of its models (aimake.ts, as AC's AI lines are). A material is drawn with rFactor's plain diffuse shader (L2DIFFUSET0, as Joesville's buildings are),
 // see-through ones blended; one driven on is named after its ground (surfaces.json's targets.rf2) so the TDF finds it. Each layout's placed objects (its cones
 // and its marker board, its card drawn on it as the AC build's) are knocked about as Joesville's cones (rf2/objects.ts); the venue's and each layout's
-// pictures, its loading screen among them, are drawn as rFactor's own tracks' are where the engine has a canvas (rf2/pictures.ts). Not yet: the trackside
-// cameras, packing into a MAS and an rFCMP (ModMgr).
+// pictures, its loading screen among them, are drawn as rFactor's own tracks' are where the engine has a canvas (rf2/pictures.ts). Not yet: packing into a MAS
+// and an rFCMP (ModMgr).
 
 import type { LayoutObjects } from "../../domain/types";
 import { acFolder, digestOf } from "../acbuild";
+import { cameraShots } from "../accameras";
 import { type LightsData, lightsData } from "../aclights";
 import type { RacingLine, RacingLines } from "../ailines";
 import { aiLineOf, STEP } from "../aimake";
@@ -34,9 +35,11 @@ import {
 	cardSheet,
 	onCards,
 } from "../boardfaces";
+import { northOf } from "../compass";
 import { acDds, convert, ddsChain, ddsOf, isDds, isPng, readPicture, resizeLanczos, type TextureAc } from "../dds";
 import { FLAG } from "../gantries";
-import { layoutTitle, northOf } from "../layoutmap";
+import { applyKept, trackBrand } from "../keptpictures";
+import { layoutTitle } from "../layoutmap";
 import type { HostFiles } from "../placehost";
 import type { PhysicsObject, PlacesDoc } from "../places";
 import { type PyJson, plain } from "../pyjson";
@@ -46,6 +49,7 @@ import { readPart } from "../trackdoc";
 import { settingsOf } from "../trackfiles";
 import { layoutViews, type Shot, trackScene, type View } from "../trackrender";
 import { type Axes, aiwText, aiwTiming, type Beam, TRACK_TO_RF2, type V3 } from "./aiw";
+import { rf2CamText } from "./cameras";
 import { boxOf, facesOf, floatWord, type Gmt, type GmtMaterial, type GmtMesh, type GmtVertex, writeGmt } from "./gmt";
 import { objectGmt, objectInstance, objectKey, objectName, turnedMesh } from "./objects";
 import {
@@ -514,6 +518,8 @@ async function drawPictures(
 		laps: Map<string, Lap>;
 		placed: PlacesDoc["layouts"];
 		acTrack?: string;
+		/** the track's logo (on the loading screens) and icon (on the venue's), keptpictures.ts's trackBrand */
+		brand?: { logo?: Uint8Array; icon?: Uint8Array };
 		put: (path: string, data: Uint8Array) => Promise<void>;
 		log: (line: string) => void;
 	},
@@ -591,6 +597,7 @@ async function drawPictures(
 				})(),
 				...placesOf(main),
 				backdrop: venueBackdrop,
+				logo: o.brand?.icon,
 			}),
 		),
 	);
@@ -614,7 +621,7 @@ async function drawPictures(
 			layout: layoutTitle(lap.title, o.trackName, l),
 			clockwise: clockwise(lap.line),
 		};
-		await o.put(`${o.out}/${l}/${f.loading}`, await draw({ kind: "loading", ...base, backdrop: backdrops.get(l), panel }));
+		await o.put(`${o.out}/${l}/${f.loading}`, await draw({ kind: "loading", ...base, backdrop: backdrops.get(l), panel, logo: o.brand?.logo }));
 	}
 	log(`  pictures: the venue's icon; ${drawn.length} layouts' icons, thumbnails, wheel maps and loading screens (${backdrops.size} over the track rendered)`);
 }
@@ -1216,6 +1223,9 @@ async function writeLayout(job: Rf2Job, l: string, s: LayoutSources): Promise<La
 		}),
 	);
 	await put(job, `${dir}/${l}.wet`, wetText());
+	// (its TV cameras, where it has any: the same shots as AC's, from its fast line's AI line)
+	const shots = cameraShots(lay.cameras ?? [], { fast: lay.lines.fast as RacingLine, points: fast.points, along: fast.along, y: floor });
+	if (shots.length) await put(job, `${dir}/${l}.cam`, rf2CamText(shots, fast.points, fast.along, job.axes));
 	job.log(`  ${l}: ${(timing.lap / 1000).toFixed(3)} km, ${beams.length} timing beams`);
 	return { line: mapLine(fast.points), points: fast.points, lap: timing.lap, title, location };
 }
@@ -1316,10 +1326,14 @@ export async function buildRf2(files: HostFiles, o: Rf2Options): Promise<Rf2Buil
 			laps,
 			placed,
 			acTrack: o.acTrack,
+			brand: await trackBrand(files, project),
 			put: (path, data) => put(job, path, data),
 			log,
 		});
 	else log("  pictures: none drawn here (no canvas): the game shows none, and loads on black");
+	// (the pictures the track keeps laid over those drawn, as the build's own: copied into ModDev with them; keptpictures.ts)
+	const kept = await applyKept(files, project, "rf2", out, (path, data) => put(job, path, data));
+	if (kept) log(`  pictures: ${kept} kept pictures laid over those drawn`);
 
 	// ---- tried in rFactor 2's Mod Mode: the location copied into its ModDev/Locations
 	let installed: string | null = null;

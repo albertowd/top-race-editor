@@ -1,4 +1,4 @@
-import { CATEGORIES, CATEGORY_ORDER, type CategoryInfo, categoryKey, countIn, UNCOUNTED } from "../domain/categories";
+import { CATEGORIES, type CategoryInfo, categoryKey, countIn, SIDEBAR_ORDER, UNCOUNTED } from "../domain/categories";
 import { useEditor, useEditorShallow } from "../store/EditorContext";
 import { CATEGORY_ICONS, Icon } from "./icons";
 
@@ -20,13 +20,19 @@ export function Sidebar() {
 				<div key={group} className="side-group">
 					{group === "Track" ? null : <h2>{group}</h2>}
 					<ul>
-						{CATEGORY_ORDER.filter((c) => CATEGORIES[c].group === group).map((c) => {
+						{SIDEBAR_ORDER.filter((c) => CATEGORIES[c].group === group).map((c) => {
 							const info = CATEGORIES[c];
 							const n = UNCOUNTED.has(c) ? null : countIn(c, roads, objects, layout);
 							const key = categoryKey(c);
 							return (
 								<li key={c}>
-									<button type="button" className="side-item" aria-current={focus === c} title={`${info.what} (${key})`} onClick={() => ed.setFocus(c)}>
+									<button
+										type="button"
+										className="side-item"
+										aria-current={focus === c}
+										title={key ? `${info.what} (${key})` : info.what}
+										onClick={() => ed.setFocus(c)}
+									>
 										<span className={`side-icon side-${c}`}>
 											<Icon name={CATEGORY_ICONS[c]} />
 										</span>

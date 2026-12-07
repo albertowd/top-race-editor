@@ -145,6 +145,13 @@ const PATHS = {
 			/>
 		</>
 	),
+	cameras: (
+		<>
+			<rect x="1.75" y="4" width="8.5" height="5.5" rx="1" />
+			<path d="M10.25 5.75l4-1.75v6.5l-4-1.75" strokeLinejoin="round" />
+			<path d="M6 9.5v5M3.5 14.5h5" />
+		</>
+	),
 	poles: (
 		<>
 			<path d="M6 14.5V3.5M4 14.5h4" />
@@ -210,6 +217,7 @@ export const CATEGORY_ICONS: Record<Category, IconName> = {
 	rumbles: "rumbles",
 	paint: "paint",
 	race: "race",
+	cameras: "cameras",
 	poles: "poles",
 	tyres: "tyres",
 	props: "props",

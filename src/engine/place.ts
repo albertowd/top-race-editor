@@ -4,6 +4,7 @@
 //
 // Paths in the description are from the project's root; the edits' files from the terrain's own folder.
 import { bytesOf, own, sha1, Writer } from "./bin";
+import type { FarDoc } from "./farland";
 import { type Grid, gaussianFilter, greyOpening, grid, Sampler, uniformFilter } from "./ndimage";
 import { readNpz } from "./npz";
 import { byCodePoint } from "./order";
@@ -53,6 +54,8 @@ export interface TerrainDoc {
 	grid: Area2 & { cell_m: number };
 	filters: Filters;
 	edits?: Edit[];
+	/** the land round it, out to where it is seen from the track (farland.ts): not the place's, the far ground's */
+	far?: FarDoc;
 }
 
 /** Why a height is not the ground (0: it is). */
@@ -492,7 +495,9 @@ function sortedJson(v: unknown): string {
 
 /** What the place hangs on: its description, the files it reads (by name and size; its edits' files by their bytes) and PLACE_VERSION. */
 export async function placeKey(doc: TerrainDoc, src: PlaceSource & { size(path: string): Promise<number> }) {
-	const parts = [sortedJson(doc), `place ${PLACE_VERSION}`];
+	// (the far land not the place's: the place the same whatever it says)
+	const { far: _far, ...placeDoc } = doc;
+	const parts = [sortedJson(placeDoc), `place ${PLACE_VERSION}`];
 	const files: string[] = [doc.place.location, doc.image.file, ...(doc.photo ? [doc.photo.file] : [])];
 	for (const p of [...doc.heights.files, ...(doc.buildings?.files ?? [])]) files.push(...(await src.glob(p)));
 	for (const f of files) parts.push(`${f} ${await src.size(f).catch(() => -1)}`);

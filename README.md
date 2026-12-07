@@ -59,11 +59,11 @@ before, and takes any track's folder.
 
 - **The toolbar** (top): the tools for what you're working on (Select, Add Node, New Road, Measure, Place), Undo and
   Redo, what the map shows (the layers button), Build for the games, New Track, Help, and **Save**.
-- **The categories** (left): pick what to work on: Roads, Rumbles, Paint, Grid, timing & lines, Light poles, Tyre
-  walls, Cones & boards, Scenery, Buildings, Static objects, Terrain. In a category only its own things can be
-  picked, and the rest of the map is shown, dimmed or hidden (**Everything else**, top of the inspector).
-  **Overview** lets you pick anything. Keys `1` to `9`, `0`, `-` and `=` switch between them; `\` hides the sidebar
-  for more map.
+- **The categories** (left): pick what to work on: Roads, Rumbles, Paint, Grid, timing & lines, TV cameras, Light
+  poles, Tyre walls, Cones & boards, Scenery, Buildings, Static objects, Terrain. In a category only its own things can
+  be picked, and the rest of the map is shown, dimmed or hidden (**Everything else**, top of the inspector).
+  **Overview** lets you pick anything. Keys `1` to `9`, `0`, `-` and `=` switch between them, in order but for TV
+  cameras, which has no key; `\` hides the sidebar for more map.
 - **The map** (middle): wheel to zoom at the cursor; drag empty map, or drag with the right or middle button, to pan.
   The bar at the bottom says where the cursor is, and on a road, how far along it you are.
 - **The inspector** (right): what you picked, and the category's own tools.
@@ -106,11 +106,13 @@ Pick a road, then **Rumbles** or **Paint** to see what runs along it. Drag a rum
 road, and its end (an orange triangle) to make it start or end elsewhere. Their forms set the kind, width and
 colour.
 
-**Paint Marks** (in Paint) holds paint that isn't along one road: start lines, the grid's boxes and the pit
-boxes' marks, and lines across a road. **Paint Round** paints round a layout's grid slots or pit boxes as they
-stand. Tick **Number each** to paint each one's number in front of it too, read by the driver in it; **Only Number** adds
-the numbers to boxes already painted. A number is one mark: move or turn it as any other, its number and height in its
-form.
+**Paint Marks** (in Paint) holds paint that isn't along one road: lines across or beside a road, strips, a pit
+lane's lines. The grid's boxes, the pit boxes' marks and their numbers, and the start lines are apart, in **Grid,
+timing & lines** (**Grid & start paint**): only there are they shown with the rest of the paint and picked. There
+**Lay Out Along a Line** paints them (**Grid Paint**, **Pit Box Paint**); **Paint Round** paints round a layout's grid
+slots or pit boxes as they stand. Tick **Number each** to paint each one's number in front of it too, read by the
+driver in it; **Only Number** adds the numbers to boxes already painted. A number is one mark: move or turn it as any
+other, its number and height in its form. **Paint a Start Line Across a Road** paints one from edge to edge.
 
 A paint mark is a curve, like a tyre wall: drag its nodes and handles, `A` adds a node, `S` smooths it. To paint one,
 **Place** and drag from its start to its end, then click on to carry it on; drag again for a new one. A node dragged
@@ -157,7 +159,13 @@ the layout at the top of the panel. **with the same** changes every layout that 
   and come out.
 - **In Assetto Corsa the pit lane must run the same way as the layout.** AC can't take a pit lane the cars drive
   against the racing line's direction, so lay it out going the way the track goes.
-- **Start lines** (in Paint) are painted on the track for every layout, chequered or a solid line.
+- **Start lines** are painted on the track for every layout, chequered or a solid line, along its start gate.
+- **TV cameras** have a category of their own. They film the races: Assetto Corsa's replays, rFactor 2's trackside
+  cameras, BeamNG.drive's races (a camera switched to as a car passes, as its own tracks' cinematic cameras are).
+  Each films the racing line from where its stretch starts, the diamond on the line, to where the next one's does.
+  **Place** puts a layout's cameras round its lap for you, from its last Assetto Corsa build: each where it sees its
+  stretch whole, near and from in front, with few cuts between them. Tick **keep it where it is** on a camera you placed
+  by hand (a tower's window, a grandstand) and placing again keeps it. Drag a camera to move it.
 - **Rubber** is the track's, not a layout's: it is in Paint, where a layout's racing lines can be copied in as rubber.
 - **Cars' width** is what the AI lines are made for (1.4 m unless you set it). The AI keeps half of it,
   and 0.3 m more, off the road's edges. It may run over a rumble's low ramp, but not over concrete (a concrete
@@ -248,7 +256,9 @@ build is quicker.
   gantry's start lights counting the start down. rFactor 2 runs no scripts on a track, so its screens are still
   pictures: the gantry's board shows the track's and the layout's names, and the fuel prices are drawn in seven
   segments as in the other games.
-  **Copy into rFactor 2's ModDev too** puts it there to try in Mod Mode (close rFactor 2 first).
+  **Copy into rFactor 2's ModDev too** puts it there to try in Mod Mode (close rFactor 2 first). It is built only
+  where rFactor 2's ModMgr is found (`Bin64/ModMgr.exe` in rFactor 2's folder, found in Steam's libraries or where
+  `RF2_FOLDER` says); without it, rFactor 2 can't be ticked.
 
 Each layout's pictures are renders of the built track, as the games' own tracks have, with the grass AC grows near
 the camera. A layout's picture shows the start gantry its lap runs under, seen from the track before it. A layout
@@ -257,6 +267,12 @@ the layout's outline over it (`outline.png`, drawn from its racing line). BeamNG
 and time trial. rFactor 2 gets pictures like its own tracks': each layout's icon and thumbnail of its lap, its map for
 the wheel's screen, and a loading screen (the track seen from its start, with its data and its map over it). The
 location's icon is the track with every layout's roads drawn over it.
+
+**Pictures…** in the dialog shows the pictures the last build drew for each game. Tick the ones you like and **Keep
+the Picked** (or **Keep All Drawn**): they are saved in the track's `source/pictures`, and every build uses them
+instead of drawing new ones. **Drop the Kept Ones Picked** lets the builds draw them again. A track's logo and icon
+are `source/track/ui/logo.png` and `source/track/ui/icon.png`: AC and Content Manager show the logo for every layout,
+rFactor 2 puts it on the loading screens and the icon on the location's picture.
 
 The dialog shows each stage, how long it may still take, and the log. You can close it and keep working while it
 builds. A track builds only when every layout is whole: its racing lines, grid, pits, timing gates and hotlap start.
@@ -303,6 +319,8 @@ the top left. It has its ground but no roads yet: draw them with **New Road**.
 
 - **"Assetto Corsa is running: close it before installing."** Close the game (Content Manager can stay open) and
   build again. The same goes for BeamNG.drive and rFactor 2.
+- **rFactor 2 can't be ticked** ("rFactor 2's ModMgr is not found"): install rFactor 2, or set `RF2_FOLDER` to its
+  folder (the one with `Bin64/ModMgr.exe`).
 - **The satellite picture is late** just after opening a track: the editor is working the ground out first. It
   fills in on its own a few seconds later.
 - **The build stops with a layout not whole:** the message names the layout and what it lacks (a racing line, a

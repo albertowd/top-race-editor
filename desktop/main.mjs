@@ -247,6 +247,8 @@ async function start() {
 		minHeight: 600,
 		title: "Top Race editor",
 		backgroundColor: BACKGROUND,
+		// (run from the source, Electron's own program has Electron's icon: the app's given the window, for the taskbar; packaged, the program has it)
+		...(app.isPackaged ? {} : { icon: join(HERE, "resources", "icon.ico") }),
 		show: false,
 		webPreferences: {
 			contextIsolation: true,

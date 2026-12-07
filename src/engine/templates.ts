@@ -93,7 +93,11 @@ export async function pageCatalogue(
 	for (const [id, m] of Object.entries(cat)) {
 		const it: CatalogueModel & { outline?: number[][] } = { ...m };
 		const at = `${editorModels}/${m.file}`;
-		if (m.materials === "track" && (await files.exists(at))) it.outline = await footprintOf(files, at, library, textures);
+		// (one that cannot be read here, a picture of it not in this track's textures, without an outline: the rest of the catalogue still the page's)
+		if (m.materials === "track" && (await files.exists(at))) {
+			const outline = await footprintOf(files, at, library, textures).catch(() => undefined);
+			if (outline) it.outline = outline;
+		}
 		out[id] = it;
 	}
 	return out;
