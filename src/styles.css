@@ -844,6 +844,8 @@ table.items td:first-child {
 	color: var(--label-2);
 }
 table.kinds th[scope="row"] {
+	color: inherit;
+	font-size: inherit;
 	font-weight: inherit;
 	text-align: left;
 }

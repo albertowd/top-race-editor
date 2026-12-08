@@ -248,14 +248,17 @@ function KindRow({
 	const choices = isModelKind(k) ? modelsOf(k) : [];
 	return (
 		<tr className={on ? "sel" : undefined}>
-			<td className="icon-cell">
+			{/* (the picture and count before the kind's name: tied to it, as a row header names only the cells after it) */}
+			<td className="icon-cell" headers={`kind-${k}`}>
 				<KindIcon kind={k} />
 			</td>
-			<td className="count">{countOf(objects, layout, k)}</td>
-			<td title={OBJECT_LABELS[k].what}>
+			<td className="count" headers={`kind-${k}`}>
+				{countOf(objects, layout, k)}
+			</td>
+			<th scope="row" id={`kind-${k}`} title={OBJECT_LABELS[k].what}>
 				{OBJECT_LABELS[k].many}
 				{isModelKind(k) && many ? <span className="dim">{k === "cones" || k === "boards" ? " · this layout" : " · every layout"}</span> : ""}
-			</td>
+			</th>
 			<KindTool k={k} same={same} choices={choices} models={models} />
 			<td>
 				<button
