@@ -7,7 +7,7 @@ const SOURCES: readonly (readonly [GroundPictureSource, string])[] = [
 	["generated", "Generated from it"],
 ];
 
-/** The ground's picture in the games: the satellite photo as it is, or one the build generates from what covers the ground where in it (grass, earth, paving),
+/** The ground's picture in the games: the satellite photo as it is, or one the build generates from what covers the ground where in it (grass or bare earth),
  * none of the photo's pixels in it (a photo that may not be handed on: Google's). The editor always draws the photo. Saved with the objects. */
 export function GroundPicturePanel() {
 	const ed = useEditor();
@@ -31,7 +31,7 @@ export function GroundPicturePanel() {
 			</Row>
 			<p className="note">
 				{value === "generated"
-					? "The build paints the ground from what covers it in the photo (grass, earth, paving), in its colours there, each with a texture of its own: none of the photo’s detail, and no tree shadows. The editor still shows the photo."
+					? "The build paints the ground as grass or bare earth from what covers it in the photo, in its colours there: dry dirt on higher ground, mud in the hollows, real ground textures up close. Paving is left to the roads and paved areas; none of the photo’s detail, and no tree shadows. The editor still shows the photo."
 					: "The games show the satellite photo as it is. Generate the ground instead where the photo may not be handed on (Google’s)."}
 			</p>
 		</section>

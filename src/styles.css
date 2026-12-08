@@ -245,6 +245,7 @@ label {
 	display: inline-flex;
 	gap: 6px;
 	align-items: center;
+	min-height: 20px;
 	color: var(--label);
 	cursor: pointer;
 }
@@ -384,7 +385,6 @@ main {
 .glass {
 	background: var(--glass);
 	backdrop-filter: blur(28px) saturate(1.5);
-	-webkit-backdrop-filter: blur(28px) saturate(1.5);
 	border: 1px solid var(--sep);
 	box-shadow:
 		0 0 0 0.5px rgba(0, 0, 0, 0.6),
@@ -394,7 +394,6 @@ main {
 	.glass {
 		background: var(--glass-solid);
 		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 	}
 }
 #msg {
@@ -455,10 +454,11 @@ main {
 	background: transparent;
 	font-weight: 400;
 }
-.side-item:hover:not(:disabled) {
+.side-item:hover:not(:disabled, [aria-current="true"]) {
 	background: var(--fill-quiet);
 }
-.side-item[aria-current="true"] {
+.side-item[aria-current="true"],
+.side-item[aria-current="true"]:hover {
 	background: var(--selection);
 }
 .side-icon {
@@ -666,6 +666,10 @@ p.note {
 	text-align: center;
 	font-variant-numeric: tabular-nums;
 }
+/* (on the selection's blue the secondary grey is under 4.5:1) */
+.list li.sel .badge {
+	color: var(--label);
+}
 .edited {
 	width: 6px;
 	height: 6px;
@@ -724,6 +728,25 @@ table.items select {
 	max-width: 108px;
 	padding: 0 18px 0 6px;
 	background-position: right 5px center;
+}
+/* (the start lines: each layout, where its line is painted under its name, and the line's style) */
+table.items caption {
+	margin: 4px 0 6px;
+	color: var(--label-2);
+	font-size: 12px;
+	text-align: left;
+}
+table.start-lines td.start-line-at {
+	width: auto;
+	color: var(--label);
+}
+table.start-lines .start-line-where {
+	display: block;
+	color: var(--label-2);
+	font-size: 11px;
+}
+table.start-lines td.start-line-style {
+	text-align: right;
 }
 table.items button.small {
 	min-height: 22px;
@@ -855,6 +878,7 @@ details.copy {
 	font-size: 12px;
 }
 details summary {
+	padding: 2px 0;
 	color: var(--label-2);
 	cursor: pointer;
 	width: fit-content;
@@ -1302,7 +1326,7 @@ dialog#helpbox {
 /* The track's name, a menu of the tracks to open; the loading screen and the note of what the editor waits on */
 .track-button {
 	max-width: 100%;
-	min-height: 0;
+	min-height: 20px;
 	padding: 0 18px 0 0;
 	position: relative;
 	background: transparent;
@@ -1472,11 +1496,20 @@ dialog#helpbox {
 	font-size: 12px;
 	font-weight: 400;
 }
-.row > span:first-child + span {
+.row > span:first-child + span,
+/* (a word before a field or a button, as L / R, in / out, ° off square: on the line, not a hint under it) */
+.row > span:not(:first-child):has(+ input, + select, + button, + label) {
 	flex-basis: auto;
 	margin-left: 0;
 	color: inherit;
 	font-size: inherit;
+}
+/* (a note in place of fields: beside the label, where the fields would be, quiet) */
+.row > span:first-child + span.hint {
+	flex: 1 1 0;
+	min-width: 0;
+	color: var(--label-2);
+	font-size: 12px;
 }
 /* (a legend's swatch, after the rows' spans) */
 .legend .row > span:first-child {
@@ -1600,4 +1633,11 @@ dialog#helpbox {
 	width: 16px;
 	height: 16px;
 	margin: 0;
+}
+
+/* (a choice that can't be made: its words as quiet as its box, as a disabled button's) */
+/* biome-ignore lint/style/noDescendingSpecificity: the labels' rules before it set where they lie, not their colour */
+label:has(> input:disabled) {
+	color: var(--label-2);
+	cursor: default;
 }

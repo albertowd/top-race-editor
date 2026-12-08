@@ -89,6 +89,18 @@ function terrainKey(t: Terrain, e: Key): boolean {
 
 /** What a key does (on the page, not while typing in a field); true if it did something. */
 export function handleKey(ed: Editor, e: Key, terrain?: Terrain | null): boolean {
+	// (a sheet open: Escape closes it, the help over the build's, and does nothing else)
+	if (e.key === "Escape") {
+		const s = ed.get();
+		if (s.helpOpen) {
+			ed.toggleHelp(false);
+			return true;
+		}
+		if (s.building.open) {
+			ed.closeBuild();
+			return true;
+		}
+	}
 	if (terrain && ed.get().focus === "terrain" && terrainKey(terrain, e)) return true;
 	if (e.key === "Enter") {
 		const drawing = !!ed.get().newRoad;

@@ -24,22 +24,13 @@ export function PlacePanel() {
 	const fromLongitude = place.longitude == null ? "from the longitude" : String(Math.round(place.longitude / 15));
 	return (
 		<>
-			<Row label="Place">
-				<NumberField
-					label="Latitude (°)"
-					step={0.000001}
-					value={place.latitude ?? null}
-					placeholder="the track's geotag"
-					onCommit={(v) => set("latitude", v)}
-				/>
-				<NumberField
-					label="Longitude (°)"
-					step={0.000001}
-					value={place.longitude ?? null}
-					placeholder="the track's geotag"
-					onCommit={(v) => set("longitude", v)}
-				/>
-				<span>degrees, north and east positive: where the games put the sun, moon and stars</span>
+			<Row label="Latitude">
+				<NumberField label="Latitude (°)" step={0.000001} value={place.latitude ?? null} placeholder="geotag's" onCommit={(v) => set("latitude", v)} />
+				<span>degrees, south negative</span>
+			</Row>
+			<Row label="Longitude">
+				<NumberField label="Longitude (°)" step={0.000001} value={place.longitude ?? null} placeholder="geotag's" onCommit={(v) => set("longitude", v)} />
+				<span>degrees, west negative: where the games put the sun, moon and stars</span>
 			</Row>
 			<Row label="Time zone">
 				<NumberField label="Hours from UTC" step={0.25} value={place.utc_offset ?? null} placeholder={fromLongitude} onCommit={(v) => set("utc_offset", v)} />

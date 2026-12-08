@@ -18,6 +18,7 @@ function fakeEditor() {
 		"setMode",
 		"smoothPicked",
 		"toggleHelp",
+		"closeBuild",
 		"set",
 	] as const;
 	const ed = Object.fromEntries(fns.map((f) => [f, vi.fn()])) as Record<(typeof fns)[number], ReturnType<typeof vi.fn>>;
@@ -73,5 +74,18 @@ describe("the keys", () => {
 		for (const f of ["deleteSelected", "deleteRoad", "escape", "checkSurface", "joinNearest", "smoothPicked", "toggleHelp", "finishNewRoad"] as const)
 			expect(ed[f]).toHaveBeenCalledTimes(1);
 		expect(ed.set).toHaveBeenCalledWith({ space: true });
+	});
+
+	it("close a sheet on Escape, the help first, before anything else", () => {
+		const { ed, editor, state } = fakeEditor();
+		state.helpOpen = true;
+		state.building = { ...state.building, open: true };
+		expect(handleKey(editor, key("Escape"))).toBe(true);
+		expect(ed.toggleHelp).toHaveBeenCalledWith(false);
+		expect(ed.closeBuild).not.toHaveBeenCalled();
+		state.helpOpen = false;
+		handleKey(editor, key("Escape"));
+		expect(ed.closeBuild).toHaveBeenCalledTimes(1);
+		expect(ed.escape).not.toHaveBeenCalled();
 	});
 });

@@ -94,6 +94,21 @@ function KindIcon({ kind, size = 28 }: Readonly<{ kind: ObjectKind; size?: numbe
 				}}
 			/>
 		);
+	// (the safety car's start: its box, filled, as on the map; it has no picture of its own)
+	if (kind === "safety_car")
+		return (
+			<span
+				className="kind-icon"
+				aria-hidden="true"
+				style={{
+					display: "inline-block",
+					width: size,
+					height: size,
+					background: `linear-gradient(${OBJECT_COLOURS.safety_car} 0 0) center / 36% 62% no-repeat`,
+					borderRadius: 4,
+				}}
+			/>
+		);
 	// (a racing line: a stroke of its colour on the map)
 	if (isLineKind(kind))
 		return (
@@ -200,7 +215,7 @@ function KindTool({ k, same, choices, models }: Readonly<{ k: ObjectKind; same: 
 					title="Place the layout's TV cameras round its lap, from its last Assetto Corsa build: where each sees its stretch whole, near and from in front, with few cuts between them. Those kept where they are stay; the others are replaced. Build for Assetto Corsa first"
 					onClick={() => void ed.placeCameras()}
 				>
-					Place
+					Round the lap
 				</button>
 			</td>
 		);
@@ -268,15 +283,18 @@ function startLineAt(gate: boolean, grid: number): string {
 function StartLines({ objects }: Readonly<{ objects: TrackObjects }>) {
 	const ed = useEditor();
 	return (
-		<table className="items" aria-label="Start lines">
+		<table className="items start-lines" aria-label="Start lines">
 			<caption>Start lines (every layout's, all painted on the track)</caption>
 			<tbody>
 				{Object.entries(objects.layouts).map(([name, lay]) => {
 					const gate = lay.timing?.some((t) => t.name === START_GATE);
 					return (
 						<tr key={name}>
-							<td>{name}</td>
-							<td>
+							<td className="start-line-at">
+								{name}
+								<span className="start-line-where">{startLineAt(!!gate, lay.grid?.length ?? 0)}</span>
+							</td>
+							<td className="start-line-style">
 								<SelectField
 									label={`Start line of ${name}`}
 									value={lay.start_line ?? "none"}
@@ -284,7 +302,6 @@ function StartLines({ objects }: Readonly<{ objects: TrackObjects }>) {
 									onChange={(v) => ed.setStartLine(v === "none" ? null : v, name)}
 								/>
 							</td>
-							<td className="dim">{startLineAt(!!gate, lay.grid?.length ?? 0)}</td>
 						</tr>
 					);
 				})}
@@ -297,7 +314,7 @@ function StartLines({ objects }: Readonly<{ objects: TrackObjects }>) {
 const START_LINES: Options<StartLineStyle | "none"> = [
 	["none", "none"],
 	["checker", "chequered"],
-	["line", "a solid white line"],
+	["line", "solid white"],
 ];
 
 /** How many cars a race of the layout takes in the game: one for each grid slot with a pit box too (the export sets it so). */
@@ -570,8 +587,8 @@ function ObjectHero({ objects, layout, pick }: Readonly<{ objects: TrackObjects;
 				<div className="card-preview" aria-hidden="true">
 					<span style={{ fontSize: `${Math.max(11, Math.min(34, 120 / Math.max(text.length, 1)))}px` }}>{text}</span>
 				</div>
-			) : pick.kind === "cameras" ? (
-				<KindIcon kind="cameras" size={72} />
+			) : pick.kind === "cameras" || pick.kind === "safety_car" ? (
+				<KindIcon kind={pick.kind} size={72} />
 			) : (
 				<img className="hero-picture" src={it ? modelIcon(it.model) : kindIcon(pick.kind)} alt="" width={72} height={72} />
 			)}
@@ -1305,7 +1322,7 @@ function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: Object
 					title="Its handles along the way through its neighbours (S): the node picked, or every node"
 					onClick={() => ed.smoothPicked()}
 				>
-					Smooth {node ? "node" : "all"}
+					Smooth {node ? "Node" : "All"}
 				</button>
 			</Row>
 			<p className="note">
@@ -1404,7 +1421,7 @@ function MarkCurveRows({
 					title="Its handles along the way through its neighbours (S): the node picked, or every node"
 					onClick={() => ed.smoothPicked()}
 				>
-					Smooth {node ? "node" : "all"}
+					Smooth {node ? "Node" : "All"}
 				</button>
 			</Row>
 			<Row label="Width">

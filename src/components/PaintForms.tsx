@@ -258,8 +258,8 @@ export function KerbsForm() {
 				))}
 			</details>
 			<p className="hint">
-				A rumble lies outside the road's edge, going outward. Click a row to select it: its ends show as triangles on the map, to drag. Kept in the roads file;
-				the build makes the kerbs from it once the kerbs are rebuilt.
+				A rumble lies outside the road's edge, going outward. Click a row to select it: its ends show as triangles on the map, to drag. The next build makes
+				them in the games.
 			</p>
 		</Group>
 	);

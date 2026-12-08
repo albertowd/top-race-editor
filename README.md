@@ -164,7 +164,7 @@ the layout at the top of the panel. **with the same** changes every layout that 
 - **TV cameras** have a category of their own. They film the races: Assetto Corsa's replays, rFactor 2's trackside
   cameras, BeamNG.drive's races (a camera switched to as a car passes, as its own tracks' cinematic cameras are).
   Each films the racing line from where its stretch starts, the diamond on the line, to where the next one's does.
-  **Place** puts a layout's cameras round its lap for you, from its last Assetto Corsa build: each where it sees its
+  **Round the lap** puts a layout's cameras round its lap for you, from its last Assetto Corsa build: each where it sees its
   stretch whole, near and from in front, with few cuts between them. Tick **keep it where it is** on a camera you placed
   by hand (a tower's window, a grandstand) and placing again keeps it. Drag a camera to move it.
 - **Rubber** is the track's, not a layout's: it is in Paint, where a layout's racing lines can be copied in as rubber.

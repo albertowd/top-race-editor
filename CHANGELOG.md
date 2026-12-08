@@ -7,7 +7,7 @@
 - A track keeps only its own materials, pictures and lights; the editor's fill in the rest.
 - A track can put its own pictures on the editor's models, such as its brand on the banners.
 - Bring In is gone: every road is drawn in the editor.
-- TV cameras for each layout, in a category of their own: place them by hand, or let Place put them round the lap for you.
+- TV cameras for each layout, in a category of their own: place them by hand, or let Round the lap place them for you.
 - TV cameras are used in Assetto Corsa's replays, as rFactor 2's trackside cameras and in BeamNG.drive's races.
 - Build dialog: Pictures… lets you keep the pictures you like, and every build uses them from then on.
 - A track's logo and icon shown in Assetto Corsa, Content Manager and rFactor 2.
@@ -37,6 +37,11 @@
 - Fixed: the night view going dark when a model can't be read with the track's textures.
 - Fixed: a paved area's picture smeared along its edges.
 - Fixed: Assetto Corsa crashing, or karts falling through, on very large road meshes.
+- The side panels blur the map behind them, so its labels no longer show through the forms.
+- Escape closes the Build and Help windows.
+- Choices that can't be made are greyed out, and the category you are in stays highlighted under the mouse.
+- Fixed: a road node's widths and handles broken onto lines of their own.
+- Fixed: the safety car's missing picture in Grid, timing & lines, and the start lines' list squeezed.
 
 ## 0.2.2
 

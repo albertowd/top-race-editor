@@ -477,7 +477,7 @@ describe("the objects panel", () => {
 		expect(ed.get().objects?.objects[0].curve[1].corner).toBe(true);
 		await userEvent.click(screen.getByLabelText("corner"));
 		expect(ed.get().objects?.objects[0].curve[1].corner).toBeUndefined();
-		await userEvent.click(screen.getByRole("button", { name: "Smooth node" }));
+		await userEvent.click(screen.getByRole("button", { name: "Smooth Node" }));
 		const spacing = screen.getByLabelText("Spacing (m)");
 		await userEvent.clear(spacing);
 		await userEvent.type(spacing, "0.5{Enter}");

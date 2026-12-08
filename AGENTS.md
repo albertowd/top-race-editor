@@ -120,7 +120,7 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 - **Cars' width** (`ai.width`, 1.4 m default): AI lines keep half of it plus 0.3 m off road edges, may use a
   rumble's low ramp, never concrete or a rumble's back.
 - **TV cameras** (their own category; `cameras`: `x`, `z`, `height` over the ground, `from` metres along the fast line, optional `fov`
-  [narrow, wide] and `locked`): each films the fast line from its `from` to the next one's. **Place** puts them round
+  [narrow, wide] and `locked`): each films the fast line from its `from` to the next one's. **Round the lap** puts them round
   the lap from the layout's last AC build (rays cast through its models: each where it sees its stretch whole, near
   and from in front, few cuts), keeping the `locked` ones; a minute or so a layout. Drag a camera, or its diamond on
   the fast line to move where its stretch starts.
