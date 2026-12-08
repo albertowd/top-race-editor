@@ -2,26 +2,31 @@
 
 ## Unreleased
 
-- The grid's and pit boxes' paint, their numbers and the start lines are in Grid, timing & lines, laid out, picked and moved there; Paint holds the rest of the paint marks, no longer crowded with them.
-- What you pick has its nodes and handles drawn over everything: a building standing on a fence or a paved area no longer hides them.
-- The night view lights a track again when one of the editor's models can't be read with that track's textures, as Tarumã couldn't read the Velopark's buildings: the track went dark, its poles' lights lost with them.
-- TV cameras for each layout, in a category of their own: drag them, set their zoom, or press Place to have them put round the lap where each sees its stretch whole, those you keep staying where they are. Assetto Corsa's replays use them, rFactor 2 as its trackside cameras, and BeamNG.drive in its races, switching to each as a car passes, as its own tracks' cinematic cameras do.
-- BeamNG: the level has the track's north as its north, so BeamNG's compass and map are right; the starts' maps are north up too.
-- BeamNG: the ground grass grows on is a BeamNG terrain, with BeamNG's own grass on it.
-- The Velopark's trees made again, fuller, with leaves and bark from photos of real ones; none of their leaf cards laid flat (a blade across the sky from a kart's seat): each clump crossed by an upright one, a card facing down only under the crown. Tarumã's pines the same.
-- Tarumã's race direction tower, lounge, white shed and kiosk: glass windows you see into plastered rooms, ceiling lamps lit at night; the tower's upper top lights opened out.
-- Tarumã's pit roofs: light trapezoidal fibre cement sheets, their ribs a row of teeth along their edges, a deep beam under them, on dark grey posts.
-- Tarumã's water tower on a red and white lattice, its tank pale green; its pit wall grey; a blue drum to place.
-- Tarumã's ambulance to place: a small white van of a Fiat Doblò's lines, its body one smooth skin lit round, its nose, roof and back's corners rounded, its bumpers black round its corners, its wheels in their arches, its cab seen through its glass, lettered on its sides, back and hood; a plainer one in its place from 45 m, in Assetto Corsa and BeamNG.
-- Tarumã's lounge: grey plaster under an old grey roof, its rooms seen through its windows, its doors; the bar in its front at its east end, its counter out through a hatch, lit at night, the office behind it; its veranda along the middle of its front, out to an eave that runs straight across the yard where the house is turned; a lean-to on its back.
-- Tarumã's podium of five places, numbered, and its backdrop, black with Techspeed's logo over it, to place.
-- A paved area's picture is no longer smeared along its edges: a point the floor puts a hair off the area's triangles is mapped where it is, not as its nearest corner.
-- Terrain: the land round the track out to where it is seen (its `far`): its heights from files of their own, coarser farther out, the place's ground blended into them at its edge, the Earth's curve taken off; laid as the far ground past the map, its points farther apart farther out, on pictures painted from its photos as the generated ground is, its woods a cover of their own. BeamNG sees the level as far as it reaches.
-- Tarumã's wire fence seen from both sides.
-- Pictures… in the Build dialog shows the pictures the last build drew for each game: keep the ones you like (in the track's `source/pictures`) and every build uses them instead of drawing new ones, until you drop them. A track's logo and icon (`source/track/ui/logo.png`, `icon.png`): AC and Content Manager show the logo for every layout, rFactor 2 puts it on its loading screens and the icon on the location's picture.
-- rFactor 2 is built only where its ModMgr is found (`Bin64/ModMgr.exe` in rFactor 2's folder, or where `RF2_FOLDER` says): elsewhere the Build dialog greys it out and says why, and a build from the command line asking for it doesn't start.
-- BeamNG: the trees sway in the wind (their wind in their points' colours); a forest item with no trunk to hit (shrubs) driven through; the forest's materials named after the level, not the Velopark.
-- Assetto Corsa: a mesh the karts drive on or hit is cut into pieces of at most 65535 faces, and an empty one is left a plain node. With more, Custom Shaders Patch 0.2's physics missed some of its faces, and AC crashed loading an AI line over one.
+- The editor belongs to no track: the first time it opens, it starts the new-track wizard.
+- Every model can be placed on any track and is named for what it is; its materials and pictures come with the editor.
+- A track keeps only its own materials, pictures and lights; the editor's fill in the rest.
+- A track can put its own pictures on the editor's models, such as its brand on the banners.
+- TV cameras for each layout, in a category of their own: place them by hand, or let Place put them round the lap for you.
+- TV cameras are used in Assetto Corsa's replays, as rFactor 2's trackside cameras and in BeamNG.drive's races.
+- Build dialog: Pictures… lets you keep the pictures you like, and every build uses them from then on.
+- A track's logo and icon shown in Assetto Corsa, Content Manager and rFactor 2.
+- The grid's, pit boxes' and start lines' paint is in Grid, timing & lines; Paint holds the rest.
+- What you pick is drawn over everything, so a building on a fence no longer hides its handles.
+- Terrain: the hills and land round the track, out to the horizon.
+- rFactor 2 can be built only where rFactor 2 is installed (its ModMgr is found); otherwise the Build dialog greys it out.
+- BeamNG: the compass and map point the right way.
+- BeamNG: grass grows on the ground as on BeamNG's own tracks.
+- BeamNG: trees sway in the wind, and shrubs can be driven through.
+- BeamNG: two tracks installed together no longer mix up their materials.
+- Trees made again, fuller and more real; pines too.
+- Windows you see into on the race tower, lounge, white shed and kiosk, lit at night.
+- New pit roofs, water tower, pit wall colour and lounge, with its bar and veranda.
+- An ambulance, a podium with its backdrop and a blue drum to place.
+- The bent wire fence seen from both sides.
+- Fixed: the night view going dark when a model can't be read with the track's textures.
+- Fixed: a paved area's picture smeared along its edges.
+- Fixed: Assetto Corsa crashing, or karts falling through, on very large road meshes.
+- Bring In is gone: every road is drawn in the editor.
 
 ## 0.2.2
 

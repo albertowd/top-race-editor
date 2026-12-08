@@ -558,7 +558,7 @@ export function coneParts(track: { id: string; name: string }, sets: ConeSet[], 
 		boards.forEach((b, k) => {
 			const g = `board${k}`;
 			const n = Array.from({ length: 8 }, (_, j) => `b${k}_${j}`);
-			const mesh = `tsvp_${name}_board${k}`;
+			const mesh = `${track.id}_${name}_board${k}`;
 			meshes.push({ name: mesh, P: b.P, N: b.N, U: b.U, F: b.F });
 			flex.push([mesh, [g]]);
 			nodes.push({ group: g }, { nodeWeight: BOARD_MASS / 8 }, ...b.box.map((c, j) => [n[j], ...c.map(r4)]));
@@ -624,15 +624,15 @@ export function coneParts(track: { id: string; name: string }, sets: ConeSet[], 
 	}
 	files.set(`vehicles/cones/${track.id}_cones.jbeam`, JSON.stringify(parts, null, 1));
 	if (meshes.length && boardTexture) {
-		files.set(`vehicles/cones/${track.id}_boards.dae`, boardsDae(meshes));
+		files.set(`vehicles/cones/${track.id}_boards.dae`, boardsDae(meshes, `${track.id}_marker_boards`));
 		files.set(`vehicles/cones/${track.id}_boards.png`, boardTexture);
 		files.set(
 			`vehicles/cones/${track.id}_boards.materials.json`,
 			JSON.stringify(
 				{
-					tsvp_marker_boards: {
-						name: "tsvp_marker_boards",
-						mapTo: "tsvp_marker_boards",
+					[`${track.id}_marker_boards`]: {
+						name: `${track.id}_marker_boards`,
+						mapTo: `${track.id}_marker_boards`,
 						class: "Material",
 						persistentId: uuid5(`${track.id}/boards`),
 						version: 1.5,

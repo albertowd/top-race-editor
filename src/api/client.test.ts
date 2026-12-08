@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, EngineClient, type LocalEngine } from "./client";
 
-/** An engine window answering roads and meshes of the track it has open. */
+/** An engine window answering the roads of the track it has open. */
 function engineWindow(folder = "D:/tracks/a") {
 	let open = folder;
 	return {
@@ -9,7 +9,6 @@ function engineWindow(folder = "D:/tracks/a") {
 		project: vi.fn(async () => open),
 		call: vi.fn(async (_m: string, p: { folder: string; path: string; body?: unknown }) => {
 			if (p.path === "/api/roads") return { roads: [], folder: p.folder };
-			if (p.path === "/api/meshes") return { meshes: [{ name: "M" }] };
 			if (p.path === "/api/open") {
 				open = (p.body as { folder: string }).folder;
 				return { ok: true, name: "B", folder: open };
@@ -24,13 +23,12 @@ describe("the engine client", () => {
 		const local = engineWindow();
 		const c = new EngineClient(local as unknown as LocalEngine);
 		expect(await c.roads()).toEqual({ roads: [], folder: "D:/tracks/a" });
-		expect(await c.meshes()).toEqual([{ name: "M" }]);
 		expect(local.call).toHaveBeenCalledWith("api", { folder: "D:/tracks/a", path: "/api/roads", body: undefined });
-		await c.bring("m.glb", "X").catch(() => {});
+		await c.fit({ name: "X" } as never).catch(() => {});
 		expect(local.call).toHaveBeenLastCalledWith("api", {
 			folder: "D:/tracks/a",
-			path: "/api/bring",
-			body: { model: "m.glb", name: "X" },
+			path: "/api/fit",
+			body: { road: { name: "X" } },
 		});
 		// (the folder asked of it once; again after another track is opened)
 		expect(local.project).toHaveBeenCalledTimes(1);
@@ -51,7 +49,7 @@ describe("the engine client", () => {
 			call: local.call,
 			whenReady: async () => false,
 		} as unknown as LocalEngine);
-		await expect(alone.meshes()).rejects.toMatchObject({ status: 503, message: /no engine window/ });
+		await expect(alone.roads()).rejects.toMatchObject({ status: 503, message: /no engine window/ });
 		expect(local.call).toHaveBeenCalledTimes(2);
 	});
 

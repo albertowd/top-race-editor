@@ -2,7 +2,7 @@
 // meshes it grows on (GRASS_MESHES), where nothing of the materials that keep it off (OCCLUDING_MATERIALS: roads, kerbs, buildings) lies over them, and where
 // the ground's own colour is green (CSP's colour mask). Each clump two crossed quads, a little turned, sized and tilted at random (seeded: the same each time),
 // tinted the colour of the ground under it. In AC's axes (y up).
-import { seeded } from "./beamng/grass";
+import { seeded } from "./grassblades";
 import type { V3 } from "./trackrender";
 
 /** a clump's height and width, metres */

@@ -6,7 +6,6 @@ import { bumpsJson } from "../editing/bumps";
 import { acFolder } from "./acbuild";
 import { firstLines } from "./ailines";
 import { type BeamngHost, buildBeamng } from "./beamng/level";
-import { type BringSettings, bringIn, roadMeshesOffered } from "./bringin";
 import { builderOf, normalPath, type SystemHost, toolsOf } from "./build";
 import { loadBumps, saveBumps } from "./bumpsfile";
 import { placeCameras } from "./cameraplace";
@@ -150,16 +149,6 @@ export function imageWidth(b: Uint8Array, fallback = 8192): number {
 	return imageSize(b)?.[0] ?? fallback;
 }
 
-/** Where a track's road meshes are read from, to be brought in (config.py's meshes_from, road_models). */
-const bringSettings = (files: HostFiles, s: TrackSettings): BringSettings => ({
-	project: s.project,
-	models: settingsPaths(s).models,
-	roads: settingsPaths(s).roads,
-	described: async () => (await trackRoads(files, s)).map((r) => ({ name: asText(r.name), mesh: r.mesh as string })),
-	meshesFrom: typeof s.track.meshes_from === "string" ? `${s.project}/${s.track.meshes_from}` : `${s.project}/build/cache/floors_before_merge`,
-	roadModels: Array.isArray(s.track.road_models) ? (s.track.road_models as string[]) : undefined,
-});
-
 const widths = new Map<string, number>();
 
 /** The track's one map, where it has one: its tiles' folder and what its map.json says (metres it spans, pixels a side at its whole
@@ -292,7 +281,7 @@ const GET: Record<string, Route> = {
 		return (await files.exists(p)) ? JSON.parse(new TextDecoder().decode(await files.read(p))) : {};
 	},
 	// (the objects file of version 3 as it is; one of version 2 converted; none yet, read from the models)
-	"/api/objects": (files, s) => trackObjects(files, s, settingsPaths(s).models),
+	"/api/objects": (files, s) => trackObjects(files, s),
 	// (the roads' bumps made by hand: none, an empty set)
 	"/api/bumps": async (files, s) => bumpsJson(await loadBumps(files, s.project)) as unknown as PyJson,
 	"/api/trees": async (files, s) => ({ trees: await loadTrees(files, s) }),
@@ -305,10 +294,6 @@ const GET: Record<string, Route> = {
 		const given = s.track.context_models as [string, string[], string][] | undefined;
 		return trackContext(files, settingsPaths(s).models, await libraryOf(files, s.project), given);
 	},
-	// (the roads in the track's models not described yet, the biggest first)
-	"/api/meshes": async (files, s) => ({
-		meshes: await roadMeshesOffered(files, bringSettings(files, s), await libraryOf(files, s.project)),
-	}),
 	// (the terrain as saved; its picture, made smaller by the host (Chromium); a raster edit's file)
 	"/api/terrain": (files, s) => terrainInfo(files, s.project),
 	"/api/terrain/image": async (files, s, _q, _b, host) => {
@@ -438,12 +423,6 @@ const POST: Record<string, Route> = {
 		const b = (body ?? {}) as { road?: RoadDesc; roads?: RoadDesc[] };
 		if (!b.road) throw new Error("needs: road");
 		return roadPreview(b.road, b.roads ?? []);
-	},
-	// (a road mesh of the track's models brought in: described, its curve fitted, not saved)
-	"/api/bring": async (files, s, _q, body) => {
-		const b = (body ?? {}) as { model?: string; name?: string };
-		if (!b.model || !b.name) throw new Error("needs: model, name");
-		return bringIn(files, bringSettings(files, s), b.model, b.name, await libraryOf(files, s.project));
 	},
 	// (a road given by points, its curve fitted: as /api/roads fits them)
 	"/api/fit": async (_files, _s, _q, body) => {

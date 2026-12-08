@@ -177,8 +177,6 @@ describe("the page’s calls answered by the engine", () => {
 			expect(readFileSync(join(dir, "tools", "reference", "roads.json"), "utf-8")).toBe(before);
 			// (no track file before: none kept)
 			expect(existsSync(join(dir, "build", "cache", "roads_backup"))).toBe(false);
-			// (a track with no models: no road meshes to bring in)
-			expect(await ch.call("api", { folder: dir, path: "/api/meshes" })).toEqual({ meshes: [] });
 			// (a track with no terrain: said so; a call needing what this host has not, or one there is none of: said so)
 			expect(await ch.call("api", { folder: dir, path: "/api/terrain" })).toEqual({
 				exists: false,

@@ -87,12 +87,11 @@ interface GameOffer {
 }
 /** why rFactor 2 is not built here: its ModMgr not found */
 const NO_MODMGR = "rFactor 2's ModMgr is not found (Bin64/ModMgr.exe in rFactor 2's folder: RF2_FOLDER names it)";
-/** the layout BeamNG starts the level on (every layout is the level's) where the track has it: the Velopark's */
-const BEAMNG_LAYOUT = "vp_1500";
-/** The layout BeamNG starts a track's level on (its track file's layouts): BEAMNG_LAYOUT, else the first with models. */
-export function beamngLayout(layouts: Record<string, { models?: string[] }> = {}): string {
-	if (layouts[BEAMNG_LAYOUT]?.models?.length) return BEAMNG_LAYOUT;
-	return Object.keys(layouts).find((l) => layouts[l]?.models?.length) ?? BEAMNG_LAYOUT;
+/** The layout BeamNG starts a track's level on (every layout is the level's): the first of its track file's beamng.spawns with models, else its first layout
+ * with models; none: "". */
+export function beamngLayout(layouts: Record<string, { models?: string[] }> = {}, spawns: string[] = []): string {
+	const made = (l: string) => !!layouts[l]?.models?.length;
+	return spawns.find(made) ?? Object.keys(layouts).find(made) ?? "";
 }
 const PERCENT = /(\d{1,3})%/g;
 const DEFAULT_SECONDS = { track: 120, ac: 60, pack: 120, beamng: 300, rf2: 60 };
@@ -723,9 +722,10 @@ export class Builder {
 			// (the engine's level, from the AC track just made: its layouts' AI lines)
 			const track = JSON.parse((await text(this.files, `${this.project}/tools/reference/track.json`)) ?? "{}") as {
 				layouts?: Record<string, { models?: string[] }>;
+				beamng?: { spawns?: string[] };
 			};
 			await makeBeamng({
-				layout: beamngLayout(track.layouts),
+				layout: beamngLayout(track.layouts, track.beamng?.spawns),
 				ai: `${this.project}/build/ac/content/tracks/${tid}`,
 				log: this.sayer(job),
 			});

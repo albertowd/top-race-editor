@@ -10,6 +10,7 @@
 import { byCodePoint } from "../order";
 import { SLANT, segments } from "../segments";
 import type { DaeMesh } from "./dae";
+import { uuid5 } from "./races";
 import { CORNER, type TrackMesh } from "./trackmodel";
 
 /** the patch script's board: its display on the texture, and the text on the display, in pixels */
@@ -43,7 +44,11 @@ function rowAt(rank: number): [number, number] {
 export const glyphName = (ch: string) => ({ ":": "colon", ".": "dot" })[ch] ?? ch;
 
 /** A character's shape in its own axes: x across, z up, facing -y. */
-export function glyphMesh(ch: string, slant = SLANT): DaeMesh {
+/** A level's material of the board's characters' glow; of its lamps' (BeamNG's materials are every level's: each named after its own). */
+export const ledMaterial = (level: string) => `${level}_led`;
+export const lampMaterialOf = (level: string) => `${level}_lamp`;
+
+export function glyphMesh(ch: string, level: string, slant = SLANT): DaeMesh {
 	const P: number[] = [];
 	const F: number[] = [];
 	for (const [x0, z0, x1, z1] of segments(ch)) {
@@ -61,7 +66,7 @@ export function glyphMesh(ch: string, slant = SLANT): DaeMesh {
 	const n = P.length / 3;
 	return {
 		name: "glyph",
-		material: "velopark_led",
+		material: ledMaterial(level),
 		P,
 		N: Array.from({ length: n }, () => [0, -1, 0]).flat(),
 		U: new Array<number>(n * 2).fill(0),
@@ -74,12 +79,12 @@ export function boardMaterials(level: string): Record<string, unknown> {
 	const white = `/levels/${level}/art/shapes/${SHAPES}/white.png`;
 	const base = { class: "Material", version: 1.5, castShadows: false };
 	return {
-		velopark_led: {
+		[ledMaterial(level)]: {
 			...base,
-			name: "velopark_led",
-			mapTo: "velopark_led",
+			name: ledMaterial(level),
+			mapTo: ledMaterial(level),
 			doubleSided: true,
-			persistentId: "6f2b1e50-6d1a-4f83-9a55-0b1d7c3e2a01",
+			persistentId: uuid5(`${level}/led`),
 			Stages: [
 				{
 					baseColorFactor: [0.02, 0, 0, 1],
@@ -95,7 +100,7 @@ export function boardMaterials(level: string): Record<string, unknown> {
 				{},
 			],
 		},
-		velopark_lamp: lampMaterial("velopark_lamp", "6f2b1e50-6d1a-4f83-9a55-0b1d7c3e2a02", white),
+		[lampMaterialOf(level)]: lampMaterial(lampMaterialOf(level), uuid5(`${level}/lamp`), white),
 	};
 }
 

@@ -3,7 +3,7 @@
 A dense map of everything the editor does, where it keeps it, and the rules that trip people up. Read it before
 helping someone use the editor, editing a track's files by hand, or changing the editor's code. The user guide is
 [README.md](README.md); how it is built, tested and released is [DEVELOPMENT.md](DEVELOPMENT.md); the track's data
-format is the track project's `TRACK_FORMAT.md` (the Velopark's: `../kart-velopark/TRACK_FORMAT.md`).
+format is the track project's `TRACK_FORMAT.md` (the Techspeed Velopark's: `../techspeed-velopark/TRACK_FORMAT.md`).
 
 ## What it is
 
@@ -12,8 +12,9 @@ format is the track project's `TRACK_FORMAT.md` (the Velopark's: `../kart-velopa
   **rFactor 2** (rF2) from the same data.
 - The editor's engine _is_ the track's build: what the editor shows is what the games get. There is no other build
   pipeline.
-- One track is open at a time; each track is a folder (a "project"). The sample track is the Techspeed
-  Velopark (`../kart-velopark`).
+- One track is open at a time; each track is a folder (a "project"). The editor belongs to no track: the first time
+  it opens the new-track wizard. Real tracks made with it: the Techspeed Velopark (`../techspeed-velopark`) and
+  Tarumã (`../techspeed-taruma`).
 - Version history: [CHANGELOG.md](CHANGELOG.md). Releases are GitHub releases of `albertowd/top-race-editor`
   (installer `.exe` and a `.zip` of the app).
 
@@ -64,7 +65,6 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   a side, from–to, ease), build **Order** (a road built earlier lies over later ones; later ones are cut away where
   they run under it), its mesh. Node form: position, handles, widths, end edge angle (or Square), joint.
 - Draft roads with few nodes; a link road runs _into_ the road it meets and the join plus build order cut it.
-- **Bring In**: turn a mesh the track has but the editor does not describe into a road.
 - **Bumps** (`U`): hand-made bumps in millimetres on a 10 cm grid: drag or type a mesh point, or Raise / Lower /
   Smooth brushes; red up, blue down; **Clear All Bumps**. Applied to the merged floor in every game, so paint,
   rumbles, objects and racing lines follow.
@@ -133,8 +133,11 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   off). Lit at night or not; reset to their series' strength, reach and colour.
 - Cones and boards are a layout's own and knockable; everything else is for every layout. The start gantry is in
   Grid timing & lines.
-- Models come from the editor's catalogue ([models/catalogue.json](models/catalogue.json)); trees live in
-  `track.json`'s `trees`.
+- Models come from the editor's catalogue ([models/catalogue.json](models/catalogue.json)), for any track, named for
+  what they are; trees live in `track.json`'s `trees`. Their materials, pictures, light series and grounds are the
+  editor's library ([models/library](models/library)), read under the track's `source/materials.json`, `textures/`,
+  `lights.json` and `surfaces.json`: the track's of the same name wins, and a track keeps only its own. A picture in
+  the track's `source/textures/models/` replaces an editor's model's own picture of that name (a brand on a banner).
 
 ### Terrain
 
@@ -226,11 +229,12 @@ track has terrain and no roads.
 
 - Layout: `src/domain` (types), `src/geometry` and `src/editing` (pure, tested), `src/store` (zustand + immer),
   `src/canvas` (map), `src/components` (UI), `src/engine` (track files, geometry, terrain, builds; `engine/rf2`,
-  `engine/beamng`), `src/engine-window`, `src/wizard`, `desktop/` (Electron), `models/` (catalogue, scripts).
+  `engine/beamng`), `src/engine-window`, `src/wizard`, `desktop/` (Electron), `models/` (catalogue, library, scripts).
 - The page talks to the engine window over a small HTTP-like API ([src/engine/api.ts](src/engine/api.ts), table in
   DEVELOPMENT.md).
 - Checks: `npm run check` (types, Biome at 160 columns, Vitest). On Windows run Vitest from an upper-case `D:\`
-  path or every suite fails. Tests that need the Velopark or rF2's ModDev skip when those are absent.
+  path or every suite fails. Tests that need the Velopark (`TOP_RACE_VELOPARK_DIR`, else `../techspeed-velopark`) or
+  rF2's ModDev skip when those are absent.
 - A push to `main` only checks and packages; other branches aren't built.
 - UI text and docs speak of race tracks in general, not one kind of vehicle.
 
@@ -240,7 +244,7 @@ A release follows the release rules in [DEVELOPMENT.md](DEVELOPMENT.md#packaging
 a `v<version>` tag; the workflow checks, packages and publishes. Before tagging, all three must hold:
 
 1. **The changelog is consolidated:** one section for the version being released, headed with that version, holding
-   only finished work.
+   only finished work. Each line short and plain for the editor's users, within 160 columns, not technical.
 2. **Every picture is up to date:** rendered (or taken) again from the release and looked at.
 3. **Every document is revised** against the release, and anything stale fixed.
 

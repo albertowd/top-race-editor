@@ -1,11 +1,10 @@
 // A track's objects file (objects.json, version 3) as the engine reads and writes it: read for the page as it is; the page's checked, rounded and written back,
-// the file before kept. A file of version 2 read as version 3 (written so when saved); a track without the file has its objects read from its models (seeded),
-// so saving them as read moves nothing.
+// the file before kept. A file of version 2 read as version 3 (written so when saved).
 import { legacyCurve, NUMBER_SIZE } from "../editing/marks";
 import { cleanLightOptions, LightOptionsError } from "./lightoptions";
 import { byCodePoint } from "./order";
 import type { HostFiles } from "./placehost";
-import { type PyJson, PyNumber, pyFloat, readPyJson } from "./pyjson";
+import { PyNumber, pyFloat } from "./pyjson";
 import { backup, pyRound, writePyJsonFile } from "./trackfiles";
 
 export const VERSION = 3;
@@ -472,76 +471,6 @@ export function convertV2(objects: unknown): J {
 	return { ...v3, objects: out, marks: v2.marks };
 }
 
-/** The objects as the track's models have them now (objects.py's read_models, version 2, then converted): each layout (its model, vp_*.glb) its places as the
- * places file has them (places.json, where the track's build keeps a layout's markers and physics objects). The markers inside a layout's model (before the
- * track's format step 2b) and the poles' and tyres' meshes (empty since the track's e014f13: they are objects.json's) are not read. */
-export async function seedObjects(files: HostFiles, models: string): Promise<J> {
-	const placed = `${models}/places.json`;
-	const places = (await files.exists(placed))
-		? (((JSON.parse(new TextDecoder().decode(await files.read(placed))) as J).layouts ?? {}) as Record<string, J>)
-		: {};
-	const layouts: J = {};
-	const stems = (await files.exists(models)) ? (await files.list(models)).filter((f) => /^vp_.*\.glb$/.test(f)) : [];
-	stems.sort(byCodePoint);
-	for (const f of stems) {
-		const stem = f.slice(0, -4);
-		layouts[stem] = places[stem] ? layoutPlaces(places[stem]) : { grid: [], pits: [], hotlap: null, timing: [], cones: [], boards: [] };
-	}
-	return {
-		version: 2,
-		layouts,
-		poles: [],
-		tyre_walls: [],
-		marks: [],
-		scenery: Object.fromEntries(SCENERY.map((k) => [k, []])),
-	};
-}
-
-/** A layout's objects as the track's places file has them (objects.py's _layout_places). */
-function layoutPlaces(places: J): J {
-	const starts = new Map<number, J>();
-	const pits = new Map<number, J>();
-	const times = new Map<number, J>();
-	let hotlap: J | null = null;
-	const spot = (x: number, z: number, h: number) => ({
-		x: pyRound(x, ROUND),
-		z: pyRound(z, ROUND),
-		heading: pyRound(h, ROUND_HEADING),
-	});
-	const point = (x: number, z: number) => ({ x: pyRound(x, ROUND), z: pyRound(z, ROUND) });
-	for (const p of (places.spots as J[] | undefined) ?? []) {
-		const name = `AC_${nameText(p.name ?? "")}`;
-		const at = [p.x as number, p.z as number, (p.heading as number | undefined) ?? 0] as const;
-		const start = /^AC_START_(\d+)$/.exec(name);
-		const pit = /^AC_PIT_(\d+)$/.exec(name);
-		const time = /^AC_TIME_(\d+)_([LR])$/.exec(name);
-		if (start) starts.set(Number(start[1]), spot(...at));
-		else if (pit) pits.set(Number(pit[1]), spot(...at));
-		else if (name === "AC_HOTLAP_START_0") hotlap = spot(...at);
-		else if (time) {
-			const g = times.get(Number(time[1])) ?? {};
-			g[time[2] === "L" ? "left" : "right"] = point(p.x as number, p.z as number);
-			times.set(Number(time[1]), g);
-		}
-	}
-	const objs = (places.objects as J[] | undefined) ?? [];
-	const sorted = (m: Map<number, J>) => [...m.keys()].sort((a, b) => a - b).map((k) => m.get(k) as J);
-	const gates = sorted(times).filter((g) => "left" in g && "right" in g);
-	return {
-		grid: sorted(starts),
-		pits: sorted(pits),
-		hotlap,
-		timing: gates.map((g, k) => ({ name: `AC_TIME_${k}`, ...g })),
-		cones: objs.filter((o) => o.model === "cone").map((o) => point(o.x as number, o.z as number)),
-		boards: objs
-			.filter((o) => o.model === "board")
-			.map((o) => ({
-				name: String(o.name),
-				...spot(o.x as number, o.z as number, (o.heading as number | undefined) ?? 0),
-			})),
-	};
-}
-
 /** a layout's racing lines (TRACK_FORMAT's "Racing lines"): its lap's, and its pit lane's */
 const LINES = ["fast", "pit"];
 
@@ -741,18 +670,6 @@ function _ai(v: unknown): J | null {
 export function withCurvedMarks<T>(given: T): T {
 	if (!isObj(given) || !Array.isArray(given.marks) || given.marks.every((m) => !isObj(m) || "curve" in m)) return given;
 	return { ...given, marks: given.marks.map((m, i) => (isObj(m) && !("curve" in m) ? _mark(m, `marks[${i}]`) : m)) };
-}
-
-/** The objects file as the page has it (objects.py's ObjectsStore.load): version 3 as it is; version 2 read as version 3 (converted); none, read from the
- * models (seeded). */
-export async function loadObjects(files: HostFiles, path: string, models: string): Promise<{ objects: PyJson; seeded: boolean; converted: boolean }> {
-	if (await files.exists(path)) {
-		const given = readPyJson(new TextDecoder().decode(await files.read(path)));
-		return isV2(given)
-			? { objects: cleanObjects(given) as PyJson, seeded: false, converted: true }
-			: { objects: withCurvedMarks(given), seeded: false, converted: false };
-	}
-	return { objects: cleanObjects(await seedObjects(files, models)) as PyJson, seeded: true, converted: false };
 }
 
 /** The page's objects written back as the Python writes them (checked, rounded, version 2 converted; the file before kept): what was written. */

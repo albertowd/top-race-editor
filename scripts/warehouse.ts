@@ -1,16 +1,16 @@
-// The warehouse south of the Velopark (beyond the road, past the hotlap building), as the satellite photo and the onboard videos show it: 121.1 m east to west,
+// A big warehouse (first made for the one south of the Velopark, from the satellite photo and the onboard videos): 121.1 m east to west,
 // 132.6 m north to south; ribbed light cladding over a precast concrete base, a dark flashing along the parapet's top, downpipes; the green graphics at the
 // east end of its north wall (the track's side); loading docks with black shelters along its west wall and the east part of its south wall; a ribbed metal
 // roof, a low gable (its ridge east to west) with a vent along most of the ridge, and the lighter sheets at its north-west and north-east corners. Its own
 // materials, their pictures made here, inside the file. At its own origin, its front (+z) its north side, +x its west; metres.
 //
-//   npm run model:south-warehouse   (then npm run pictures -- south_warehouse)
+//   npm run model:warehouse   (then npm run pictures -- warehouse)
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pngRgba } from "../src/engine/pictures";
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "models", "south_warehouse.glb");
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "models", "warehouse.glb");
 const W = 121.1;
 const D = 132.6;
 const EAVE = 11;

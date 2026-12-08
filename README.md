@@ -28,14 +28,13 @@ installs it if you want.
 **What you need**
 
 - Windows 10 or 11.
-- A track's folder: one the editor made (see [Making a new track](#making-a-new-track)), or the Techspeed
-  Velopark (`kart-velopark`) next to the editor.
+- A track's folder: one the editor made (see [Making a new track](#making-a-new-track)), or one you were given.
 - The games you build for, installed, if you want the editor to install the track in them.
 
 **Install and open it**
 
 Run the installer (`top-race-editor-<version>-win-x64.exe`) and open **Top Race Editor** from the Start menu. The first time, it
-opens the Velopark if it sits next to the editor; after that, the track you had open last.
+opens the new-track wizard; after that, the track you had open last.
 
 <details>
 <summary>Running it from its source instead</summary>
@@ -86,7 +85,6 @@ together, the one nearest the cursor is taken.
 - **Join two roads:** `J` on a road's first or last node joins it to the nearest end of another road.
 - **Smooth:** `S` smooths the picked node, or the whole road with no node picked.
 - **Delete:** `Delete` takes out the picked node; `Shift`+`Delete` the whole road.
-- **Bring In** (Roads category) adds a road the track has but the editor doesn't yet, from its mesh.
 - **Bumps** (`U`) makes the road surface less than perfect, by hand. **Point**: pick a road to show its mesh's
   points (zoom in), then drag one up or down (`Shift` for finer steps) or type its bump in millimetres; it eases to
   nothing within its reach. **Raise**, **Lower** and **Smooth** are brushes you drag over the road. The map shows

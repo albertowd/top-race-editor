@@ -39,18 +39,14 @@ describe("the objects in the editor", () => {
 		const { ed } = await setup();
 		expect(ed.get().objects?.layouts.vp_a.grid).toHaveLength(2);
 		expect(ed.get().layout).toBe("vp_a");
-		expect(ed.get().objectsSeeded).toBe(false);
 		ed.setLayout("vp_b");
 		expect(ed.get().layout).toBe("vp_b");
 		ed.setLayout("nope");
 		expect(ed.get().layout).toBe("vp_b");
 	});
 
-	it("says so when they are read from the models, or cannot be had", async () => {
+	it("says so when they cannot be had", async () => {
 		const t = await loadedEditor();
-		t.engine.seeded = true;
-		await t.ed.load();
-		expect(t.ed.get().status).toMatch(/objects read from the models/);
 		t.engine.fail["/api/objects"] = "old engine";
 		await t.ed.load();
 		expect(t.ed.get().objects).toBeNull();

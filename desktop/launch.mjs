@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
 
 const building = args.includes("--build");
-const track = building ? namedTrack(args) : await firstTrack(args, root, home(root, false), opened.isOpen);
+const track = building ? namedTrack(args) : await firstTrack(args, home(root, false), opened.isOpen);
 // (a build of what is no track, before anything is made there; no track named: the app says how it is used)
 if (building && track && !isTrack(track)) {
 	console.error(`${track} is not a track: it has no ${TRACK_FILE}`);

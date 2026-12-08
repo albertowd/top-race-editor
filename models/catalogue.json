@@ -210,7 +210,7 @@
 			"file": "timing_table.glb",
 			"kind": "statics",
 			"label": "Timing table",
-			"description": "A table with two TVs, their screens forward: the session's times and the HotLap Velopark site's page (Custom Shaders Patch displays, as on the table by the hotlap's building).",
+			"description": "A table with two TVs, their screens forward: the session's times and a results page (Custom Shaders Patch displays).",
 			"materials": "library",
 			"size": [2.9, 1.59, 0.8],
 			"top": 3.1,
@@ -240,7 +240,7 @@
 			"file": "euca_0.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 0",
-			"description": "A eucalyptus of the plantation, 33.1 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 33.1 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.343, 33.096, 7.213],
 			"top": 8.2,
@@ -250,14 +250,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_1",
 			"file": "euca_1.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 1",
-			"description": "A eucalyptus of the plantation, 34.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 34.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.13, 34.021, 5.233],
 			"top": 7.7,
@@ -267,14 +267,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_2",
 			"file": "euca_2.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 2",
-			"description": "A eucalyptus of the plantation, 38.1 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 38.1 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.765, 38.107, 6.834],
 			"top": 8.7,
@@ -284,14 +284,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_3",
 			"file": "euca_3.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 3",
-			"description": "A eucalyptus of the plantation, 34.5 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 34.5 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.691, 34.494, 7.041],
 			"top": 8.2,
@@ -301,14 +301,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_4",
 			"file": "euca_4.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 4",
-			"description": "A eucalyptus of the plantation, 36.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 36.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.722, 35.981, 5.957],
 			"top": 8,
@@ -318,14 +318,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_5",
 			"file": "euca_5.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 5",
-			"description": "A eucalyptus of the plantation, 31.1 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 31.1 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.403, 31.061, 6.393],
 			"top": 9,
@@ -335,14 +335,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_6",
 			"file": "euca_6.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 6",
-			"description": "A eucalyptus of the plantation, 35.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 35.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.913, 34.985, 6.251],
 			"top": 7.9,
@@ -352,14 +352,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_7",
 			"file": "euca_7.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 7",
-			"description": "A eucalyptus of the plantation, 36.1 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 36.1 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.617, 36.125, 5.254],
 			"top": 7.2,
@@ -369,14 +369,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_8",
 			"file": "euca_8.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 8",
-			"description": "A eucalyptus of the plantation, 36.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 36.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.5, 35.997, 5.991],
 			"top": 7.1,
@@ -386,14 +386,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_9",
 			"file": "euca_9.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 9",
-			"description": "A eucalyptus of the plantation, 32.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 32.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [5.157, 32.935, 5.921],
 			"top": 6.4,
@@ -403,14 +403,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_10",
 			"file": "euca_10.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 10",
-			"description": "A eucalyptus of the plantation, 36.5 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 36.5 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.548, 36.463, 5.893],
 			"top": 7.7,
@@ -420,14 +420,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_11",
 			"file": "euca_11.glb",
 			"kind": "trees",
 			"label": "Eucalyptus 11",
-			"description": "A eucalyptus of the plantation, 28.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A eucalyptus, 28.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.995, 28.851, 5.536],
 			"top": 6.3,
@@ -437,14 +437,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_0",
 			"file": "euca_young_0.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 0",
-			"description": "A young eucalyptus of the plantation, 13.6 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 13.6 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.048, 13.557, 4.801],
 			"top": 5.2,
@@ -454,14 +454,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_1",
 			"file": "euca_young_1.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 1",
-			"description": "A young eucalyptus of the plantation, 9.2 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 9.2 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.075, 9.173, 4.735],
 			"top": 5.9,
@@ -471,14 +471,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_2",
 			"file": "euca_young_2.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 2",
-			"description": "A young eucalyptus of the plantation, 8.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 8.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.15, 8.847, 4.883],
 			"top": 6,
@@ -488,14 +488,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_3",
 			"file": "euca_young_3.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 3",
-			"description": "A young eucalyptus of the plantation, 14.3 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 14.3 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.965, 14.343, 5.199],
 			"top": 6,
@@ -505,14 +505,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_4",
 			"file": "euca_young_4.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 4",
-			"description": "A young eucalyptus of the plantation, 12.5 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 12.5 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.869, 12.521, 4.288],
 			"top": 5.6,
@@ -522,14 +522,14 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "euca_young_5",
 			"file": "euca_young_5.glb",
 			"kind": "trees",
 			"label": "Young eucalyptus 5",
-			"description": "A young eucalyptus of the plantation, 8.3 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A young eucalyptus, 8.3 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.581, 8.323, 4.687],
 			"top": 5.3,
@@ -539,99 +539,99 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_0",
 			"file": "broad_0.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 0",
-			"description": "A broad leaf tree, 9.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 9.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.789, 9.812, 7.854],
-			"top": 9.7,
+			"top": 10.1,
 			"triangles": 580,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_1",
 			"file": "broad_1.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 1",
-			"description": "A broad leaf tree, 13.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 13.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [10.987, 13.785, 10.393],
-			"top": 12.4,
+			"top": 12.1,
 			"triangles": 612,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_2",
 			"file": "broad_2.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 2",
-			"description": "A broad leaf tree, 15.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 15.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [10.588, 14.995, 9.497],
-			"top": 12.1,
+			"top": 11.8,
 			"triangles": 588,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_3",
 			"file": "broad_3.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 3",
-			"description": "A broad leaf tree, 10.4 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 10.4 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.483, 10.357, 7.02],
-			"top": 9,
+			"top": 8.7,
 			"triangles": 600,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_4",
 			"file": "broad_4.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 4",
-			"description": "A broad leaf tree, 14.2 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 14.2 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [10.335, 14.157, 9.736],
-			"top": 11.2,
+			"top": 11,
 			"triangles": 620,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_5",
 			"file": "broad_5.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 5",
-			"description": "A broad leaf tree, 16.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 16.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.504, 15.959, 10.112],
 			"top": 11.6,
@@ -641,82 +641,82 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_6",
 			"file": "broad_6.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 6",
-			"description": "A broad leaf tree, 12.2 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 12.2 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.972, 12.245, 9.496],
-			"top": 11.7,
+			"top": 12.3,
 			"triangles": 588,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_7",
 			"file": "broad_7.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree 7",
-			"description": "A broad leaf tree, 16.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 16.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.486, 15.998, 10.693],
-			"top": 12.2,
+			"top": 11.5,
 			"triangles": 608,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n0",
 			"file": "broad_n0.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n0",
-			"description": "A broad leaf tree, 15.7 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 15.7 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.411, 15.692, 10.17],
-			"top": 13.6,
+			"top": 12.2,
 			"triangles": 588,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n1",
 			"file": "broad_n1.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n1",
-			"description": "A broad leaf tree, 11.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 11.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [8.279, 11.82, 9.238],
-			"top": 11.4,
+			"top": 11.3,
 			"triangles": 592,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n2",
 			"file": "broad_n2.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n2",
-			"description": "A broad leaf tree, 13.6 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 13.6 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.763, 13.585, 9.835],
 			"top": 11.4,
@@ -726,31 +726,31 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n3",
 			"file": "broad_n3.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n3",
-			"description": "A broad leaf tree, 13.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 13.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.445, 13.95, 9.873],
-			"top": 11,
+			"top": 10.8,
 			"triangles": 588,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n4",
 			"file": "broad_n4.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n4",
-			"description": "A broad leaf tree, 10.1 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 10.1 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.424, 10.137, 7.188],
 			"top": 8.5,
@@ -760,269 +760,269 @@
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n5",
 			"file": "broad_n5.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n5",
-			"description": "A broad leaf tree, 11.5 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 11.5 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [8.106, 11.481, 9.04],
-			"top": 10.2,
+			"top": 9.7,
 			"triangles": 600,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n6",
 			"file": "broad_n6.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n6",
-			"description": "A broad leaf tree, 12.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 12.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [10.855, 12.797, 9.982],
-			"top": 13.1,
+			"top": 12.6,
 			"triangles": 608,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_n7",
 			"file": "broad_n7.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n7",
-			"description": "A broad leaf tree, 16.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 16.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.516, 15.998, 9.31],
-			"top": 11.3,
+			"top": 10.1,
 			"triangles": 612,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n0",
 			"file": "broad_big_n0.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n0",
-			"description": "A broad leaf tree, 20.0 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 20.0 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [15.186, 20.017, 13.881],
-			"top": 17.2,
+			"top": 16.8,
 			"triangles": 600,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n1",
 			"file": "broad_big_n1.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n1",
-			"description": "A broad leaf tree, 18.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 18.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [12.772, 18.909, 12.745],
-			"top": 14.2,
+			"top": 13.9,
 			"triangles": 616,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n2",
 			"file": "broad_big_n2.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n2",
-			"description": "A broad leaf tree, 17.3 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 17.3 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [11.807, 17.301, 11.783],
-			"top": 13.4,
+			"top": 13.5,
 			"triangles": 616,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n3",
 			"file": "broad_big_n3.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n3",
-			"description": "A broad leaf tree, 18.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 18.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [12.868, 18.769, 13.242],
-			"top": 15,
+			"top": 16,
 			"triangles": 612,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n4",
 			"file": "broad_big_n4.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n4",
-			"description": "A broad leaf tree, 19.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 19.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [14.339, 19.803, 14.448],
-			"top": 17,
+			"top": 16.5,
 			"triangles": 608,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_big_n5",
 			"file": "broad_big_n5.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n5",
-			"description": "A broad leaf tree, 19.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree, 19.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [14.867, 19.879, 14.044],
-			"top": 16.5,
+			"top": 15.5,
 			"triangles": 600,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n0",
 			"file": "broad_far_n0.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n0",
-			"description": "A broad leaf tree of the far wood, 16.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 16.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [12.359, 16.912, 11.313],
-			"top": 15.6,
+			"top": 14.9,
 			"triangles": 392,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n1",
 			"file": "broad_far_n1.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n1",
-			"description": "A broad leaf tree of the far wood, 10.3 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 10.3 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [6.736, 10.255, 6.648],
-			"top": 8,
+			"top": 8.1,
 			"triangles": 380,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n2",
 			"file": "broad_far_n2.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n2",
-			"description": "A broad leaf tree of the far wood, 13.5 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 13.5 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.069, 13.461, 8.778],
-			"top": 10.2,
+			"top": 10.1,
 			"triangles": 384,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n3",
 			"file": "broad_far_n3.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n3",
-			"description": "A broad leaf tree of the far wood, 18.8 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 18.8 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [13.316, 18.788, 12.104],
-			"top": 16,
+			"top": 16.7,
 			"triangles": 424,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n4",
 			"file": "broad_far_n4.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n4",
-			"description": "A broad leaf tree of the far wood, 12.9 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 12.9 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [8.906, 12.91, 8.731],
-			"top": 10.2,
+			"top": 9.9,
 			"triangles": 380,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "broad_far_n5",
 			"file": "broad_far_n5.glb",
 			"kind": "trees",
 			"label": "Broad leaf tree n5",
-			"description": "A broad leaf tree of the far wood, 14.7 m (scripts/velopark-trees.ts), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A broad leaf tree of the far wood, 14.7 m (scripts/trees.ts), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [8.8, 14.714, 10.228],
-			"top": 12.3,
+			"top": 12,
 			"triangles": 384,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"hull": "hull",
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "palm_n0",
 			"file": "palm_n0.glb",
 			"kind": "trees",
 			"label": "Palm n0",
-			"description": "A palm of the plantation (6.8 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A palm (6.8 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [4.653, 7.136, 5.121],
 			"top": 6.4,
@@ -1039,7 +1039,7 @@
 			"file": "palm_n1.glb",
 			"kind": "trees",
 			"label": "Palm n1",
-			"description": "A palm of the plantation (7.9 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A palm (7.9 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [5.524, 8.25, 6.052],
 			"top": 7,
@@ -1056,7 +1056,7 @@
 			"file": "palm_n2.glb",
 			"kind": "trees",
 			"label": "Palm n2",
-			"description": "A palm of the plantation (7.4 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A palm (7.4 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [5.78, 7.678, 5.887],
 			"top": 7.2,
@@ -1073,7 +1073,7 @@
 			"file": "palm_n3.glb",
 			"kind": "trees",
 			"label": "Palm n3",
-			"description": "A palm of the plantation (9.8 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A palm (9.8 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [7.87, 10.152, 7.947],
 			"top": 10,
@@ -1090,7 +1090,7 @@
 			"file": "bamboo_n0.glb",
 			"kind": "trees",
 			"label": "Bamboo n0",
-			"description": "A bamboo of the plantation (10.4 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A bamboo (10.4 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.42, 11.725, 9.235],
 			"top": 10.6,
@@ -1107,7 +1107,7 @@
 			"file": "bamboo_n1.glb",
 			"kind": "trees",
 			"label": "Bamboo n1",
-			"description": "A bamboo of the plantation (10.6 m), at the origin, unturned; its hull its trunk's wall.",
+			"description": "A bamboo (10.6 m), at the origin, unturned; its hull its trunk's wall.",
 			"materials": "library",
 			"size": [9.605, 11.994, 9.924],
 			"top": 10.9,
@@ -1124,7 +1124,7 @@
 			"file": "understory_0.glb",
 			"kind": "trees",
 			"label": "Understory 0",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 5.0 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 5.0 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [3.694, 5.018, 7.965],
 			"top": 8.8,
@@ -1133,14 +1133,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_1",
 			"file": "understory_1.glb",
 			"kind": "trees",
 			"label": "Understory 1",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 5.6 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 5.6 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [4.884, 5.649, 8.639],
 			"top": 11.6,
@@ -1149,14 +1149,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_2",
 			"file": "understory_2.glb",
 			"kind": "trees",
 			"label": "Understory 2",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 5.4 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 5.4 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [2.499, 5.403, 7.565],
 			"top": 8.7,
@@ -1165,14 +1165,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_3",
 			"file": "understory_3.glb",
 			"kind": "trees",
 			"label": "Understory 3",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 7.6 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 7.6 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [4.221, 7.616, 5.186],
 			"top": 7.6,
@@ -1181,14 +1181,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_4",
 			"file": "understory_4.glb",
 			"kind": "trees",
 			"label": "Understory 4",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 7.3 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 7.3 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [4.052, 7.304, 6.588],
 			"top": 8,
@@ -1197,14 +1197,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_5",
 			"file": "understory_5.glb",
 			"kind": "trees",
 			"label": "Understory 5",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 3.5 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 3.5 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [4.941, 3.541, 4.783],
 			"top": 6.6,
@@ -1213,14 +1213,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_6",
 			"file": "understory_6.glb",
 			"kind": "trees",
 			"label": "Understory 6",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 5.9 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 5.9 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [6.578, 5.911, 5.876],
 			"top": 8.2,
@@ -1229,14 +1229,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "understory_7",
 			"file": "understory_7.glb",
 			"kind": "trees",
 			"label": "Understory 7",
-			"description": "A mass of shrubs under the plantation's trees, round a tree's foot, 4.7 m (scripts/velopark-trees.ts), at the origin, unturned.",
+			"description": "A mass of shrubs under trees, round a tree's foot, 4.7 m (scripts/trees.ts), at the origin, unturned.",
 			"materials": "library",
 			"size": [5.147, 4.719, 5.323],
 			"top": 7.4,
@@ -1245,14 +1245,14 @@
 			"collision": ["none"],
 			"lights": [],
 			"draw": [0, null],
-			"source": "scripts/velopark-trees.ts"
+			"source": "scripts/trees.ts"
 		},
 		{
 			"id": "pit_building",
 			"file": "pit_building.glb",
 			"kind": "sheds",
 			"label": "Pit building",
-			"description": "Pit building of the Velopark's paddock: its workshop, its columns and its arched roof over both pit lanes, six blocks of solar panels on the roof as the satellite picture shows them. At its own origin, its walls and floors its own.",
+			"description": "A pit building: its workshop, its columns and its arched roof over two pit lanes, six blocks of solar panels on the roof. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [35.251, 6.656, 34.62],
 			"top": 36.7,
@@ -1428,7 +1428,7 @@
 			"file": "garage.glb",
 			"kind": "sheds",
 			"label": "Garage",
-			"description": "Garage of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A garage under an arched roof, its doors along one side. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [11.388, 4.919, 29.512],
 			"top": 30.7,
@@ -1460,7 +1460,7 @@
 			"file": "pit_tent.glb",
 			"kind": "sheds",
 			"label": "Pit tent",
-			"description": "Pit tent of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A pit tent: a white fabric roof on a frame. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [13.387, 6, 11.102],
 			"top": 14,
@@ -1471,11 +1471,11 @@
 			"source": "tools/reference/templates/pit_tent.glb"
 		},
 		{
-			"id": "paddock_building_m",
-			"file": "paddock_building_m.glb",
+			"id": "hall_bar",
+			"file": "hall_bar.glb",
 			"kind": "sheds",
-			"label": "Paddock building (middle)",
-			"description": "Paddock building (middle) of the Velopark's paddock, whole: its rooms, its roof and the bar at its west end, a terrace under the roof with its posts, tables, chairs and lamps. At its own origin, its walls and floors its own.",
+			"label": "Arched hall with bar and terrace",
+			"description": "An arched hall, whole: its rooms, its roof and the bar at its west end, a terrace under the roof with its posts, tables, chairs and lamps. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [32.972, 8.589, 26.952],
 			"top": 33.7,
@@ -1559,11 +1559,11 @@
 			"source": "tools/reference/templates/paddock_building_m.glb"
 		},
 		{
-			"id": "paddock_building_n",
-			"file": "paddock_building_n.glb",
+			"id": "hall_arched",
+			"file": "hall_arched.glb",
 			"kind": "sheds",
-			"label": "Paddock building (north)",
-			"description": "Paddock building (north) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "Arched hall",
+			"description": "An arched hall, its windows along its sides. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [20.421, 7.251, 22.076],
 			"top": 23,
@@ -1599,11 +1599,11 @@
 			"source": "tools/reference/templates/paddock_building_n.glb"
 		},
 		{
-			"id": "paddock_building_s",
-			"file": "paddock_building_s.glb",
+			"id": "hall_arched_small",
+			"file": "hall_arched_small.glb",
 			"kind": "sheds",
-			"label": "Paddock building (south)",
-			"description": "Paddock building (south) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "Arched hall, small",
+			"description": "A small arched hall, its windows along its sides. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [19.944, 6.308, 16.911],
 			"top": 20.8,
@@ -1643,7 +1643,7 @@
 			"file": "race_control.glb",
 			"kind": "sheds",
 			"label": "Race control",
-			"description": "Race control of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A race control building: two storeys, its upper room glazed all round under a rounded roof. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [7.4, 9.372, 7.4],
 			"top": 7.7,
@@ -1663,11 +1663,11 @@
 			"source": "tools/reference/templates/race_control.glb"
 		},
 		{
-			"id": "judges_tower_west",
-			"file": "judges_tower_west.glb",
+			"id": "judges_tower",
+			"file": "judges_tower.glb",
 			"kind": "sheds",
-			"label": "Judges' tower (west)",
-			"description": "Judges' tower (west) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "Judges' tower",
+			"description": "A judges' tower: a glazed cabin on a steel frame, a stair up to it. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [8.366, 7.52, 3.4],
 			"top": 8.8,
@@ -1687,7 +1687,7 @@
 			"file": "fuel_station.glb",
 			"kind": "sheds",
 			"label": "Fuel station",
-			"description": "Fuel station of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A fuel station: its office and its roof over the pumps. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [34.15, 8.748, 20.15],
 			"top": 35.6,
@@ -1702,7 +1702,7 @@
 			"file": "timing_desk.glb",
 			"kind": "statics",
 			"label": "Timing desk and screens",
-			"description": "Timing desk and screens of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A timing desk and its screens. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [2.616, 1.59, 2.616],
 			"top": 2.8,
@@ -1717,7 +1717,7 @@
 			"file": "stand_1.glb",
 			"kind": "sheds",
 			"label": "Stand",
-			"description": "Stand of the Velopark's paddock, whole: its tiers, its posts and the banner on it. At its own origin, its walls and floors its own.",
+			"description": "A stand, whole: its tiers, its posts and the banner on it. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [15.125, 3.56, 20.946],
 			"top": 21.8,
@@ -1732,7 +1732,7 @@
 			"file": "stand_2.glb",
 			"kind": "sheds",
 			"label": "Stand (small)",
-			"description": "Stand (small) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A small stand: its tiers and its posts. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [5.798, 2.954, 10.032],
 			"top": 10.5,
@@ -1747,7 +1747,7 @@
 			"file": "banner_fence.glb",
 			"kind": "statics",
 			"label": "Banner on the fence",
-			"description": "Banner on the fence of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A banner on a fence. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [16.002, 2.093, 3.88],
 			"top": 16.7,
@@ -1762,7 +1762,7 @@
 			"file": "flagpoles.glb",
 			"kind": "statics",
 			"label": "Flagpoles",
-			"description": "Flagpoles of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A row of flagpoles. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [1.18, 10.492, 8.14],
 			"top": 8.5,
@@ -1777,7 +1777,7 @@
 			"file": "pit_entry_fence.glb",
 			"kind": "statics",
 			"label": "Pit entry fence",
-			"description": "Pit entry fence of the Velopark's paddock, as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A fence along a pit entry. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [38.455, 3.988, 119.052],
 			"top": 123.9,
@@ -1788,11 +1788,11 @@
 			"source": "tools/reference/templates/pit_entry_fence.glb"
 		},
 		{
-			"id": "east_building_m",
-			"file": "east_building_m.glb",
+			"id": "hall_l",
+			"file": "hall_l.glb",
 			"kind": "sheds",
-			"label": "East building (north)",
-			"description": "East building (north) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls its own.",
+			"label": "Hall, L-shaped",
+			"description": "An L-shaped hall under a low roof. At its own origin, its walls its own.",
 			"materials": "track",
 			"size": [34.788, 7.182, 25.513],
 			"top": 36.2,
@@ -1803,11 +1803,11 @@
 			"source": "tools/reference/templates/east_building_m.glb"
 		},
 		{
-			"id": "east_building_s",
-			"file": "east_building_s.glb",
+			"id": "hall_long",
+			"file": "hall_long.glb",
 			"kind": "sheds",
-			"label": "East building (south)",
-			"description": "East building (south) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls its own.",
+			"label": "Hall, long, with annex",
+			"description": "A long hall under a low roof, an annex beside it. At its own origin, its walls its own.",
 			"materials": "track",
 			"size": [22.114, 7.899, 37.257],
 			"top": 38.8,
@@ -1818,11 +1818,11 @@
 			"source": "tools/reference/templates/east_building_s.glb"
 		},
 		{
-			"id": "east_building_b",
-			"file": "east_building_b.glb",
+			"id": "hall_small",
+			"file": "hall_small.glb",
 			"kind": "sheds",
-			"label": "East building (small)",
-			"description": "East building (small) of the Velopark's paddock, as the track's old build made it: at its own origin, its walls its own.",
+			"label": "Hall, small",
+			"description": "A small hall under a low roof. At its own origin, its walls its own.",
 			"materials": "track",
 			"size": [7.377, 3.848, 7.111],
 			"top": 7.7,
@@ -1833,11 +1833,11 @@
 			"source": "tools/reference/templates/east_building_b.glb"
 		},
 		{
-			"id": "hotlap_building",
-			"file": "hotlap_building.glb",
+			"id": "garage_row",
+			"file": "garage_row.glb",
 			"kind": "sheds",
-			"label": "Hotlap building",
-			"description": "Hotlap building of the Velopark's paddock, whole, its track side as the onboard video shows it: its garages to the south, set back behind a gallery, its way out a white barred gate at its west end; its east half open on its columns, its east end walled up under a ribbed gable and a canopy; a low wall along the whole of its track side, a mesh fence on it up to the eave; a dark beam along its eave with floodlights under it, lit at night as its tubes and bulkheads are; and its rounded roof of light sheets on rafters, with the solar panels, in six blocks, on its north half. At its own origin.",
+			"label": "Garage row",
+			"description": "A long garage row, whole: its garages set back behind a gallery, its way out a white barred gate at its west end; its east half open on its columns, its east end walled up under a ribbed gable and a canopy; a low wall along the whole of its front, a mesh fence on it up to the eave; a dark beam along its eave with floodlights under it, lit at night as its tubes and bulkheads are; and its rounded roof of light sheets on rafters, with solar panels in six blocks on its back half. At its own origin.",
 			"materials": "track",
 			"size": [105.337, 9.379, 36.367],
 			"top": 111.7,
@@ -2048,14 +2048,14 @@
 					"at": [45.719, 2.75, 5.83]
 				}
 			],
-			"source": "scripts/hotlap-building.ts"
+			"source": "scripts/garage-row.ts"
 		},
 		{
-			"id": "south_warehouse",
-			"file": "south_warehouse.glb",
+			"id": "warehouse",
+			"file": "warehouse.glb",
 			"kind": "sheds",
-			"label": "South warehouse",
-			"description": "The big warehouse south of the Velopark, beyond the road, as the satellite photo and the onboard videos show it: 121 by 133 m; ribbed light cladding over a precast concrete base, a dark flashing round its parapet, downpipes; green graphics at the east end of its north wall; loading docks with black shelters along its west wall and on its south wall; a ribbed metal roof, a low gable (its ridge east to west) with a vent along it and lighter sheets at its north corners. Its own materials, their pictures made in code. At its own origin, its front (+z) its north side.",
+			"label": "Warehouse",
+			"description": "A big warehouse, 121 by 133 m: ribbed light cladding over a precast concrete base, a dark flashing round its parapet, downpipes; green graphics at the east end of its north wall; loading docks with black shelters along its west wall and on its south wall; a ribbed metal roof, a low gable (its ridge east to west) with a vent along it and lighter sheets at its north corners. Its own materials, their pictures made in code. At its own origin, its front (+z) its north side.",
 			"materials": "own",
 			"size": [121.1, 13.5, 132.6],
 			"top": 139.2,
@@ -2063,14 +2063,14 @@
 			"fits": ["place"],
 			"collision": ["model"],
 			"lights": [],
-			"source": "scripts/south-warehouse.ts"
+			"source": "scripts/warehouse.ts"
 		},
 		{
-			"id": "east_shed_n",
-			"file": "east_shed_n.glb",
+			"id": "shed_white_30",
+			"file": "shed_white_30.glb",
 			"kind": "sheds",
-			"label": "East shed (north)",
-			"description": "The northern of the three white sheds along the east road, beyond it: 9 by 30 m under a gable roof, windows along its track side, its door on its south end; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "White shed, 30 m",
+			"description": "A white shed, 9 by 30 m under a gable roof, windows along one side, its door in one end. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [9.8, 5.9, 30.8],
 			"top": 32.1,
@@ -2098,11 +2098,11 @@
 			"source": "velopark_outside.glb: EAST_SHED_0_FLOOR, EAST_SHED_0_FRAMES, EAST_SHED_0_GLASS, EAST_SHED_0_INSIDE, EAST_SHED_0_LAMPS, EAST_SHED_0_OPENINGS, EAST_SHED_0_ROOF, EAST_SHED_0_WALLS"
 		},
 		{
-			"id": "east_shed_m",
-			"file": "east_shed_m.glb",
+			"id": "shed_white_24",
+			"file": "shed_white_24.glb",
 			"kind": "sheds",
-			"label": "East shed (middle)",
-			"description": "The middle of the three white sheds along the east road, beyond it: 9 by 24 m under a gable roof, windows along its track side, its door on its south end; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "White shed, 24 m",
+			"description": "A white shed, 9 by 24 m under a gable roof, windows along one side, its door in one end. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [9.8, 5.9, 24.8],
 			"top": 25.8,
@@ -2126,11 +2126,11 @@
 			"source": "velopark_outside.glb: EAST_SHED_1_FLOOR, EAST_SHED_1_FRAMES, EAST_SHED_1_GLASS, EAST_SHED_1_INSIDE, EAST_SHED_1_LAMPS, EAST_SHED_1_OPENINGS, EAST_SHED_1_ROOF, EAST_SHED_1_WALLS"
 		},
 		{
-			"id": "east_shed_s",
-			"file": "east_shed_s.glb",
+			"id": "shed_white_14",
+			"file": "shed_white_14.glb",
 			"kind": "sheds",
-			"label": "East shed (south)",
-			"description": "The southern of the three white sheds along the east road, beyond it: 9 by 14 m under a gable roof, windows along its track side, its door on its south end; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "White shed, 14 m",
+			"description": "A white shed, 9 by 14 m under a gable roof, windows along one side, its door in one end. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [9.8, 5.9, 14.8],
 			"top": 15.4,
@@ -2154,7 +2154,7 @@
 			"file": "farm_house.glb",
 			"kind": "sheds",
 			"label": "Farm house",
-			"description": "The house of the yard north of the pond, its plastered lean-to on its west side; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A farm house, a plastered lean-to on its west side. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [15.45, 6.1, 11.6],
 			"top": 21.3,
@@ -2178,7 +2178,7 @@
 			"file": "farm_barn.glb",
 			"kind": "sheds",
 			"label": "Farm barn",
-			"description": "The white barn of the yard north of the pond, its doors on its south and west sides; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A white barn, its doors on its south and west sides. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [15, 7.9, 19.5],
 			"top": 20.3,
@@ -2218,7 +2218,7 @@
 			"file": "farm_low.glb",
 			"kind": "sheds",
 			"label": "Farm building (low)",
-			"description": "The low white building of the yard north of the pond, its windows along its south side; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"description": "A low white building, its windows along its south side. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [18, 5.3, 11.5],
 			"top": 18.8,
@@ -2250,7 +2250,7 @@
 			"file": "farm_tent.glb",
 			"kind": "statics",
 			"label": "Farm tent",
-			"description": "The white tent of the yard north of the pond: a fabric hip roof on four steel poles (their feet half a metre into the ground), as the track's old build made it, at its own origin.",
+			"description": "A white tent: a fabric hip roof on four steel poles (their feet half a metre into the ground). At its own origin.",
 			"materials": "track",
 			"size": [9.9, 5.5, 9.9],
 			"top": 10.3,
@@ -2265,7 +2265,7 @@
 			"file": "bins.glb",
 			"kind": "statics",
 			"label": "Round bins",
-			"description": "Sixteen round steel bins, four by four, on their concrete slab, north of the pond; as the track's old build made them, at their own origin.",
+			"description": "Sixteen round steel bins, four by four, on their concrete slab. At their own origin.",
 			"materials": "track",
 			"size": [15.1, 5.6, 14],
 			"top": 15.8,
@@ -2280,7 +2280,7 @@
 			"file": "blue_shed.glb",
 			"kind": "sheds",
 			"label": "Blue shed",
-			"description": "The open shed beyond K1_T5: a wall of light blue sheets along its track side and its south end, and over it a sheet roof on timber posts and trusses (the posts and the wall 0.6 m into the ground, for its slope); as the track's old build made it, at its own origin.",
+			"description": "An open shed: a wall of light blue sheets along one side and its south end, and over it a sheet roof on timber posts and trusses (the posts and the wall 0.6 m into the ground, for a slope). At its own origin.",
 			"materials": "track",
 			"size": [8.2, 5.6, 21.7],
 			"top": 22.6,
@@ -2291,11 +2291,11 @@
 			"source": "velopark_outside.glb: SHED_BLUE_WALL, SHED_TIMBER, SHED_ROOF"
 		},
 		{
-			"id": "house_1",
-			"file": "house_1.glb",
+			"id": "house_hip",
+			"file": "house_hip.glb",
 			"kind": "sheds",
-			"label": "House in the wood (west)",
-			"description": "The western of the two houses in the south east's wood, under a tiled hip roof; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "House, hip roof",
+			"description": "A house under a tiled hip roof. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [15, 6.4, 10],
 			"top": 15.7,
@@ -2315,11 +2315,11 @@
 			"source": "velopark_outside.glb: HOUSE_1_FLOOR, HOUSE_1_FRAMES, HOUSE_1_GLASS, HOUSE_1_INSIDE, HOUSE_1_LAMPS, HOUSE_1_OPENINGS, HOUSE_1_ROOF, HOUSE_1_WALLS"
 		},
 		{
-			"id": "house_2",
-			"file": "house_2.glb",
+			"id": "house_gable",
+			"file": "house_gable.glb",
 			"kind": "sheds",
-			"label": "House in the wood (east)",
-			"description": "The eastern of the two houses in the south east's wood, under a tiled gable roof; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "House, gable roof",
+			"description": "A house under a tiled gable roof. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [14, 6.4, 10],
 			"top": 14.6,
@@ -2339,11 +2339,11 @@
 			"source": "velopark_outside.glb: HOUSE_2_FLOOR, HOUSE_2_FRAMES, HOUSE_2_GLASS, HOUSE_2_INSIDE, HOUSE_2_LAMPS, HOUSE_2_OPENINGS, HOUSE_2_ROOF, HOUSE_2_WALLS"
 		},
 		{
-			"id": "velogrill",
-			"file": "velogrill.glb",
+			"id": "restaurant",
+			"file": "restaurant.glb",
 			"kind": "sheds",
-			"label": "Velogrill",
-			"description": "The Velogrill in the south east's wood: an L of two plastered wings under dark tiled hip roofs; as the track's old build made it: at its own origin, its walls and floors its own.",
+			"label": "Restaurant, L-shaped",
+			"description": "A restaurant: an L of two plastered wings under dark tiled hip roofs. At its own origin, its walls and floors its own.",
 			"materials": "track",
 			"size": [23, 7.2, 25.877],
 			"top": 42.4,
@@ -2379,7 +2379,7 @@
 			"file": "sports_court.glb",
 			"kind": "statics",
 			"label": "Sports court fence",
-			"description": "The tall wire fence round the sports court between the houses in the south east's wood, on steel posts (their feet half a metre into the ground, the mesh 0.2 m, for its slope); its turf a paved area of its own. As the track's old build made it, at its own origin.",
+			"description": "The tall wire fence round a sports court, on steel posts (their feet half a metre into the ground, the mesh 0.2 m, for a slope); its turf a paved area of its own. At its own origin.",
 			"materials": "track",
 			"size": [24.073, 4.55, 14.08],
 			"top": 25.1,
@@ -2394,7 +2394,7 @@
 			"file": "sliding_gate.glb",
 			"kind": "statics",
 			"label": "Sliding gate",
-			"description": "The south fence's gate at the pit exit (R27): a mesh panel in a steel frame on wheels, slid open beside the opening along the fence, and its rail across the opening; as the track's old build made it, at its own origin (its panel's middle), along x.",
+			"description": "A sliding gate: a mesh panel in a steel frame on wheels, slid open beside the opening along the fence, and its rail across the opening. At its own origin (its panel's middle), along x.",
 			"materials": "track",
 			"size": [19.33, 2.072, 0.231],
 			"top": 29.6,
@@ -2409,7 +2409,7 @@
 			"file": "globe_lamp.glb",
 			"kind": "statics",
 			"label": "Globe lamp",
-			"description": "A globe lamp on its thin pole, 2.85 m high, as on the vp_1000's fence by the south east's wood; laid along a curve, a row of them.",
+			"description": "A globe lamp on its thin pole, 2.85 m high; laid along a curve, a row of them.",
 			"materials": "track",
 			"size": [0.34, 2.95, 0.323],
 			"top": 0.4,
@@ -2425,7 +2425,7 @@
 			"file": "race_tower.glb",
 			"kind": "sheds",
 			"label": "Race direction tower",
-			"description": "The race direction's tower at Tarumã: two storeys of blue grey plaster, a roof slab over it. Its upper room's windows a band round three sides, each bay's top light hinged at its top and opened out; the lower room's two windows and its door. Glass you see through into the plastered rooms, a ceiling lamp in each, lit at night (the series Building lamps of the track's lights.json; the lamps' material TarumaLamp). Its front (+z) its side to the track.",
+			"description": "A race direction tower: two storeys of blue grey plaster, a roof slab over it. Its upper room's windows a band round three sides, each bay's top light hinged at its top and opened out; the lower room's two windows and its door. Glass you see through into the plastered rooms, a ceiling lamp in each, lit at night (the light series Building lamps; the lamps' material SiteLamp). Its front (+z) its side to the track.",
 			"materials": "own",
 			"size": [5.7, 6.38, 5.2],
 			"top": 6,
@@ -2444,7 +2444,7 @@
 					"facing": [0, -1, 0]
 				}
 			],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "grandstand_steps",
@@ -2460,44 +2460,166 @@
 			"collision": ["static", "none", "wall"],
 			"footing": "front",
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "pit_canopy",
 			"file": "pit_canopy.glb",
 			"kind": "sheds",
 			"label": "Pit roof, open",
-			"description": "A long roof of light grey trapezoidal fibre cement sheets, their ribs a row of teeth along its edges, a deep beam under them, on two rows of dark grey posts, open all round, 45.6 by 7.3 m: the pit's at Tarumã along the pit lane. Low to its front (+z).",
+			"description": "A long pit roof of light grey trapezoidal fibre cement sheets, their ribs a row of teeth along its edges, a deep beam under them, on two rows of dark grey posts, open all round, 45.6 by 7.3 m. Low to its front (+z). In the middle of each of its 12 bays a batten of two fluorescent tubes, 2.4 m long across the roof, under its sheets, lit at night (the light series Building lamps; the tubes' material SiteLamp).",
 			"materials": "own",
 			"size": [45.6, 3.72, 7.3],
 			"top": 47.5,
-			"triangles": 1044,
+			"triangles": 1452,
 			"fits": ["place"],
 			"collision": ["none", "static"],
-			"lights": [],
-			"source": "scripts/taruma.ts"
+			"lights": [
+				{
+					"series": "Building lamps",
+					"at": [-20.671, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-16.913, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-13.154, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-9.396, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-5.637, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-1.879, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [1.879, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [5.637, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [9.396, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [13.154, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [16.912, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [20.671, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "pit_boxes",
 			"file": "pit_boxes.glb",
 			"kind": "sheds",
 			"label": "Pit roof with boxes",
-			"description": "A long roof of light grey trapezoidal fibre cement sheets on two rows of dark grey posts, 46.3 by 7.1 m, a low wall along its back, three boxes with metal doors at one end (+x): the pit's other roof at Tarumã. Low to its front (+z).",
+			"description": "A long pit roof of light grey trapezoidal fibre cement sheets on two rows of dark grey posts, 46.3 by 7.1 m, a low wall along its back, three boxes with metal doors at one end (+x). Low to its front (+z). In the middle of each of its 12 bays a round lamp under its sheets, in the middle of the roof (before the doors over the boxes), lit at night (the light series Building lamps; their material SiteLamp).",
 			"materials": "own",
 			"size": [46.3, 3.72, 7.1],
 			"top": 48.2,
-			"triangles": 1068,
+			"triangles": 1404,
 			"fits": ["place"],
 			"collision": ["none", "static"],
-			"lights": [],
-			"source": "scripts/taruma.ts"
+			"lights": [
+				{
+					"series": "Building lamps",
+					"at": [-20.992, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-17.175, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-13.358, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-9.542, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-5.725, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [-1.908, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [1.908, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [5.725, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [9.542, 3.17, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [13.358, 2.96, 2.1],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [17.175, 2.96, 2.1],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [20.992, 2.96, 2.1],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/scenery.ts"
 		},
 		{
-			"id": "kart_lounge",
-			"file": "kart_lounge.glb",
+			"id": "lounge",
+			"file": "lounge.glb",
 			"kind": "sheds",
 			"label": "Lounge with veranda and bar",
-			"description": "A long gabled house of grey plaster under an old grey roof: the lounge at Tarumã, 35 by 9.7 m, its rooms seen through its windows, its doors. At its east (-x) end the bar in its front (+z), its counter out through a hatch, a roller shutter rolled up over it, stools before it outside, fridges and shelves of bottles inside, and the office behind it; then two locker rooms (their windows high) and a store at its west end. Out of the middle of its front an open veranda where people watch, tables in it, its light roof on posts out to an eave that runs square to the north when the house is turned as at Tarumã (4.5 to 6.1 m deep, 15.7 m along); a lean-to on its back at its west end. Its rooms lit at night by lamps in their ceilings (the series Building lamps of the track's lights.json; their material TarumaLamp).",
+			"description": "A long gabled house of grey plaster under an old grey roof, 35 by 9.7 m, its rooms seen through its windows, its doors. At its east (-x) end the bar in its front (+z), its counter out through a hatch, a roller shutter rolled up over it, stools before it outside, fridges and shelves of bottles inside, and the office behind it; then two locker rooms (their windows high) and a store at its west end. Out of the middle of its front an open veranda, tables in it, its light roof on posts out to an eave (4.5 to 6.1 m deep, 15.7 m along); a lean-to on its back at its west end. Its rooms lit at night by lamps in their ceilings (the light series Building lamps; their material SiteLamp).",
 			"materials": "own",
 			"size": [36, 4.18, 18.029],
 			"top": 37.5,
@@ -2536,14 +2658,14 @@
 					"facing": [0, -1, 0]
 				}
 			],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "shed_gable",
 			"file": "shed_gable.glb",
 			"kind": "sheds",
 			"label": "White shed, gabled",
-			"description": "A white gabled shed over a brick foot, windows along it, a metal door in one end, 17.3 by 9.7 m. Its windows glass you see into a plastered room through, lamps in its ceiling lit at night (the series Building lamps of the track's lights.json; their material TarumaLamp).",
+			"description": "A white gabled shed over a brick foot, windows along it, a metal door in one end, 17.3 by 9.7 m. Its windows glass you see into a plastered room through, lamps in its ceiling lit at night (the light series Building lamps; their material SiteLamp).",
 			"materials": "own",
 			"size": [18, 4.58, 10.4],
 			"top": 18.8,
@@ -2567,7 +2689,7 @@
 					"facing": [0, -1, 0]
 				}
 			],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "shed_open",
@@ -2582,14 +2704,14 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "kiosk",
 			"file": "kiosk.glb",
 			"kind": "sheds",
 			"label": "White kiosk",
-			"description": "A small white kiosk, a door and a window to its front (+z), 2.4 by 2 m. Its windows glass you see into a plastered room through, lamps in its ceiling lit at night (the series Building lamps of the track's lights.json; their material TarumaLamp).",
+			"description": "A small white kiosk, a door and a window to its front (+z), 2.4 by 2 m. Its windows glass you see into a plastered room through, lamps in its ceiling lit at night (the light series Building lamps; their material SiteLamp).",
 			"materials": "own",
 			"size": [2.7, 2.62, 2.3],
 			"top": 2.9,
@@ -2603,7 +2725,7 @@
 					"facing": [0, -1, 0]
 				}
 			],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "water_tower",
@@ -2618,7 +2740,7 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "wall_low",
@@ -2633,14 +2755,14 @@
 			"fits": ["bend", "place"],
 			"collision": ["wall", "none", "static"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "wall_banner",
 			"file": "wall_banner.glb",
 			"kind": "fences",
 			"label": "Low wall with banner",
-			"description": "A low wall plastered grey, 1.6 m high, a Techspeed Tarumã banner on its front: a panel 6 m long, bent along a curve.",
+			"description": "A low wall plastered grey, 1.6 m high, a banner on its front (its material SiteBanner: a track's own look of it in its library): a panel 6 m long, bent along a curve.",
 			"materials": "own",
 			"size": [6, 1.58, 0.28],
 			"top": 6.3,
@@ -2648,7 +2770,7 @@
 			"fits": ["bend", "place"],
 			"collision": ["wall", "none", "static"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "fence_bent",
@@ -2663,7 +2785,7 @@
 			"fits": ["bend", "place"],
 			"collision": ["none", "wall"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "utility_pole",
@@ -2678,7 +2800,7 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "drum",
@@ -2693,14 +2815,14 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "drum_blue",
 			"file": "drum_blue.glb",
 			"kind": "statics",
 			"label": "Plastic drum, blue",
-			"description": "A blue plastic drum, a black bag over its top, as the pit at Tarumã has by its wall.",
+			"description": "A blue plastic drum, a black bag over its top.",
 			"materials": "own",
 			"size": [0.604, 0.9, 0.62],
 			"top": 0.7,
@@ -2708,14 +2830,14 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "podium",
 			"file": "podium.glb",
 			"kind": "statics",
 			"label": "Podium, five places",
-			"description": "A podium of five places side by side, 5 by 0.9 m, black, each place's number on its front (+z): the first in the middle, 0.75 m high, the second and third either side of it, the fourth and fifth at the ends; as Tarumã's lounge has in its yard for the drivers' photos and trophies, its backdrop behind it.",
+			"description": "A podium of five places side by side, 5 by 0.9 m, black, each place's number on its front (+z): the first in the middle, 0.75 m high, the second and third either side of it, the fourth and fifth at the ends; its backdrop behind it.",
 			"materials": "own",
 			"size": [5, 0.75, 0.904],
 			"top": 5.2,
@@ -2723,14 +2845,14 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "podium_backdrop",
 			"file": "podium_backdrop.glb",
 			"kind": "statics",
 			"label": "Podium backdrop",
-			"description": "The backdrop behind a podium: a black banner 5 by 2.4 m on a frame of dark steel, Techspeed's T and TECHSPEED in staggered rows over its front (+z), its back plain black, as on the fence at Tarumã's lounge.",
+			"description": "The backdrop behind a podium: a black banner 5 by 2.4 m on a frame of dark steel, its front (+z) plain (its material SiteBackdrop: a track's own brand on it in its library), its back plain black.",
 			"materials": "own",
 			"size": [5.18, 2.65, 0.12],
 			"top": 5.4,
@@ -2738,14 +2860,14 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "ambulance",
 			"file": "ambulance.glb",
 			"kind": "statics",
 			"label": "Ambulance",
-			"description": "A small white van of a Fiat Doblò Cargo's lines, its nose to +z, 4.3 by 1.72 m: its body one smooth skin, rounded at its nose, its roof's edges and its back's corners, its bumpers black round its corners to its wheels; the star of life and AMBULÂNCIA on its sides over its back wheels, the word on its back and turned round on its hood, a red light bar over its windscreen, its cab seen through its glass; a plainer one in its place from 45 m. The ambulance parked by the pit exit at Tarumã.",
+			"description": "A small white van, its nose to +z, 4.3 by 1.72 m: its body one smooth skin, rounded at its nose, its roof's edges and its back's corners, its bumpers black round its corners to its wheels; the star of life and AMBULÂNCIA on its sides over its back wheels, the word on its back and turned round on its hood, a red light bar over its windscreen, its cab seen through its glass; a plainer one in its place from 45 m.",
 			"materials": "own",
 			"size": [1.833, 1.951, 4.309],
 			"top": 4.5,
@@ -2781,7 +2903,7 @@
 				"ambulance_tarumavanside_far": [45, 1000],
 				"ambulance_tarumaseat_far": [45, 1000]
 			},
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "pine_0",
@@ -2796,7 +2918,7 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "pine_1",
@@ -2806,12 +2928,12 @@
 			"description": "A tall pine, 19 m, its trunk bare, its crown high.",
 			"materials": "own",
 			"size": [5.661, 18.771, 6.638],
-			"top": 8.1,
+			"top": 7.8,
 			"triangles": 435,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "pine_2",
@@ -2821,12 +2943,12 @@
 			"description": "A smaller pine, 13 m, its crown from lower down.",
 			"materials": "own",
 			"size": [6.639, 13.064, 7.294],
-			"top": 7.9,
+			"top": 7.8,
 			"triangles": 459,
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "gazebo",
@@ -2841,7 +2963,7 @@
 			"fits": ["place"],
 			"collision": ["static", "none"],
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "grandstand_start",
@@ -2857,7 +2979,7 @@
 			"collision": ["static", "none", "wall"],
 			"footing": "front",
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "grandstand_end",
@@ -2873,7 +2995,7 @@
 			"collision": ["static", "none", "wall"],
 			"footing": "front",
 			"lights": [],
-			"source": "scripts/taruma.ts"
+			"source": "scripts/scenery.ts"
 		}
 	]
 }

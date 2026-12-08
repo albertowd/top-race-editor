@@ -36,17 +36,16 @@ describe("where an app's own is", () => {
 	});
 	it("is of the track named, else the one opened last that is still there and that no other editor has open", async () => {
 		const [a, b] = [track("a"), track("b")];
-		const nowhere = join(dir, "nothing", "editor");
 		const none = async () => false;
 		expect(isTrack(a)).toBe(true);
 		expect(isTrack(dir)).toBe(false);
-		expect(await firstTrack(["--project", b], nowhere, dir, none)).toBe(resolve(b));
-		expect(await firstTrack([`--project=${b}`], nowhere, dir, none)).toBe(resolve(b));
-		expect(await firstTrack([], nowhere, dir, none)).toBeNull();
+		expect(await firstTrack(["--project", b], dir, none)).toBe(resolve(b));
+		expect(await firstTrack([`--project=${b}`], dir, none)).toBe(resolve(b));
+		expect(await firstTrack([], dir, none)).toBeNull();
 		writeFileSync(join(dir, "recent.json"), JSON.stringify([join(dir, "gone"), a, b]));
-		expect(await firstTrack([], nowhere, dir, none)).toBe(a);
-		expect(await firstTrack([], nowhere, dir, async (t: string) => t === a)).toBe(b);
-		expect(await firstTrack([], nowhere, dir, async () => true)).toBeNull();
+		expect(await firstTrack([], dir, none)).toBe(a);
+		expect(await firstTrack([], dir, async (t: string) => t === a)).toBe(b);
+		expect(await firstTrack([], dir, async () => true)).toBeNull();
 	});
 });
 

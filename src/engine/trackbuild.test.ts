@@ -5,11 +5,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../test/velopark";
+import { EDITOR, nodeFiller, OUT } from "./fixture";
 import type { HostFiles, PlaceHost } from "./placehost";
 import { buildTrack, MODEL } from "./trackbuild";
-import { EDITOR, nodeFiller, OUT } from "./velopark-fixture";
 
-const VELOPARK = "D:/projects/kart-velopark";
 const here = existsSync(join(VELOPARK, "tools", "reference", "track.json"));
 const slashes = (p: string) => p.split("\\").join("/");
 /** the names of a model's nodes (its meshes', as kept) */

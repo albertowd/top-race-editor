@@ -3,7 +3,7 @@
 // keeps the track open, and the page loads again on it.
 //
 //   npm run desktop [-- --project <folder>]   the page built, then the app (desktop/launch.mjs); that track, else the
-//                                             one opened last, else the Velopark next to the editor
+//                                             one opened last, else the new-track wizard
 //
 //   npm run package                           the app packaged (release/: an installer and a zip)
 //
@@ -233,7 +233,7 @@ async function start() {
 		app.quit();
 		return;
 	}
-	const project = await firstTrack(givenArgs(), ROOT, HOME, opened.isOpen);
+	const project = await firstTrack(givenArgs(), HOME, opened.isOpen);
 	if (project && !(await takeTrack(project))) {
 		console.error(`${project} is open in the editor already: its window is brought to the front`);
 		app.exit(1);
@@ -302,7 +302,7 @@ if (process.env.TOP_RACE_DEBUG_PORT) app.commandLine.appendSwitch("remote-debugg
  * one, taken out when it quits as far as Chromium lets go of it. Its Chromium data is there: nothing is kept in the user's. */
 async function ownFolder() {
 	if (OWN) return OWN;
-	const track = BUILD ? namedTrack(givenArgs()) : await firstTrack(givenArgs(), ROOT, HOME, opened.isOpen);
+	const track = BUILD ? namedTrack(givenArgs()) : await firstTrack(givenArgs(), HOME, opened.isOpen);
 	if (isTrack(track)) {
 		try {
 			const mine = holdOwn(ownDir(track), BUILD);

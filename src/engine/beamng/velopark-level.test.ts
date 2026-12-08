@@ -6,13 +6,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../../test/velopark";
 import { readPng } from "../dds";
+import { EDITOR, OUT } from "../fixture";
 import type { MapSpec } from "../layoutmap";
 import type { HostFiles } from "../placehost";
-import { EDITOR, OUT } from "../velopark-fixture";
 import { buildBeamng } from "./level";
 
-const VELOPARK = "D:/projects/kart-velopark";
 const AI = `${VELOPARK}/build/ac/content/tracks/techspeed_velopark`;
 const here = existsSync(join(VELOPARK, "tools", "reference", "track.json")) && existsSync(`${AI}/vp_1500/ai`);
 const slashes = (p: string) => p.split("\\").join("/");

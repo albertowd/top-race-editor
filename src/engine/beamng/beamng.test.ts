@@ -19,7 +19,7 @@ import { groundOf, trackModel } from "./trackmodel";
 
 const tri = {
 	name: "ROAD_3",
-	material: "tsvp_tarmac",
+	material: "tarmac",
 	P: [0, 0, 0, 1, 0, 0, 0, 1, 0],
 	N: [0, 0, 1, 0, 0, 1, 0, 0, 1],
 	U: [0, 0, 1, 0, 0, 1],

@@ -1,5 +1,5 @@
 import { EngineClient, type LocalEngine } from "../api/client";
-import type { MeshResponse, RoadMesh, RoadsResponse, SaveResponse, SurfaceResponse } from "../api/types";
+import type { MeshResponse, RoadsResponse, SaveResponse, SurfaceResponse } from "../api/types";
 import type { CurveNode, RacingLine, Road, TrackObjects, Vec2 } from "../domain/types";
 import type { BumpsJson } from "../editing/bumps";
 import type { TreePlacement } from "../editing/trees";
@@ -86,12 +86,10 @@ export interface FakeEngine {
 	calls: { path: string; body: unknown }[];
 	roads: Road[];
 	objects: TrackObjects | null;
-	seeded: boolean;
 	/** the track file's trees */
 	trees: TreePlacement[];
 	/** the track file's layouts: each its models */
 	layouts: Record<string, { models: string[]; from?: string }>;
-	meshes: RoadMesh[];
 	/** the track's bumps (source/bumps.json) */
 	bumps: BumpsJson;
 	fail: Record<string, string>;
@@ -124,10 +122,8 @@ export function fakeEngine(roads: Road[] = threeRoads()): FakeEngine {
 		calls: [],
 		roads,
 		objects: someObjects(),
-		seeded: false,
 		trees: [],
 		layouts: { vp_a: { models: ["track", "vp_a"] }, vp_b: { models: ["track", "vp_b"] } },
-		meshes: [{ model: "m.glb", name: "1ROAD_X", material: "Pavers", area: 50, box: [0, 0, 10, 10] }],
 		bumps: { version: 1, cell: 0.1, tile: 128, tiles: {} },
 		fail: {},
 		folder: "D:/tracks/test",
@@ -200,10 +196,9 @@ export function fakeEngine(roads: Road[] = threeRoads()): FakeEngine {
 			case "/api/objects":
 				if (body) {
 					fe.objects = body.objects as TrackObjects;
-					fe.seeded = false;
 					return { ok: true, objects: fe.objects };
 				}
-				return fe.objects ? { objects: fe.objects, seeded: fe.seeded } : null;
+				return fe.objects ? { objects: fe.objects } : null;
 			case "/api/bumps":
 				if (body) {
 					fe.bumps = body.bumps as BumpsJson;
@@ -243,8 +238,6 @@ export function fakeEngine(roads: Road[] = threeRoads()): FakeEngine {
 						"Pole spill": { colour: [1, 0.93, 0.82], strength: 0.29, range: 70, spot: 178 },
 					},
 				};
-			case "/api/meshes":
-				return { meshes: fe.meshes };
 			case "/api/save": {
 				const saved = ((body?.roads ?? []) as Road[]).map(({ moved: _m, was: _w, ...r }) => r);
 				fe.roads = saved;
@@ -263,11 +256,6 @@ export function fakeEngine(roads: Road[] = threeRoads()): FakeEngine {
 					window: body?.window,
 					seconds: 0.1,
 				} as SurfaceResponse;
-			case "/api/bring":
-				return {
-					roads: [road(String(body?.name), [0, 10], [30, 10], { lines: undefined, kerbs: undefined })],
-					how: "strip",
-				};
 			default:
 				return null;
 		}

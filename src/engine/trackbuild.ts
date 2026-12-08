@@ -7,6 +7,7 @@
 
 import type { AiSettings, RubberMark, SurfaceRoughness, TrackWear } from "../domain/types";
 import { loadBumps } from "./bumpsfile";
+import { trackPictureOf } from "./editorlibrary";
 import { farLand } from "./farland";
 import { meshNode } from "./floorwrite";
 import { GANTRIES, gantryFeet, gantryModel, startLine, stillMaterials, workingGantries, writeGantry } from "./gantries";
@@ -341,6 +342,7 @@ async function catalogueOf(files: HostFiles, project: string, editorModels: stri
 		editorModels: editorModelsOf(project, editorModels),
 		library,
 		textures: `${project}/source/textures`,
+		ownPicture: (name) => trackPictureOf(files, `${project}/source/textures/models`, name),
 	};
 	const cat = await catalogue(csrc);
 	const parts = new Map<string, Promise<TemplatePart[]>>();

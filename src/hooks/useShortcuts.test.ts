@@ -14,7 +14,6 @@ function fakeEditor() {
 		"deleteRoad",
 		"deleteSelected",
 		"checkSurface",
-		"openBring",
 		"joinNearest",
 		"setMode",
 		"smoothPicked",
@@ -71,17 +70,7 @@ describe("the keys", () => {
 		state.newRoad = { name: "N", points: [] };
 		handleKey(editor, key("Enter"));
 		expect(handleKey(editor, key("q"))).toBe(false);
-		for (const f of [
-			"deleteSelected",
-			"deleteRoad",
-			"escape",
-			"checkSurface",
-			"openBring",
-			"joinNearest",
-			"smoothPicked",
-			"toggleHelp",
-			"finishNewRoad",
-		] as const)
+		for (const f of ["deleteSelected", "deleteRoad", "escape", "checkSurface", "joinNearest", "smoothPicked", "toggleHelp", "finishNewRoad"] as const)
 			expect(ed[f]).toHaveBeenCalledTimes(1);
 		expect(ed.set).toHaveBeenCalledWith({ space: true });
 	});

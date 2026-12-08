@@ -1,9 +1,10 @@
 // @vitest-environment node
 // The rFactor 2 location's pieces (rf2/build.ts): a track mesh as a GMT's in rFactor's axes, wound as rFactor's faces are; a timing beam; the plain diffuse
-// material. And the Velopark's whole location, read back GMT by GMT, only when asked (TOP_RACE_VELOPARK=1) and where the Velopark is next to the editor.
+// material. And the Velopark's whole location, read back GMT by GMT, only when asked (TOP_RACE_VELOPARK=1) and where the Velopark is (src/test/velopark.ts).
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../../test/velopark";
 import type { TrackMesh } from "../beamng/trackmodel";
 import { ddsOf } from "../dds";
 import type { HostFiles } from "../placehost";
@@ -218,7 +219,6 @@ describe("the rFactor 2 location's pieces", () => {
 	});
 });
 
-const VELOPARK = "D:/projects/kart-velopark";
 const asked = process.env.TOP_RACE_VELOPARK === "1" && existsSync(`${VELOPARK}/tools/reference/track.json`);
 
 describe.skipIf(!asked)("the Velopark's rFactor 2 location", () => {

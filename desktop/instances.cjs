@@ -40,12 +40,11 @@ function openedBefore(homeDir) {
 	}
 }
 
-/** The track to open: the one named (--project), else the one opened last that no other editor has open (isOpen), else the Velopark next to the editor. */
-async function firstTrack(args, root, homeDir, isOpen) {
+/** The track to open: the one named (--project), else the one opened last that no other editor has open (isOpen); none: the new-track wizard. */
+async function firstTrack(args, homeDir, isOpen) {
 	const named = namedTrack(args);
 	if (named) return named;
-	const velopark = path.resolve(root, "..", "kart-velopark");
-	for (const t of [...openedBefore(homeDir), ...(isTrack(velopark) ? [velopark] : [])]) if (!(await isOpen(t))) return t;
+	for (const t of openedBefore(homeDir)) if (!(await isOpen(t))) return t;
 	return null;
 }
 

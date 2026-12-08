@@ -5,6 +5,13 @@ one glTF binary (`.glb`) each, `<id>.glb`, listed in the one catalogue, [catalog
 reads the catalogue for its model choices; the build lays each object and plants each tree with its model's file and
 what the catalogue says of it. Nothing of the catalogue is read from the track's folder.
 
+The models belong to no track: any track may place any of them. What they need besides their files (their materials,
+pictures, light series and grounds) is the editor's own library, [library](library): `materials.json`, `textures/`,
+`lights.json` and `surfaces.json`. It lies under every track's `source` files of the same names
+([src/engine/editorlibrary.ts](../src/engine/editorlibrary.ts)): what a track lacks is the editor's, and the track's
+own of the same name wins (its look of it: its brand on the banners, say). A track keeps only its own; what it saves
+the same as the editor's is left out of its files.
+
 Every model:
 
 - stands at the origin with its foot on the ground (y 0; trunks and posts go a little into the ground, as built);
@@ -41,31 +48,32 @@ first is the one a new one of it is). Each model:
 
 `materials` is one of:
 
-- `own`: its materials are its own, their textures inside its file (made in Blender, or in code: the south
-  warehouse by `npm run model:south-warehouse`, [scripts/south-warehouse.ts](../scripts/south-warehouse.ts)). Its
-  meshes are its parts, their names lower-cased.
-- `library`: its materials are named only; the track's material library (`source/materials.json`) gives each, by its
+- `own`: its materials are its own, their textures inside its file (made in Blender, or in code: the
+  warehouse by `npm run model:warehouse`, [scripts/warehouse.ts](../scripts/warehouse.ts)). Its meshes are its parts,
+  their names lower-cased. A track's library entry of a material's name is laid over it in Assetto Corsa.
+- `library`: its materials are named only; the material library (the editor's, the track's over it) gives each, by its
   name. Each mesh is a part as its node is named, its points as they are kept (position, normal, UV, the tangent's
   first three); its hull is the mesh named `hull`. The trees, the cone, the board, the light pole, the tyre stack and
   the small sheds are so.
 - `track`: as the track's own models keep them: its nodes carry the kn5 data (`extras.kn5`) and what each mesh is
-  (`extras.track`), read with the track's material library and textures (`source/textures`) for AC's names and flags.
-  The paddock's buildings are so; the map draws each one's outline round its picture. The hotlap building's track side is
-  made by `npm run model:hotlap-building`, [scripts/hotlap-building.ts](../scripts/hotlap-building.ts), which writes its
-  `lights` in the catalogue too (with `-- --track <folder>`, its own pictures into the track).
+  (`extras.track`), read with the material library and its textures for AC's names and flags. The halls (`hall_*`)
+  are so; the map draws each one's outline round its picture. The garage row's track side is made by
+  `npm run model:garage-row`, [scripts/garage-row.ts](../scripts/garage-row.ts), which writes its `lights` in the
+  catalogue and its pictures into the editor's library.
 
 `tyre_protector.glb` is in no catalogue: it holds the tyre walls' protector's materials, a part of each colour (made by
 `npm run model:tyre-walls`, [scripts/tyre-walls.ts](../scripts/tyre-walls.ts)); the sheet itself is made along each wall
 as it is laid ([src/engine/laying.ts](../src/engine/laying.ts)).
 
-What stands round the kart track at Tarumã (the race direction tower, the grandstand, the pit roofs, the lounge, the sheds, the walls, the bent fence, the
-water tower, the utility pole, the drums, the pines, the ambulance, the podium and its backdrop: `own`) is made by `npm run model:taruma`,
-[scripts/taruma.ts](../scripts/taruma.ts); the pictures it letters them with (the podium's numbers, the backdrop, the ambulance's, the banners' words) are in
-[scripts/pictures](../scripts/pictures).
+The scenery (the race tower, the grandstand, the pit roofs, the lounge, the sheds, the walls, the bent fence, the water
+tower, the utility pole, the drums, the pines, the ambulance, the podium and its backdrop: `own`) is made by
+`npm run model:scenery`, [scripts/scenery.ts](../scripts/scenery.ts); the pictures it letters them with (the podium's
+numbers, the ambulance's) are in [scripts/pictures](../scripts/pictures). Its banners and backdrop are plain: a track
+gives them its own look with `SiteBanner` and `SiteBackdrop` in its library.
 
-The Velopark's trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `npm run model:velopark-trees`,
-[scripts/velopark-trees.ts](../scripts/velopark-trees.ts), with their leaves' and bark's pictures in the track's library, from Poly Haven's scans (CC0)
-fetched once into the track's `tools/reference/materials/polyhaven`.
+The trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `npm run model:trees`,
+[scripts/trees.ts](../scripts/trees.ts), with their leaves' and bark's pictures in the editor's library, from Poly Haven's
+scans (CC0) fetched once into `build/polyhaven`.
 
 A model bent along a curve is longer (x) than it is deep (z), so the build turns it along the curve; its front is on the right going along.
 Its `footing` `front` has it level across, on the ground at its front (a grandstand cut into a bank); none: each of its points on the ground under it.
@@ -89,10 +97,9 @@ Each model has two pictures in [public/models](../public/models), drawn from its
   48 to 1024 pixels), as the map draws it.
 
 They are drawn as the build reads the model (its parts but its hull, those it draws only far left out), flat shaded,
-on nothing: each material coloured by its own texture, else by the track's material library's colour picture
-(sampled at the model's UVs), else a plain colour of its name. The script reads the library from the Velopark beside
-the editor (`../kart-velopark`), or `npm run pictures -- --track <folder>`; without one the track's own models
-(`materials` `track`) are left out. `npm run pictures -- <id> ...` draws only those. Each run writes the models'
+on nothing: each material coloured by its own texture, else by the material library's colour picture (sampled at the
+model's UVs), else a plain colour of its name. The library is the editor's; `npm run pictures -- --track <folder>`
+lays a track's over it (its own look). `npm run pictures -- <id> ...` draws only those. Each run writes the models'
 `top` into the catalogue.
 
 `kind-<kind>.webp` is each kind's icon, for the kinds the editor places (a grid slot: a kart on its white box...); the
@@ -101,8 +108,9 @@ static objects' is the chair's own, `chair.png`.
 ## Adding a model
 
 1. Make its `.glb` as every model is (at the origin, its front along +z, metres) and put it here as `<id>.glb`:
-   with its textures inside (`own`), or its materials named as the track's library names them (`library`, a mesh named
-   `hull` for its collisions).
+   with its textures inside (`own`), or its materials named as the library names them (`library`, a mesh named
+   `hull` for its collisions; a material it needs that the editor's library lacks goes in [library](library), with its
+   pictures in `library/textures`).
 2. Add its entry to `catalogue.json` where the page should list it: at least `id`, `file`, `kind`, `label`,
    `materials`, `size`, `fits`, `collision` and `lights` (`[]`).
 3. Run `npm run pictures -- <id>`: it draws its pictures and writes its `top`.
@@ -119,16 +127,17 @@ static objects' is the chair's own, `chair.png`.
 
 ## Where they came from
 
-The models were made once from the Velopark's sources. The editor's own (`own`) were made with Blender, the script
-that made them not kept (the eucalyptus, young eucalyptus, understory and broad leaf trees since made again by
-`scripts/velopark-trees.ts`): the eucalyptus, young eucalyptus, broad leaf tree, palm and bamboo, the fences, the white shed
+Most models were first made for a real track (the Techspeed Velopark's and Tarumã's buildings and trees) and are kept
+here for any track: named for what they are, their branded pictures left out. The editor's own (`own`) were made with
+Blender, the script that made them not kept (the eucalyptus, young eucalyptus, understory and broad leaf trees since
+made again by `scripts/trees.ts`): the eucalyptus, young eucalyptus, broad leaf tree, palm and bamboo, the fences, the white shed
 and the judges' tower were built by the track's own code on flat ground; the gantry cut out of its models; the kart
 from the kart project (the rental kart's third level of detail, as the track parks it). Their textures are kept at
 1024 pixels at most, as JPEG unless their alpha is used. The library's models (`library`) are the Velopark's
 templates (`tools/reference/templates`, once NumPy archives), each part a mesh of its name with the same points and
-faces; the paddock's buildings (`track`) are as the track's old build wrote them. What stood round the track
-(`track`: the east sheds, the farm's house, barn, low building, tent and bins, the blue shed, the two houses, the
-Velogrill, the sports court's fence, the south fence's sliding gate, the globe lamp) is velopark_outside.glb's meshes
+faces; the halls (`track`) are as the track's old build wrote them. What stood round the track
+(`track`: the white sheds, the farm's house, barn, low building, tent and bins, the blue shed, the two houses, the
+restaurant, the sports court's fence, the south fence's sliding gate, the globe lamp) is velopark_outside.glb's meshes
 moved to their own origins: each building's floor's middle (its foot), turned back from its heading; the tent's poles,
 the blue shed's posts and wall and the court's posts and mesh made longer into the ground, for the slopes they stand
 on.

@@ -4,15 +4,15 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../test/velopark";
+import { OUT, triangle } from "./fixture";
 import { loadKn5, type MaterialLibrary } from "./gltf";
 import { libraryOf } from "./materials";
 import { check, localFiller } from "./merge";
 import type { HostFiles } from "./placehost";
 import type { RoadDesc } from "./roads";
 import { buildFloor } from "./trackfloor";
-import { OUT, triangle } from "./velopark-fixture";
 
-const VELOPARK = "D:/projects/kart-velopark";
 const MODELS = ["velopark.glb", "velopark_kerbs.glb", "velopark_kids.glb", "velopark_paddock.glb", "velopark_runoffs.glb"];
 const files: HostFiles = {
 	read: async (p) => new Uint8Array(readFileSync(p)),

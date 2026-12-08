@@ -2,6 +2,7 @@
 // ground), merged with the ground over a window (by default round every road) on the workers it is given, what the merge made kept for the next (a road edited:
 // only the faces it reaches filled again).
 
+import { trackPictureOf } from "./editorlibrary";
 import { type LaidObject, layObject, type PlacedObject } from "./laying";
 import { check, type Filler, MergeCache, type MergeOptions, type Mesh, merge, type Region } from "./merge";
 import { KERB_MATERIALS, kerbGeometry, layPaint, type Mark, type PaintMesh, pictureAspects, type Roads, startLinePaint } from "./paint";
@@ -324,6 +325,7 @@ async function layObjects(
 		read: (f) => host.files.read(f),
 		exists: (f) => host.files.exists(f),
 		editorModels: editorModelsOf(project, models),
+		ownPicture: (name) => trackPictureOf(host.files, `${project}/source/textures/models`, name),
 	};
 	const cat = await catalogue(src);
 	const parts = new Map<string, Promise<TemplatePart[]>>();

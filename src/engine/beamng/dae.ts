@@ -102,8 +102,10 @@ export function writeDae(meshes: DaeMesh[], o: { collide?: boolean; sizes?: numb
 }
 
 /** The boards' meshes for a vehicle's flexbodies: each a node of its own name, in the vehicle's axes. */
-export function boardsDae(meshes: { name: string; P: ArrayLike<number>; N: ArrayLike<number>; U: ArrayLike<number>; F: ArrayLike<number> }[]): string {
-	const mat = "tsvp_marker_boards";
+export function boardsDae(
+	meshes: { name: string; P: ArrayLike<number>; N: ArrayLike<number>; U: ArrayLike<number>; F: ArrayLike<number> }[],
+	mat: string,
+): string {
 	const geo = meshes.map((m, k) => geometry(`g${k}`, { ...m, material: mat }));
 	const nodes = meshes.map((m, k) => `<node id="${m.name}" name="${m.name}"><instance_geometry url="#g${k}">${bind(mat)}</instance_geometry></node>`);
 	return document([mat], geo, nodes.join(""));

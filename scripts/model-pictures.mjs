@@ -1,15 +1,14 @@
 // The models' pictures (public/models), drawn from each catalogue model's .glb as the build reads it (its parts but its hull, those it draws near): its icon,
 // <id>.png, seen from its front-left and above, and its picture from straight above, <id>.top.png, its front at the picture's top, `top` metres across with the
 // model's origin in its middle, as the map draws it; flat shaded, on nothing (transparent). Each material is coloured with its own picture: the model's
-// texture, else the track's material library's colour picture (source/materials.json, source/textures), sampled at its points' UVs; else a plain colour of its
-// name. The catalogue's `top` is written as drawn.
+// texture, else the material library's colour picture (the editor's, models/library, with a track's over it where one is given), sampled at its points' UVs;
+// else a plain colour of its name. The catalogue's `top` is written as drawn.
 //
 //   npm run pictures [-- [--track <the track's folder>] [model id ...]]
 //
-// The track's folder is where its material library is (the Velopark's, ../kart-velopark beside the editor, unless said); the track's own models (materials
-// "track") are drawn only with it.
+// With --track, its material library's materials and pictures are drawn over the editor's (its own look of them).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
@@ -33,28 +32,32 @@ const FINE = 3;
 const jiti = createJiti(import.meta.url);
 const { catalogue, loadTemplate } = await jiti.import("../src/engine/templates.ts");
 const { libraryOf } = await jiti.import("../src/engine/materials.ts");
+const { withEditorLibrary } = await jiti.import("../src/engine/editorlibrary.ts");
 const { readPng } = await jiti.import("../src/engine/dds.ts");
 
 // ---- what to draw ----------------------------------------------------------------------------------------------
 
 const args = process.argv.slice(2);
 const trackAt = args.indexOf("--track");
-const track = (trackAt >= 0 ? resolve(args[trackAt + 1]) : resolve(EDITOR, "..", "kart-velopark")).split("\\").join("/");
+// (no track given: one with nothing of its own, so the editor's library alone)
+const track = (trackAt >= 0 ? resolve(args[trackAt + 1]) : join(MODELS, "library", "no-track")).split("\\").join("/");
 const only = args.filter((_, i) => trackAt < 0 || (i !== trackAt && i !== trackAt + 1));
 
-const files = {
-	read: async (p) => new Uint8Array(readFileSync(p)),
-	exists: async (p) => existsSync(p),
-};
-const hasTrack = existsSync(`${track}/source/materials.json`);
-if (!hasTrack) console.warn(`no material library at ${track}: plain colours, and the track's own models left out`);
+const files = withEditorLibrary(
+	{
+		read: async (p) => new Uint8Array(readFileSync(p)),
+		exists: async (p) => existsSync(p),
+		list: async (d) => readdirSync(d),
+		size: async (p) => statSync(p).size,
+		write: async () => {
+			throw new Error("the pictures write nothing into a track");
+		},
+	},
+	`${MODELS}/library`,
+);
 const textures = `${track}/source/textures`;
-const src = {
-	...files,
-	editorModels: MODELS,
-	...(hasTrack ? { library: await libraryOf(files, track), textures } : {}),
-};
-const library = hasTrack ? JSON.parse(readFileSync(`${track}/source/materials.json`, "utf-8")).materials : {};
+const src = { ...files, editorModels: MODELS, library: await libraryOf(files, track), textures };
+const library = JSON.parse(new TextDecoder().decode(await files.read(`${track}/source/materials.json`))).materials ?? {};
 
 // ---- pictures read and written ---------------------------------------------------------------------------------
 
@@ -183,8 +186,8 @@ async function lookOf(part) {
 		if (pic) return { pic, colour: average(pic), alpha };
 	}
 	const lib = library[name];
-	if (lib?.colour && existsSync(`${textures}/${lib.colour}`)) {
-		const pic = await once(`lib:${lib.colour}`, () => decode(new Uint8Array(readFileSync(`${textures}/${lib.colour}`))));
+	if (lib?.colour && (await files.exists(`${textures}/${lib.colour}`))) {
+		const pic = await once(`lib:${lib.colour}`, async () => decode(await files.read(`${textures}/${lib.colour}`)));
 		if (pic) return { pic, colour: average(pic), alpha: lib.alpha ?? "opaque" };
 	}
 	return { pic: null, colour: plain(name), alpha: "opaque" };
@@ -368,7 +371,6 @@ const tops = {};
 for (const id of ids) {
 	const meta = cat[id];
 	if (!meta) throw new Error(`the catalogue has no ${id}`);
-	if (meta.materials === "track" && !hasTrack) continue;
 	const tris = await trianglesOf(meta, await loadTemplate(src, meta));
 	const top = topOf(tris);
 	const above = fromAbove(tris, top);

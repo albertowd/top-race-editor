@@ -1,4 +1,4 @@
-import type { BuildInfo, BuildJob, ContextItem, Drawings, RoadMesh, SurfaceRegion, SurfaceResponse, TrackEntry, TrackInfo, WrongFaces } from "../api/types";
+import type { BuildInfo, BuildJob, ContextItem, Drawings, SurfaceRegion, SurfaceResponse, TrackEntry, TrackInfo, WrongFaces } from "../api/types";
 import type { Size, View } from "../canvas/viewport";
 import type { Category, Others } from "../domain/categories";
 import type { TrackCatalogue } from "../domain/models";
@@ -48,12 +48,6 @@ export interface Measure {
 export interface NewRoadDraft {
 	name: string;
 	points: Vec2[];
-}
-
-export interface BringState {
-	open: boolean;
-	loading: boolean;
-	meshes: RoadMesh[];
 }
 
 /** What undo puts back: the roads and the objects as they were. */
@@ -138,8 +132,6 @@ export interface EditorState {
 	mouse: Vec2 | null;
 	/** the objects placed (null: the engine has none to give) */
 	objects: TrackObjects | null;
-	/** they were read from the track's models: the track has no objects file until they are saved */
-	objectsSeeded: boolean;
 	/** the layout whose objects are shown and edited */
 	layout: string;
 	/** the object picked */
@@ -164,7 +156,6 @@ export interface EditorState {
 	dirty: boolean;
 	status: string;
 	meshes: Record<string, MeshEntry>;
-	bring: BringState;
 	helpOpen: boolean;
 }
 
@@ -215,7 +206,6 @@ export const initialState = (): EditorState => ({
 	newRoad: null,
 	mouse: null,
 	objects: null,
-	objectsSeeded: false,
 	layout: "",
 	obj: null,
 	place: "grid",
@@ -230,6 +220,5 @@ export const initialState = (): EditorState => ({
 	dirty: false,
 	status: "loading…",
 	meshes: {},
-	bring: { open: false, loading: false, meshes: [] },
 	helpOpen: false,
 });

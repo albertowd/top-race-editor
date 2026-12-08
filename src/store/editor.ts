@@ -1,7 +1,7 @@
 import { castDraft, current, produce } from "immer";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { EngineClient } from "../api/client";
-import type { BuildOptions, RoadMesh, TrackEntry } from "../api/types";
+import type { BuildOptions, TrackEntry } from "../api/types";
 import { viewBox } from "../canvas/viewport";
 import { CATEGORIES, type Category, categoryOf, type Others } from "../domain/categories";
 import { KERB_TAPER, KERB_WIDTH, kindOf, SURFACE_WINDOW, UNDO_DEPTH } from "../domain/constants";
@@ -96,13 +96,6 @@ export function produceWith<T>(roads: Road[], recipe: (d: Road[]) => T): [Road[]
 	return [after, out as T];
 }
 
-/** How the engine read a mesh brought in. */
-const READ_AS: Record<string, string> = {
-	ring: "as a ring: two halves joined end to end",
-	strip: "from its outline",
-	rows: "by its rows",
-};
-
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The roads as loaded: each with its name as loaded ('was'), its rumbles' kinds as the editor names them. */
@@ -120,11 +113,8 @@ export const ACROSS_WIDTH = 0.3;
 
 export type ObjectsRecipe = (objects: TrackObjects) => unknown;
 
-/** The layout shown first: the one named so, else the first. */
-const firstLayout = (o: TrackObjects | null, prefer = "vp_1500"): string => {
-	const names = Object.keys(o?.layouts ?? {});
-	return names.includes(prefer) ? prefer : (names[0] ?? "");
-};
+/** The layout shown first: the track's first. */
+const firstLayout = (o: TrackObjects | null): string => Object.keys(o?.layouts ?? {})[0] ?? "";
 
 /** The road nearest (x, z): the way it goes there (its heading) and its point there; null if none. */
 export function roadNear(roads: Road[], x: number, z: number) {
@@ -610,7 +600,6 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 				drawings,
 				dirty: false,
 				objects: placed,
-				objectsSeeded: objects?.seeded ?? false,
 				layout: placed?.layouts[get().layout] ? get().layout : firstLayout(placed),
 				obj: null,
 				bumps,
@@ -622,7 +611,6 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 			if (o) set({ view: { ...get().view, cx: o.X[0], cz: o.Z[0] } });
 			const loaded = `loaded ${get().roads.length} roads`;
 			if (objectsFailed) status(`${loaded}; could not load the objects: ${objectsFailed}`);
-			else if (objects?.seeded) status(`${loaded}; the objects read from the models (no objects file yet: saving writes one)`);
 			else if (objects?.converted) status(`${loaded}; the objects read from a file of version 2, as version 3 (saving writes it so)`);
 			else status(loaded);
 			if (treesFailed) status(`${get().status}; could not load the trees (they are not saved): ${treesFailed}`);
@@ -748,7 +736,7 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 			ui.alert(`Two roads are named ${dup}.`);
 			return;
 		}
-		const objectsChanged = !!s.objects && (s.objects !== savedObjects || s.objectsSeeded);
+		const objectsChanged = !!s.objects && s.objects !== savedObjects;
 		const bumpsChanged = s.bumps !== savedBumps;
 		const roadsChanged = s.roads !== savedRoads || s.deleted.length > 0 || (!objectsChanged && !bumpsChanged);
 		status("saving…");
@@ -780,7 +768,7 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		const back = { ...withTrees(res.objects, kept), ...(models ? { lists: models } : {}) };
 		savedObjects = back;
 		const { obj, layout } = get();
-		set({ objects: back, objectsSeeded: false, obj: obj && exists(back, layout, obj) ? obj : null });
+		set({ objects: back, obj: obj && exists(back, layout, obj) ? obj : null });
 		return treesRead ? `objects and ${kept.length} trees saved` : "objects saved";
 	}
 
@@ -1002,10 +990,6 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 	}
 
 	function cancel() {
-		if (get().bring.open) {
-			set({ bring: { ...get().bring, open: false } });
-			return;
-		}
 		if (get().lining.drawing) {
 			set({ lining: { ...get().lining, drawing: false } });
 			return;
@@ -1389,56 +1373,6 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		});
 	}
 
-	async function openBring() {
-		set({ bring: { open: true, loading: true, meshes: [] } });
-		try {
-			const meshes = await task("Listing the meshes", false, () => api.meshes());
-			const find = lookup(get().roads);
-			set({ bring: { open: get().bring.open, loading: false, meshes: meshes.filter((m) => !find(m.name)) } });
-		} catch (e) {
-			set({ bring: { ...get().bring, loading: false } });
-			status(`could not list the meshes: ${errorText(e)}`);
-		}
-	}
-
-	function closeBring() {
-		set({ bring: { ...get().bring, open: false } });
-	}
-
-	async function bringIn(m: RoadMesh) {
-		status(`reading ${m.name}…`);
-		let res: Awaited<ReturnType<EngineClient["bring"]>>;
-		try {
-			res = await task(`Bringing in ${m.name}`, true, () => api.bring(m.model, m.name));
-		} catch (e) {
-			status(`could not bring in ${m.name}: ${errorText(e)}`);
-			return;
-		}
-		if (!res.roads?.length) {
-			status(`could not bring in ${m.name}: nothing read`);
-			return;
-		}
-		remember();
-		const find = lookup(get().roads);
-		const fresh = res.roads.filter((r) => !find(r.name));
-		const names = new Set(fresh.map((r) => r.name));
-		const how = READ_AS[res.how] ?? READ_AS.rows;
-		edit(
-			(d) => {
-				for (const r of fresh) d.push(castDraft({ lines: [], kerbs: [], ...r, moved: true }));
-			},
-			{
-				deleted: get().deleted.filter((n) => !names.has(n)),
-				bring: { ...get().bring, open: false },
-				view: { ...get().view, cx: (m.box[0] + m.box[2]) / 2, cz: (m.box[1] + m.box[3]) / 2 },
-			},
-		);
-		const first = get().roads.findIndex((r) => r.name === res.roads[0].name);
-		if (CATEGORIES[get().focus].roads === "none") setFocus("roads");
-		set({ sel: { ...NO_SELECTION, r: first } });
-		status(`brought in ${res.roads.map((r) => r.name).join(" and ")} (read ${how}); not saved yet`);
-	}
-
 	// ---------------------------------------------------------------- the surface, as the build makes it
 
 	/** The surface where one looks (up to SURFACE_WINDOW across, round the middle of the view), built and checked. */
@@ -1729,9 +1663,6 @@ export function createEditor(api: EngineClient, options: EditorOptions = {}) {
 		removeItem,
 		addNewRoadPoint,
 		finishNewRoad,
-		openBring,
-		closeBring,
-		bringIn,
 		checkSurface,
 		editObjects,
 		changeObjects,

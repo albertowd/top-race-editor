@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { EditorProvider } from "../store/EditorContext";
 import { loadedEditor, road } from "../test/fixtures";
-import { BringDialog } from "./BringDialog";
 import { formatNumber, NumberField } from "./fields";
 import { HelpDialog } from "./HelpDialog";
 import { NodeForm } from "./NodeForm";
@@ -175,18 +174,6 @@ describe("lines and rumbles", () => {
 });
 
 describe("the dialogs and the status bar", () => {
-	it("bring in a mesh from a filtered list", async () => {
-		const { ed } = await withEditor(<BringDialog />);
-		await act(() => ed.openBring());
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-		await userEvent.type(screen.getByLabelText("Filter meshes"), "zzz");
-		expect(screen.getByText("none left")).toBeInTheDocument();
-		await userEvent.clear(screen.getByLabelText("Filter meshes"));
-		await userEvent.click(screen.getByRole("button", { name: /1ROAD_X/ }));
-		expect(ed.get().roads.at(-1)?.name).toBe("1ROAD_X");
-		expect(screen.queryByRole("dialog")).toBeNull();
-	});
-
 	it("show the keys, and where the mouse is", async () => {
 		const { ed } = await withEditor(
 			<>

@@ -25,6 +25,7 @@ import {
 	onCards,
 } from "./boardfaces";
 import { acDds, type TextureAc } from "./dds";
+import { trackPictureOf } from "./editorlibrary";
 import { libraryMaterial, loadKn5, type MaterialLibrary, pictureMaterial } from "./gltf";
 import { DIPS, splitDips } from "./kerbdips";
 import { dump, type Kn5, type Kn5Material, type Kn5Mesh, VERT } from "./kn5tree";
@@ -794,6 +795,7 @@ export async function buildAc(files: HostFiles, opts: AcBuildOptions): Promise<A
 		editorModels: editorModelsOf(project, opts.editorModels),
 		library,
 		textures: `${project}/source/textures`,
+		ownPicture: (name) => trackPictureOf(files, `${project}/source/textures/models`, name),
 	};
 	const cat = Object.keys(placed).length ? await catalogue(src) : {};
 	const m: AcModels = { files, project, models, library, placed, out, log };

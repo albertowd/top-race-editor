@@ -3,11 +3,11 @@
 // its own rumble and a run-off beside it, each line painted along its whole length as the editor draws it, every dash of a dotted one, over whatever floor is
 // there; and the paint hidden under a rumble only where its raised part truly lies over the line.
 import { describe, expect, it } from "vitest";
+import { triangle } from "./fixture";
 import { localFiller, type Mesh, merge, type Region } from "./merge";
 import { DASH, GAP, kerbGeometry, LINE_LIFT, LINE_PAD, type Line, layPaint, type PaintMesh, type Roads } from "./paint";
 import { asBuilt, fine, interp, mesh, priority, type RoadDesc } from "./roads";
 import { crop, floorOf, roadsTop, surfaceOf } from "./roadshost";
-import { triangle } from "./velopark-fixture";
 
 type P2 = [number, number];
 const node = (p: P2, inn: P2, out: P2, w: number) => ({ p, in: inn, out, left: w, right: w });

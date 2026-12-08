@@ -42,7 +42,7 @@ const INFO: WizardInfo = {
 	],
 	keys: { google: { label: "Google Maps API key", set: false } },
 	root: "D:/projects",
-	tools: "D:/projects/kart-velopark/tools",
+	tools: "D:/projects/a-track/tools",
 	keys_file: "C:/Users/u/AppData/Roaming/top-race-editor/keys.json",
 	running: null,
 	limits: { area: [100, 8000], mpp: [0.25, 10], step: [2, 200] },

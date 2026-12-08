@@ -3,7 +3,6 @@ import type { BumpsJson } from "../editing/bumps";
 import type { TreePlacement } from "../editing/trees";
 import { engineChannel } from "./engineport";
 import type {
-	BringResponse,
 	BuildInfo,
 	BuildJob,
 	BuildOptions,
@@ -17,7 +16,6 @@ import type {
 	ObjectsResponse,
 	ObjectsSaveResponse,
 	PicturesResponse,
-	RoadMesh,
 	RoadsResponse,
 	SaveResponse,
 	SurfaceResponse,
@@ -140,10 +138,6 @@ export class EngineClient {
 		return this.call("/api/drawings");
 	}
 
-	async meshes(): Promise<RoadMesh[]> {
-		return (await this.call<{ meshes: RoadMesh[] }>("/api/meshes")).meshes ?? [];
-	}
-
 	save(roads: Road[], deleted: string[]): Promise<SaveResponse> {
 		return this.call("/api/save", { roads, deleted });
 	}
@@ -154,10 +148,6 @@ export class EngineClient {
 
 	surface(roads: Road[], window: [number, number, number, number]): Promise<SurfaceResponse> {
 		return this.call("/api/surface", { roads, window });
-	}
-
-	bring(model: string, name: string): Promise<BringResponse> {
-		return this.call("/api/bring", { model, name });
 	}
 
 	fit(road: Road): Promise<FitResponse> {

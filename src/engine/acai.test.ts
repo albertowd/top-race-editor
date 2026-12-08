@@ -3,9 +3,10 @@
 // points (a made-up pair; the Velopark's, where it is next to the editor).
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../test/velopark";
 import { aiGrid, readAiFile, writeAiFile } from "./acai";
 
-const AI = "D:/projects/kart-velopark/track/ac/vp_kids";
+const AI = `${VELOPARK}/track/ac/vp_kids`;
 
 describe("AC’s AI files", () => {
 	it("writes a line as it reads it, its grid made from its points", () => {

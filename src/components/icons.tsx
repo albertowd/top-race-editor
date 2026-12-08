@@ -51,12 +51,6 @@ const PATHS = {
 			<path d="M1.5 14h13" />
 		</>
 	),
-	bring: (
-		<>
-			<path d="M2 9.5v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3" />
-			<path d="M8 2v8M5 7l3 3 3-3" strokeLinejoin="round" />
-		</>
-	),
 	surface: (
 		<>
 			<path d="M8 1.8l5.5 2.2v3.6c0 3.3-2.4 5.6-5.5 6.6-3.1-1-5.5-3.3-5.5-6.6V4z" strokeLinejoin="round" />

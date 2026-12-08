@@ -1,0 +1,79 @@
+{
+	"version": 1,
+	"series": {
+		"Pole flood beams": {
+			"colour": [1, 0.93, 0.82],
+			"strength": 12,
+			"range": 125,
+			"spot": 170,
+			"sharpness": 0.25,
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.5,
+					"FADE_AT": 600,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.35,
+					"SINGLE_FREQUENCY": 0.3,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Pole spill": {
+			"colour": [1, 0.93, 0.82],
+			"strength": 2,
+			"range": 70,
+			"spot": 178,
+			"sharpness": 0.25,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.5,
+					"FADE_AT": 600,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.35,
+					"SINGLE_FREQUENCY": 0.3,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Building lamps": {
+			"colour": [1, 0.84, 0.62],
+			"strength": 0.15,
+			"range": 8,
+			"spot": 170,
+			"sharpness": 0.2,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.3,
+					"FADE_AT": 300,
+					"FADE_SMOOTH": 40,
+					"DIFFUSE_CONCENTRATION": 0.6,
+					"SINGLE_FREQUENCY": 0,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Eave floods": {
+			"colour": [1, 0.95, 0.86],
+			"strength": 0.7,
+			"range": 24,
+			"spot": 140,
+			"sharpness": 0.3,
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.5,
+					"FADE_AT": 400,
+					"FADE_SMOOTH": 50,
+					"DIFFUSE_CONCENTRATION": 0.35,
+					"SINGLE_FREQUENCY": 0.3,
+					"SHADOWS": 0
+				}
+			}
+		}
+	}
+}

@@ -1,22 +1,24 @@
-// The hotlap building's track side (its north, +o here) made as the onboard video shows it: its east half open on its columns, a gallery along its
+// A long garage row (first made for the Velopark's hotlap building, its track side as the onboard video shows it; its north, +o here): its east half open on its columns, a gallery along its
 // west half with its garages set back, a low wall along the whole of it with a mesh fence on it up to the eave, slim posts, a dark beam along the eave with
 // floodlights under it, a gutter and its pipes; its east end walled up under a ribbed gable and a canopy, its gallery's west end its way out, a white barred
 // gate; its roof of light sheets on rafters and purlins, its solar panels in six blocks (as the satellite photo shows them), a joint between each two. Its lamps are lit at
 // night: its `lights`, written into the catalogue. Its garages' south fronts (the pit's) are kept as they were, framed. Made from the model as it was first
 // kept (BASE, from git), so it can be run again.
 //
-//   npm run model:hotlap-building [-- --track ../techspeed-velopark]   (then npm run pictures -- --track ../techspeed-velopark hotlap_building)
+//   npm run model:garage-row   (then npm run pictures -- garage_row)
 //
-// With --track, its materials' own pictures (HOTLAP_*.png) are written into the track's source/textures too.
+// Its materials' own pictures (HOTLAP_*.png) are written into the editor's library (models/library/textures).
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pngRgba } from "../src/engine/pictures";
 
 const EDITOR = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FILE = "models/hotlap_building.glb";
+const FILE = "models/garage_row.glb";
 const BASE = "34d213e";
+/** the model's file at BASE (named for the Velopark's building then) */
+const BASE_FILE = "models/hotlap_building.glb";
 
 type V2 = [number, number];
 type V3 = [number, number, number];
@@ -42,7 +44,7 @@ const at = <T>(list: ArrayLike<T>, i: number): T => list[i] as T;
 
 // ---- the model as it was -----------------------------------------------------------------------------------------
 
-const base = execFileSync("git", ["show", `${BASE}:${FILE}`], { cwd: EDITOR, maxBuffer: 1 << 26 });
+const base = execFileSync("git", ["show", `${BASE}:${BASE_FILE}`], { cwd: EDITOR, maxBuffer: 1 << 26 });
 const jsonLength = base.readUInt32LE(12);
 const doc = JSON.parse(base.subarray(20, 20 + jsonLength).toString("utf-8")) as Doc;
 const bin = base.subarray(20 + jsonLength + 8);
@@ -1012,7 +1014,7 @@ for (const [name, picture] of Object.entries(PICTURES)) {
 		pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 1, baseColorTexture: { index: doc.textures.length - 1 } },
 	});
 }
-// ---- its own materials' pictures, for the track
+// ---- its own materials' pictures, in the editor's library
 const SIDE = 256;
 function hash(i: number, j: number, k: number): number {
 	let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177)) | 0;
@@ -1049,14 +1051,12 @@ const DRAWN: Record<string, (x: number, y: number) => V3> = {
 		return [s, s, s + 3];
 	},
 };
-const trackAt = process.argv.indexOf("--track");
-if (trackAt >= 0)
-	for (const [name, colour] of Object.entries(DRAWN)) {
-		const rgba = new Uint8Array(SIDE * SIDE * 4);
-		for (let y = 0; y < SIDE; y++)
-			for (let x = 0; x < SIDE; x++) rgba.set([...colour(x, y).map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * SIDE + x) * 4);
-		writeFileSync(join(resolve(process.argv[trackAt + 1] as string), "source", "textures", `${name}.png`), Buffer.from(await pngRgba(rgba, SIDE, SIDE)));
-	}
+for (const [name, colour] of Object.entries(DRAWN)) {
+	const rgba = new Uint8Array(SIDE * SIDE * 4);
+	for (let y = 0; y < SIDE; y++)
+		for (let x = 0; x < SIDE; x++) rgba.set([...colour(x, y).map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * SIDE + x) * 4);
+	writeFileSync(join("models", "library", "textures", `${name}.png`), Buffer.from(await pngRgba(rgba, SIDE, SIDE)));
+}
 
 const used = [...parts.values()].filter((p) => p.g.I.length);
 const keptMaterials = doc.materials.filter((m) => used.some((p) => p.material === m.name));
@@ -1125,7 +1125,7 @@ const span = [0, 1, 2].map((c) => {
 const CATALOGUE = join(EDITOR, "models/catalogue.json");
 const was = readFileSync(CATALOGUE, "utf-8");
 const faces = seen.reduce((n, p) => n + p.g.I.length / 3, 0);
-const from = was.indexOf('"id": "hotlap_building"');
+const from = was.indexOf('"id": "garage_row"');
 const until = was.indexOf("\n\t\t}", from);
 const lines = lights.map((l) => {
 	const list = (v: V3) => `[${v.join(", ")}]`;

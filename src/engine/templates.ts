@@ -62,6 +62,8 @@ export interface CatalogueSource {
 	/** the track's material library and textures (a track's model read with them: its meshes' roles, as AC names) */
 	library?: MaterialLibrary;
 	textures?: string;
+	/** the track's own picture an editor's own model's picture of the same name is drawn with (its source/textures/models: its look of it), null: none */
+	ownPicture?: (name: string) => Promise<Uint8Array | null>;
 }
 
 /** The editor's models folder: as given, else beside the track's folder (the editor's checkout next to the track's). */
@@ -117,6 +119,11 @@ export async function loadTemplate(src: CatalogueSource, meta: CatalogueModel): 
 	// (its pictures inside it: its model with its parts, their materials' textures with them)
 	const k = await fromGltf(doc, bin, async () => new Uint8Array(0));
 	for (const m of k.materials) m.own = true;
+	if (src.ownPicture)
+		for (const t of k.textures) {
+			const mine = await src.ownPicture(t.name);
+			if (mine) t.data = mine;
+		}
 	return glbParts(k, true).map((p) => ({ ...p, from: k }));
 }
 

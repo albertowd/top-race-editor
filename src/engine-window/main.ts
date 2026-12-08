@@ -5,6 +5,7 @@ import triangleWasm from "triangle-wasm/triangle.out.wasm?url";
 import { onEnginePort } from "../api/engineport";
 import type { SystemHost } from "../engine/build";
 import { decodeGrey } from "../engine/decode";
+import { withEditorLibrary } from "../engine/editorlibrary";
 import { answer, type HostEnv } from "../engine/host";
 import { poolFiller, poolOutliner } from "../engine/merge-worker";
 import type { HostFiles } from "../engine/placehost";
@@ -58,9 +59,11 @@ const triangleHere = (): Promise<Triangle> => {
 		.then((b) => Triangle.load(new Uint8Array(b)));
 	return triangleLoaded;
 };
+// (every track's files read with the editor's library under them: its models' materials, pictures and light series; editorlibrary.ts)
+const files = given.modelsDir ? withEditorLibrary(given.files, `${given.modelsDir}/library`) : given.files;
 const env: HostEnv = {
 	...given,
-	place: { files: given.files, cacheOf: given.cacheOf, decodeGrey },
+	place: { files, cacheOf: given.cacheOf, decodeGrey },
 	filler: poolFiller(pool),
 	outliner: poolOutliner(pool),
 	// (the satellite's tiles cut here, the terrain's picture made smaller; the tracks opened before kept beside the wizard's keys)

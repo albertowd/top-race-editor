@@ -1,13 +1,9 @@
 // @vitest-environment node
 // A track's files as the engine reads and writes them: JSON as Python's json writes it (pyjson), the roads store's merge of a page's edits, Python's round, the
 // track's settings.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { imageWidth } from "./api";
-import { cleanObjects, isV2, loadObjects } from "./objectsfile";
-import type { HostFiles } from "./placehost";
+import { cleanObjects, isV2 } from "./objectsfile";
 import { dumpPyJson, plain, pyFloat, readPyJson } from "./pyjson";
 import { fitCurve, mergeRoads, pyRound4, type Road, stamp } from "./trackfiles";
 
@@ -67,70 +63,9 @@ describe("the rest of a track’s files", () => {
 });
 
 describe("the objects store", () => {
-	it("reads a track without the file from its models: each layout’s places, as the places file has them", async () => {
-		const d = mkdtempSync(join(tmpdir(), "objects-")).replace(/\\/g, "/");
-		try {
-			const files: HostFiles = {
-				read: async (p) => new Uint8Array(readFileSync(p)),
-				list: async (p) => readdirSync(p),
-				size: async (p) => statSync(p).size,
-				exists: async (p) => existsSync(p),
-				write: async (p, b) => {
-					mkdirSync(dirname(p), { recursive: true });
-					writeFileSync(p, b);
-				},
-			};
-			// (no models: no layouts)
-			expect(await loadObjects(files, `${d}/objects.json`, `${d}/models`)).toEqual({
-				objects: { version: 3, layouts: {}, objects: [], marks: [] },
-				seeded: true,
-				converted: false,
-			});
-			mkdirSync(`${d}/models`);
-			writeFileSync(`${d}/models/vp_a.glb`, "");
-			writeFileSync(`${d}/models/vp_b.glb`, "");
-			writeFileSync(`${d}/models/other.glb`, "");
-			const spots = [
-				{ name: "START_1", x: 2, z: 0, heading: 1 },
-				{ name: "START_0", x: 1.00049, z: 0, heading: 7 },
-				{ name: "PIT_0", x: 3, z: 0, heading: 0 },
-				{ name: "HOTLAP_START_0", x: 4, z: 0, heading: 0 },
-				{ name: "TIME_0_L", x: 5, z: 1, heading: 0 },
-				{ name: "TIME_0_R", x: 5, z: -1, heading: 0 },
-				{ name: "TIME_1_L", x: 6, z: 1, heading: 0 },
-			];
-			const objects = [
-				{ name: "CONE_0", model: "cone", x: 7, y: 0.6, z: 7, heading: 0 },
-				{ name: "BOARD_100", model: "board", x: 8, y: 0.6, z: 8, heading: 0.5 },
-			];
-			writeFileSync(`${d}/models/places.json`, JSON.stringify({ version: 1, layouts: { vp_a: { spots, pits: 1, objects } } }));
-			const got = plain((await loadObjects(files, `${d}/objects.json`, `${d}/models`)).objects as never) as {
-				layouts: Record<string, unknown>;
-				objects: { name: string; model: string; layouts?: string[] }[];
-			};
-			expect(got.layouts).toEqual({
-				vp_a: {
-					grid: [
-						{ x: 1, z: 0, heading: 0.7168 },
-						{ x: 2, z: 0, heading: 1 },
-					],
-					pits: [{ x: 3, z: 0, heading: 0 }],
-					hotlap: { x: 4, z: 0, heading: 0 },
-					timing: [{ name: "AC_TIME_0", left: { x: 5, z: 1 }, right: { x: 5, z: -1 } }],
-				},
-				vp_b: { grid: [], pits: [], hotlap: null, timing: [] },
-			});
-			expect(got.objects.map((o) => [o.name, o.model, o.layouts])).toEqual([
-				["CONE_0", "cone", ["vp_a"]],
-				["BOARD_100", "board", ["vp_a"]],
-			]);
-			// (a file there: read as it is, version 2 converted)
-			writeFileSync(`${d}/objects.json`, JSON.stringify({ version: 2, layouts: {}, poles: [{ x: 1, z: 2, heading: 0 }] }));
-			const v2 = await loadObjects(files, `${d}/objects.json`, `${d}/models`);
-			expect([v2.seeded, v2.converted, (plain(v2.objects as never) as { objects: { name: string }[] }).objects[0]?.name]).toEqual([false, true, "POLE_0"]);
-		} finally {
-			rmSync(d, { recursive: true, force: true });
-		}
+	it("reads a file of version 2 as version 3", () => {
+		const v3 = plain(cleanObjects({ version: 2, layouts: {}, poles: [{ x: 1, z: 2, heading: 0 }] }) as never) as { objects: { name: string }[] };
+		expect(v3.objects[0]?.name).toBe("POLE_0");
 	});
 
 	it("says what is wrong", () => {

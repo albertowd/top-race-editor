@@ -38,16 +38,6 @@ export interface ContextResponse {
 /** The drawings over the map: by label, strokes of each colour (each [x, z] points). */
 export type Drawings = Record<string, Partial<Record<"blue" | "yellow", [number, number][][]>>>;
 
-/** A road mesh in the track's models not described yet. */
-export interface RoadMesh {
-	model: string;
-	name: string;
-	material: string;
-	area: number;
-	/** x0, z0, x1, z1 */
-	box: [number, number, number, number];
-}
-
 export interface MeshResponse {
 	/** points: x z x z ... */
 	P: number[];
@@ -85,16 +75,9 @@ export interface SaveResponse {
 	roads: Road[];
 }
 
-export interface BringResponse {
-	roads: Road[];
-	how: "ring" | "strip" | "rows";
-}
-
-/** The objects placed; seeded: read from the track's models (it has no objects file yet); converted: its file is of version 2, read as version 3 (written so
- * when saved). */
+/** The objects placed; converted: its file is of version 2, read as version 3 (written so when saved). */
 export interface ObjectsResponse {
 	objects: TrackObjects;
-	seeded: boolean;
 	converted?: boolean;
 }
 

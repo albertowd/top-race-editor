@@ -1,9 +1,9 @@
 // @vitest-environment node
 // The roads' merge: proved on two roads crossing over a sloping ground.
 import { describe, expect, it } from "vitest";
+import { triangle } from "./fixture";
 import { check, localFiller, MergeCache, merge, type Region } from "./merge";
 import { Surface } from "./surface";
-import { triangle } from "./velopark-fixture";
 
 /** A strip of triangles from (x0, z0) to (x1, z1), rows a metre apart, at height y. */
 function strip(x0: number, z0: number, x1: number, z1: number, y: number): Region["tris"] {

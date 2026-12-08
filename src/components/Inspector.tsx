@@ -107,14 +107,6 @@ function RoadsFlow() {
 				<button type="button" className="small" title="Draw a new road: click its nodes, Enter to finish (N)" onClick={() => ed.setMode("new")}>
 					<Icon name="new" size={14} /> New Road
 				</button>
-				<button
-					type="button"
-					className="small"
-					title="Bring a road the track has into the editor: read from its mesh as a curve (B)"
-					onClick={() => void ed.openBring()}
-				>
-					<Icon name="bring" size={14} /> Bring In…
-				</button>
 				<SurfaceCheck />
 			</div>
 			<SurfacePanel />

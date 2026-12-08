@@ -205,20 +205,6 @@ describe("the editor", () => {
 		expect(dialogs.alerts).toEqual([]);
 	});
 
-	it("brings in a road the track has, read from its mesh", async () => {
-		const { ed } = await loadedEditor();
-		await ed.openBring();
-		expect(ed.get().bring).toMatchObject({ open: true, loading: false });
-		expect(ed.get().bring.meshes.map((m) => m.name)).toEqual(["1ROAD_X"]);
-		await ed.bringIn(ed.get().bring.meshes[0]);
-		const s = ed.get();
-		expect(s.roads[3]).toMatchObject({ name: "1ROAD_X", moved: true, lines: [], kerbs: [] });
-		expect(s.sel.r).toBe(3);
-		expect(s.bring.open).toBe(false);
-		expect([s.view.cx, s.view.cz]).toEqual([5, 5]);
-		expect(s.status).toBe("brought in 1ROAD_X (read from its outline); not saved yet");
-	});
-
 	it("checks the surface where one looks, then knows it out of date", async () => {
 		const { ed } = await loadedEditor();
 		ed.set({ view: { cx: 0, cz: 0, ppm: 1 }, size: { w: 1000, h: 100 } });
@@ -258,16 +244,12 @@ describe("the editor", () => {
 		expect(asked()).toEqual(["B", "A", "B", "A"]);
 	});
 
-	it("cancels what it was doing on Escape: the dialog first", async () => {
+	it("cancels what it was doing on Escape", async () => {
 		const { ed } = await loadedEditor();
 		ed.set({
-			bring: { open: true, loading: false, meshes: [] },
 			mode: "measure",
 			sel: { r: 0, n: 1, line: 0, kerb: -1 },
 		});
-		ed.escape();
-		expect(ed.get().bring.open).toBe(false);
-		expect(ed.get().mode).toBe("measure");
 		ed.escape();
 		expect(ed.get().mode).toBe("select");
 		expect(ed.get().sel).toEqual({ r: 0, n: -1, line: -1, kerb: -1 });

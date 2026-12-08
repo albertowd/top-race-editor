@@ -75,7 +75,7 @@ describe("the track’s parts in the track file", () => {
 	it("keeps a part’s own file’s form both ways: the objects’ version, the terrain’s edits’ files", async () => {
 		const s = await settingsOf(files, root);
 		put("tools/reference/objects.json", '{\n "version": 3,\n "layouts": {},\n "objects": [],\n "marks": []\n}');
-		expect(plain((await trackObjects(files, s, at("track/models"))).objects as never)).toEqual({
+		expect(plain((await trackObjects(files, s)).objects as never)).toEqual({
 			version: 3,
 			layouts: {},
 			objects: [],

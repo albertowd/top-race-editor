@@ -1,10 +1,11 @@
-// The editor this one was made from (kart-velopark's tools/road_editor/editor.js, kept in legacy/), run in a sandbox, as an oracle: the same roads through both
+// The editor this one was made from (the Velopark's tools/road_editor/editor.js, kept in legacy/), run in a sandbox, as an oracle: the same roads through both
 // must give the same geometry.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { VELOPARK } from "./velopark";
 
-export const TRACK = join(__dirname, "..", "..", "..", "kart-velopark");
+export const TRACK = VELOPARK;
 /** the old page, kept here as it was when the editor moved (legacy/README.md) */
 export const LEGACY_JS = join(__dirname, "legacy", "editor.js");
 export const ROADS_JSON = join(TRACK, "tools", "reference", "roads.json");

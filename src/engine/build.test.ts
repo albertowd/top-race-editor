@@ -275,11 +275,12 @@ describe("the track built from the editor", () => {
 		expect(page.stages.map((s) => s.name)).toEqual(["track", "ac", "beamng", "pack"]);
 	}, 60_000);
 
-	it("starts the BeamNG level on the Velopark's layout, on another track on its first with models", () => {
+	it("starts the BeamNG level on the first layout it spawns at, else the first with models", () => {
 		const of = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { models: ["track"] }]));
-		expect(beamngLayout(of("vp_1000", "vp_1500"))).toBe("vp_1500");
+		expect(beamngLayout(of("long", "short"), ["short"])).toBe("short");
+		expect(beamngLayout(of("long", "short"), ["gone", "long"])).toBe("long");
 		expect(beamngLayout({ bare: { models: [] }, ...of("rental", "short") })).toBe("rental");
-		expect(beamngLayout()).toBe("vp_1500");
+		expect(beamngLayout()).toBe("");
 	});
 
 	it("makes the BeamNG level from the AC track just made", async () => {
@@ -300,7 +301,8 @@ describe("the track built from the editor", () => {
 		expect(page.state, page.log.join("\n")).toBe("done");
 		expect(page.stages.map((s) => s.name)).toEqual(["track", "ac", "beamng", "pack"]);
 		expect(asked).toEqual({
-			layout: "vp_1500",
+			// (the fake track's file names no layout with models: none; beamngLayout picks one where it does)
+			layout: "",
 			ai: `${project.replace(/\\/g, "/")}/build/ac/content/tracks/fake_track`,
 		});
 		expect(page.archives.map((a) => a.game).sort()).toEqual(["ac", "beamng"]);

@@ -266,7 +266,7 @@ export const PROVIDERS: Record<string, Provider> = Object.fromEntries(
 			id: "google-elevation",
 			kind: "heights",
 			label: "Google Elevation",
-			about: "Google's heights (the Elevation API), as the Velopark's came; needs a Google Maps API key.",
+			about: "Google's heights (the Elevation API); needs a Google Maps API key.",
 			attribution: "© Google",
 			key: "google",
 			top: 0,

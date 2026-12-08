@@ -114,14 +114,13 @@ function KindIcon({ kind, size = 28 }: Readonly<{ kind: ObjectKind; size?: numbe
 /** The objects of some kinds (default: all): the layout shown, each kind's count and placing it, their list, a layout's set copied from another's. */
 export function ObjectsPanel({ kinds = OBJECT_KINDS }: Readonly<{ kinds?: readonly ObjectKind[] }>) {
 	const ed = useEditor();
-	const { objects, layout, mode, place, models, together, seeded, shown } = useEditorShallow((s) => ({
+	const { objects, layout, mode, place, models, together, shown } = useEditorShallow((s) => ({
 		objects: s.objects,
 		layout: s.layout,
 		mode: s.mode,
 		place: s.place,
 		models: s.models,
 		together: s.together,
-		seeded: s.objectsSeeded,
 		shown: s.layers.objects,
 	}));
 	if (!objects) return <p className="empty-state">The track has no objects to edit.</p>;
@@ -129,7 +128,6 @@ export function ObjectsPanel({ kinds = OBJECT_KINDS }: Readonly<{ kinds?: readon
 	const perLayout = kinds.filter(isLayoutKind);
 	return (
 		<section id="objects" className="group-box" aria-label="Objects">
-			{seeded ? <p className="note">Read from the track's models: no objects file yet, saving writes one.</p> : null}
 			{perLayout.length ? (
 				<Row label="Layout">
 					<SelectField label="Layout" value={layout} options={layouts} onChange={ed.setLayout} />

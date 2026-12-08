@@ -14,16 +14,6 @@ export const WELD = 0.005;
 /** what the page is told, as the Python's: its version */
 export const CONTEXT_VERSION = 3;
 
-/** The context's models by default (config.py's DEFAULT_CONTEXT_MODELS): [file, name prefixes, kind]. */
-export const DEFAULT_CONTEXT_MODELS: [string, string[], string][] = [
-	["velopark.glb", ["1ROAD", "1KERB", "1WALL"], "road"],
-	["velopark_runoffs.glb", ["1ROAD"], "runoff"],
-	["velopark_kerbs.glb", ["1ROAD_KERB", "KERB", "1KERB"], "kerb"],
-	["velopark_lines.glb", ["LINE_", "GRID_"], "line"],
-	["velopark_tyres.glb", ["TYRES", "1WALL_TYRE"], "tyre"],
-	["velopark_paddock.glb", ["1ROAD", "BLD", "1WALL"], "paddock"],
-];
-
 export interface ContextItem {
 	name: string;
 	kind: string;
@@ -246,7 +236,7 @@ async function keyOf(files: HostFiles, paths: string[]): Promise<string> {
 	return parts.join("|");
 }
 
-/** The track now, as its context models have it (models: its models' folder; given: the track file's context_models, else DEFAULT_CONTEXT_MODELS): kept until
+/** The track now, as its context models have it (models: its models' folder; given: the track file's context_models, [file, name prefixes, kind] each; none: nothing): kept until
  * those models change. */
 export async function trackContext(
 	files: HostFiles,
@@ -254,7 +244,7 @@ export async function trackContext(
 	library: MaterialLibrary | undefined,
 	given?: [string, string[], string][],
 ): Promise<{ version: number; items: ContextItem[] }> {
-	const list = given?.length ? given : DEFAULT_CONTEXT_MODELS;
+	const list = given ?? [];
 	const paths = list.map(([f]) => `${models}/${f}`);
 	const key = await keyOf(files, paths);
 	const kept = cached.get(models);

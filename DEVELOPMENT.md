@@ -6,7 +6,7 @@ A track editor, as a desktop app (Electron). It shows a track's roads as curves 
 lines, rumbles and run-offs, and the meshes the track's build makes from them. Edits are saved back to the track's
 files.
 
-It opens the **Techspeed Velopark** track (`../kart-velopark`) the first time, and the track opened last
+It belongs to no track: the first time it opens the new-track wizard (or the track named), and the track opened last
 after that.
 
 ## Layout
@@ -25,11 +25,12 @@ src/                  the page: TypeScript, React
   wizard/             the new-track wizard: a page of its own (wizard.html)
   test/               fixtures (a made-up terrain and roads), and the parity tests against the editor this was made from
 models/               the models the editor places and the build lays (.glb), their one catalogue, the games'
-                      scripts (models/scripts)
+                      scripts (models/scripts), the editor's library under every track's (models/library)
 public/models/        their pictures: icons, and seen from above for the map (npm run pictures)
-scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (south-warehouse.ts, hotlap-building.ts,
-                      tyre-walls.ts, taruma.ts, velopark-trees.ts; the pictures they letter models with in pictures/),
-                      a track's TV cameras read in from its cameras.ini (cameras-from-ini.ts), the coverage report made Sonar's
+scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (warehouse.ts, garage-row.ts,
+                      tyre-walls.ts, scenery.ts, trees.ts; the pictures they letter models with in pictures/),
+                      a track's TV cameras read in from its cameras.ini (cameras-from-ini.ts), the far land's heights and
+                      pictures fetched (far-land.mjs), the coverage report made Sonar's
 desktop/              the desktop app (Electron): its window, and the engine window started with it
 ```
 
@@ -98,7 +99,9 @@ Every release follows these rules; don't tag until all three hold:
 1. **The changelog is consolidated.** The top section of [CHANGELOG.md](CHANGELOG.md) is `## <version>`, the version
    being released (rename an `## Unreleased` section to it), and `version` in `package.json` is the same. Only
    finished work goes in: what is half done or doesn't work yet stays out until it does. One line per change, written
-   for the editor's users, each said once (a fix to something new in the same release is not a line of its own).
+   for the editor's users, each said once (a fix to something new in the same release is not a line of its own). Each
+   line short and plain, within the linter's 160 columns: what the user can now do or what no longer goes wrong, not
+   how it works (no file names, internal names or causes unless the user needs them to use it).
 2. **Every picture is up to date.** The README's screenshots in `docs/images` are taken from the editor's window by
    hand: take again the ones whose part of the window changed, and look at each one. After a model changes, draw the
    catalogue's pictures again (`npm run pictures`, see [models/README.md](models/README.md)).
@@ -135,10 +138,11 @@ npm run lint:fix      # Biome's fixes (format, imports)
 npm run test:coverage # the tests with coverage (coverage/web)
 ```
 
-When the Velopark track is next to the editor, more tests run. The parity tests run the old editor (kept in
-`src/test/legacy/`) on the real roads and check that this one samples, draws, snaps and hits exactly the same. The
-engine's tests that read the Velopark's files (its AI lines, its buildings) run too. Elsewhere they are skipped.
-The tests that build the whole Velopark run only when asked (`TOP_RACE_VELOPARK=1`).
+When a real track is there to test against, more tests run: the Techspeed Velopark, in the folder
+`TOP_RACE_VELOPARK_DIR` names, else `../techspeed-velopark` beside the editor ([src/test/velopark.ts](src/test/velopark.ts)).
+The parity tests run the old editor (kept in `src/test/legacy/`) on its real roads and check that this one samples,
+draws, snaps and hits exactly the same; the engine's tests that read its files (its AI lines) run too. Elsewhere they
+are skipped. The tests that build the whole track run only when asked (`TOP_RACE_VELOPARK=1`).
 
 ## Sonar
 
@@ -175,14 +179,12 @@ The page asks the engine window each call by its path (as a GET, or a POST with 
 | `GET /api/roads`             |                      | the roads (as the page has them) and the track       |
 | `GET /api/context`           |                      | the track's models seen from above                   |
 | `GET /api/drawings`          |                      | strokes drawn over the map                           |
-| `GET /api/meshes`            |                      | road meshes not described yet                        |
 | `GET /api/tile`              | `?l=&x=&y=`          | a satellite tile (JPEG)                              |
 | `POST /api/save`             | `{roads, deleted}`   | `{ok, changed, roads}`                               |
 | `POST /api/mesh`             | `{road, roads}`      | a road's mesh as the build makes it                  |
 | `POST /api/surface`          | `{roads, window}`    | the merged surface there, and its seam problems      |
-| `POST /api/bring`            | `{model, name}`      | a mesh read as roads                                 |
 | `POST /api/fit`              | `{road}`             | a curve fitted to a road's points                    |
-| `GET /api/objects`           |                      | the objects placed, `{objects, seeded}`              |
+| `GET /api/objects`           |                      | the objects placed, `{objects, converted}`           |
 | `POST /api/objects`          | `{objects}`          | `{ok, objects}`: checked, written                    |
 | `GET /api/objects/catalogue` |                      | the models the page places, with their pictures      |
 | `GET /api/trees`             |                      | the trees planted                                    |
@@ -219,9 +221,8 @@ edited as a road's middle is (nodes, handles, corners): the build lays a stack e
 are paint on the roads for every layout (a start, a heading, a length, width, colour, solid or dotted), laid by the
 build on the road surface.
 
-While the track has no objects file, the engine reads the objects from its models (`vp_*.glb`, `velopark_poles.glb`,
-`velopark_tyres.glb`) and the page says so; saving writes the file. Edits to a layout's grid, pits... go to every
-other layout with the same set too, unless "with the same" is off in the Objects panel.
+A track without objects has none placed and no layouts. Edits to a layout's grid, pits... go to every other layout
+with the same set too, unless "with the same" is off in the Objects panel.
 
 ## The categories
 
@@ -305,8 +306,8 @@ square; type an angle, or Square to make it follow the road again.
 ## The scenery
 
 The Scenery category (key 9) places models as they are, for every layout: trees (eucalyptus, young eucalyptus, broad
-leaf, palm, bamboo, and the Velopark's own) and fence panels (concrete or steel posts). Buildings (key 0) places the
-buildings (a white shed, the judges' tower, the paddock's, the farm's, the houses), and Static objects (key -) the
+leaf, palm, bamboo, pines) and fence panels (concrete or steel posts). Buildings (key 0) places the buildings (sheds,
+halls, the judges' tower, a garage row, a warehouse, a farm's, houses), and Static objects (key -) the
 rest that stands as it is (a marshal's shelter, a chair, a timing table, banners, flagpoles, bins, a gate, a lamp)
 and parked cars; a model the catalogue has not is a static object. The start gantry is Grid & timing's. Each kind's
 drop-down chooses the model that Place adds, and a placed one's form can change its model. The map draws each one
@@ -357,7 +358,8 @@ build makes, and keeps its previews in its own cache, never the build's.
   (`GroundDetailGrass/Sand/Gravel.png`, made in code, grey round 128 with blades, grains and pebbles, or stones) tile
   every 1.5 or 2 m (`multR/G/B`: the photo's span over those metres), so up close the ground has a grain of its own
   and far off it is the picture's colour.
-- **Far land:** the terrain's `far` (written by hand in its description, for now) is the land round the track out to
+- **Far land:** the terrain's `far` (written by hand in its description, for now; its files made by
+  [scripts/far-land.mjs](scripts/far-land.mjs), below) is the land round the track out to
   where it is seen from it, past the editor's map: its hills on the skyline. `heights` lists files of heights as the
   terrain's own are (rows of x, z, lat, lon, elevation), each on a grid of its own, coarser farther out, its points
   left out where a finer file has them; `pictures` lists photos of it, finest first, each with its `area_x_z` (north
@@ -372,6 +374,19 @@ build makes, and keeps its previews in its own cache, never the build's.
   objects): `source/textures/FarGround.jpg` and `FarGround_2.jpg`, with `FarGround*.json` saying what they were made
   from, and `ksPerPixel` materials copied from the photo's. Things are laid on the far ground within 2 km only. In
   BeamNG it is a shape seen, not the terrain, and the level is seen as far as it reaches (`visibleDistance`).
+  Its heights and pictures, free of keys (AWS Terrain Tiles, Esri World Imagery), placed through the track's
+  `location.json` (turned by its `theta`), run with Electron for its picture decoder and JPEG:
+
+  ```sh
+  npx electron scripts/far-land.mjs heights <track> 4020 30 tools/reference/surroundings/far_heights_30m.json --skip 1440 --level <heights.json>
+  npx electron scripts/far-land.mjs heights <track> 16500 100 tools/reference/surroundings/far_heights_100m.json --skip 4000 --level <heights.json>
+  npx electron scripts/far-land.mjs picture <track> 4096 2 tools/reference/surroundings/far_middle.jpg [--release R]
+  npx electron scripts/far-land.mjs picture <track> 16384 8 tools/reference/surroundings/far_outer.jpg [--release R]
+  ```
+
+  `--skip` leaves out the points a finer file has; `--level` moves the heights to the track's own survey (a heights
+  file of its, over the points both have: the two surveys' zeros differ by a metre or two); `--release` takes Esri's
+  imagery as it was (a World Imagery Wayback release), where today's shows the land as it seldom is (a flood).
 
 ## Rain on the rumbles (AC)
 
@@ -414,6 +429,10 @@ rFactor 2's are `TRACK_TO_RF2`'s.
 - **Objects as placements, not meshes**: what stands on the map many times over (tyre stacks, trees, poles, cones)
   is one model each and a list of where it stands in the track's data. The copies are made only by the build, into
   its output, never kept as sources. One-off shapes (buildings) stay models.
+- **The editor's library under every track's** ([editorlibrary.ts](src/engine/editorlibrary.ts)): the materials,
+  pictures, light series and grounds the editor's models use are the editor's (`models/library`), read under a track's
+  `source/materials.json`, `source/textures`, `source/lights.json` and `source/surfaces.json` (the track's of the same
+  name wins), so any track places any model without copies. Saving leaves out of a track's files what is the editor's.
 - **The same libraries as C**: Shewchuk's Triangle (`triangle-wasm`) and GEOS (`geos-wasm`) are built for WebAssembly;
   a grid index, union-find and plain typed arrays do the rest.
 

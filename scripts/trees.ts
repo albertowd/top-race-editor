@@ -1,5 +1,5 @@
-// The Techspeed Velopark's trees made again (the catalogue's euca_*, euca_young_*, understory_* and broad*_* models), and the pictures their materials take
-// in the track's library (source/textures: euca_leaves.png, euca_shrub.png, broad_leaves.png, euca_bark.png), from scans of real leaves and bark: Poly Haven's
+// The trees (the catalogue's euca_*, euca_young_*, understory_* and broad*_* models, first made for the Velopark), and the pictures their materials take
+// in the editor's library (models/library/textures: euca_leaves.png, euca_shrub.png, broad_leaves.png, euca_bark.png), from scans of real leaves and bark: Poly Haven's
 // (CC0), fetched once into the track's tools/reference/materials/polyhaven (kept out of its repository, as tools/scan_materials.py keeps its scans):
 //
 //   bark_bluegum          a blue gum's bark (a eucalyptus): its pattern kept, its tones the plantation's pale grey
@@ -12,7 +12,7 @@
 // the card's and outward from the crown's middle, so a crown is lit round as a whole, not card by card (each way still facing its own side, as rFactor's faces
 // are wound by their normals).
 //
-//   npm run model:velopark-trees [-- --track <the track's folder>]   (then npm run pictures -- --track <the track's folder> <the models>)
+//   npm run model:trees   (then npm run pictures -- <the models>)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,10 +22,9 @@ import { type CatalogueModel, catalogue, loadTemplate, type TemplatePart } from 
 
 const EDITOR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MODELS = join(EDITOR, "models");
-const args = process.argv.slice(2);
-const TRACK = args.includes("--track") ? (args[args.indexOf("--track") + 1] as string) : join(EDITOR, "..", "techspeed-velopark");
-const SCANS = join(TRACK, "tools", "reference", "materials", "polyhaven");
-const TEXTURES = join(TRACK, "source", "textures");
+// (the scans fetched once into the editor's build folder, never committed; the pictures made from them into its library)
+const SCANS = join(EDITOR, "build", "polyhaven");
+const TEXTURES = join(MODELS, "library", "textures");
 
 type V3 = [number, number, number];
 type RGBA = { w: number; h: number; px: Float32Array };
@@ -755,7 +754,7 @@ function glb(parts: Part[], hull: TemplatePart | undefined): Buffer {
 	}
 	const bin = Buffer.concat(chunks);
 	const doc = {
-		asset: { version: "2.0", generator: "top-race-editor scripts/velopark-trees.ts" },
+		asset: { version: "2.0", generator: "top-race-editor scripts/trees.ts" },
 		scene: 0,
 		scenes: [{ nodes: nodes.map((_, i) => i) }],
 		nodes,
@@ -809,7 +808,7 @@ writeFileSync(join(TEXTURES, "euca_bark.png"), await pngRgba(paleBark(bark), bar
 console.log("euca_bark.png");
 
 /** each tree's trunk and crown as the models were before this script first made them (measured once, kept: made again, a tree keeps its size) */
-const MEASURED = join(EDITOR, "scripts", "velopark-trees.json");
+const MEASURED = join(EDITOR, "scripts", "trees.json");
 const measured = (existsSync(MEASURED) ? JSON.parse(readFileSync(MEASURED, "utf8")) : {}) as Record<string, Omit<Before, "hull">>;
 const src = { read: async (p: string) => new Uint8Array(readFileSync(p)), exists: async (p: string) => existsSync(p), editorModels: MODELS };
 const cat = await catalogue(src);
@@ -817,9 +816,9 @@ const doc = JSON.parse(readFileSync(join(MODELS, "catalogue.json"), "utf8")) as 
 	models: (CatalogueModel & { id: string; triangles?: number; source?: string })[];
 };
 const kinds: [RegExp, string, (b: Before, rnd: () => number, id: string) => Part[], string][] = [
-	[/^euca_\d+$/, "leaves", (b, r) => eucalyptus(b, r, false), "A eucalyptus of the plantation"],
-	[/^euca_young_\d+$/, "leaves", (b, r) => eucalyptus(b, r, true), "A young eucalyptus of the plantation"],
-	[/^understory_\d+$/, "shrub", (b, r) => understory(b, r), "A mass of shrubs under the plantation's trees, round a tree's foot"],
+	[/^euca_\d+$/, "leaves", (b, r) => eucalyptus(b, r, false), "A eucalyptus"],
+	[/^euca_young_\d+$/, "leaves", (b, r) => eucalyptus(b, r, true), "A young eucalyptus"],
+	[/^understory_\d+$/, "shrub", (b, r) => understory(b, r), "A mass of shrubs under trees, round a tree's foot"],
 	[/^broad_far_n\d+$/, "broad", (b, r) => broadLeaf(b, r, 28), "A broad leaf tree of the far wood"],
 	[/^broad(_big)?_n?\d+$/, "broad", (b, r) => broadLeaf(b, r, 48), "A broad leaf tree"],
 ];
@@ -843,15 +842,15 @@ for (const entry of doc.models) {
 			}
 	entry.size = [0, 1, 2].map((k) => Math.round(((hi[k] as number) - (k === 1 ? 0 : (lo[k] as number))) * 1000) / 1000);
 	entry.triangles = parts.reduce((a, p) => a + p.I.length / 3, 0);
-	entry.description = `${what}, ${hi[1].toFixed(1)} m (scripts/velopark-trees.ts), at the origin, unturned${was.hull ? "; its hull its trunk's wall" : ""}.`;
-	entry.source = "scripts/velopark-trees.ts";
+	entry.description = `${what}, ${hi[1].toFixed(1)} m (scripts/trees.ts), at the origin, unturned${was.hull ? "; its hull its trunk's wall" : ""}.`;
+	entry.source = "scripts/trees.ts";
 	console.log(`${entry.id.padEnd(16)} ${String(entry.triangles).padStart(4)} triangles, ${hi[1].toFixed(1)} m`);
 }
 writeFileSync(MEASURED, `${JSON.stringify(measured, null, "\t")}\n`);
 // (the catalogue's text changed only in the trees' own fields, the rest as it is laid out)
 let text = readFileSync(join(MODELS, "catalogue.json"), "utf8");
 for (const entry of doc.models) {
-	if (entry.source !== "scripts/velopark-trees.ts") continue;
+	if (entry.source !== "scripts/trees.ts") continue;
 	const from = text.indexOf(`"id": ${JSON.stringify(entry.id)},`);
 	const to = text.indexOf("\n\t\t}", from);
 	if (from < 0 || to < 0) throw new Error(`${entry.id}: not in the catalogue's text`);

@@ -2,9 +2,10 @@
 // ambient and diffuse, a little of its specular; the ground's detail layers, the AT materials cut where their pictures are see-through, the blended ones over
 // the rest), under a sun with shadows, a sky and haze over the distance, the light made to fit as a camera's would; the grass AC's grass grows near the eye
 // (rendergrass.ts), each clump the colour of the ground under it. Each drawn at twice the size and made smaller, for smooth edges.
-import { bladesTexture } from "../engine/beamng/grass";
+
 import { convert, isPng, readPng } from "../engine/dds";
 import { readDds } from "../engine/ddsread";
+import { bladesTexture } from "../engine/grassblades";
 import type { Kn5, Kn5Material } from "../engine/kn5tree";
 import { VERT, walk } from "../engine/kn5tree";
 import { grassAround, type Tris } from "../engine/rendergrass";

@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { ClipType } from "clipper2-js";
 import { describe, expect, it } from "vitest";
 import { FIXTURES } from "../test/made-up";
+import { triangle } from "./fixture";
 import { localFiller, polysOf, toPaths, unit } from "./merge";
 import { above, roadPreview, surfacePreview, wrongFaces } from "./previews";
 import { asBuilt, mesh, outline, type RoadDesc } from "./roads";
-import { triangle } from "./velopark-fixture";
 
 const polyOf = (pts: number[][]) => ({
 	outer: pts.map(([x, z]) => [unit(x as number), unit(z as number)] as [number, number]),

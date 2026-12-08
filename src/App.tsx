@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { MapCanvas } from "./canvas/MapCanvas";
 import { Activity } from "./components/Activity";
-import { BringDialog } from "./components/BringDialog";
 import { BuildDialog } from "./components/BuildDialog";
 import { HelpDialog } from "./components/HelpDialog";
 import { Inspector } from "./components/Inspector";
@@ -40,7 +39,6 @@ export function App({ editor, terrain = null }: Readonly<{ editor: Editor; terra
 						<StatusBar />
 					</main>
 				</div>
-				<BringDialog />
 				<BuildDialog />
 				<HelpDialog />
 				<Activity />

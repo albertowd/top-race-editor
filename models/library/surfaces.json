@@ -1,0 +1,47 @@
+{
+	"version": 1,
+	"surfaces": {
+		"rumble": {
+			"targets": {
+				"ac": "KERB",
+				"beamng": "RUMBLE_STRIP",
+				"rf2": "rumble"
+			}
+		},
+		"kerb": {
+			"targets": {
+				"ac": "KERB",
+				"beamng": "RUMBLE_STRIP",
+				"rf2": "rumble"
+			}
+		},
+		"asphalt": {
+			"targets": {
+				"ac": "ROAD",
+				"beamng": "ASPHALT",
+				"rf2": "road"
+			}
+		},
+		"grass": {
+			"targets": {
+				"ac": "GRASS",
+				"beamng": "TRACK_GRASS",
+				"rf2": "grass"
+			}
+		},
+		"wall": {
+			"targets": {
+				"ac": "WALL",
+				"beamng": "ASPHALT",
+				"rf2": "wall"
+			}
+		},
+		"sand": {
+			"targets": {
+				"ac": "SAND",
+				"beamng": "SAND",
+				"rf2": "sand"
+			}
+		}
+	}
+}

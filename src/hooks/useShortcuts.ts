@@ -33,9 +33,6 @@ const KEYS: Record<string, Act> = {
 	c: (ed) => {
 		void ed.checkSurface();
 	},
-	b: (ed) => {
-		void ed.openBring();
-	},
 	j: (ed) => ed.joinNearest(),
 	v: (ed) => ed.setMode("select"),
 	a: (ed) => ed.setMode("add"),

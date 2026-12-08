@@ -29,7 +29,6 @@ const KEYS: readonly [string, string][] = [
 		"join it to the nearest other road's end (within 20 m): one point, straight on, as wide, no gap between them. Moving either moves both; Unjoin in the node's form",
 	],
 	["Delete", "the selected node (or line, or rumble), what it is on still selected; Shift+Delete or Delete road: the selected road"],
-	["B or Bring in", "a road the track has but the editor not yet, from its mesh"],
 	["S", "smooth the selected node's handles (or every node's, with none selected): a road's, a tyre wall's, a fence's, a racing line's"],
 	["Dragging a node", "it snaps to another road's end, centre line or edges within 10 pixels (a cyan ring says to what); Ctrl: no snapping"],
 	["M then drag", "measure between two points (snapping too)"],

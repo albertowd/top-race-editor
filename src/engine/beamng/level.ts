@@ -33,7 +33,7 @@ import type { LayoutPlaces, PlacesDoc, Spot } from "../places";
 import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, scriptsOf } from "../templates";
 import { acPoint, layoutViews, type RenderHost, type Shot, startView, trackScene } from "../trackrender";
 import { ASPHALT_GREY, isPaintPicture, isRubberPage, RUBBER_ROUGHNESS } from "../wear";
-import { BOARD, boardConfig, boardMaterials, FLAGS, GLYPHS, gantry, glyphMesh, glyphName, LAMPS, lampMaterial, SHAPES } from "./board";
+import { BOARD, boardConfig, boardMaterials, FLAGS, GLYPHS, gantry, glyphMesh, glyphName, LAMPS, lampMaterial, lampMaterialOf, SHAPES } from "./board";
 import { cameraObjects } from "./cameras";
 import { collisionTiles, GROUND_ERROR, ROAD_ERROR, type Solid } from "./collision";
 import { type DaeMesh, writeDae } from "./dae";
@@ -62,9 +62,9 @@ import {
 import { CORNER, groundOf, type OwnMaterial, type TrackMesh, trackModel } from "./trackmodel";
 
 /** the level's own ground models: BeamNG's GRASS is a soft layer 5 cm deep that wheels sink into, which hides half a kart's tyre; this is its grass with a
- * layer of 1 cm (surfaces.json's grass: targets.beamng VELOPARK_GRASS) */
+ * layer of 1 cm (surfaces.json's grass: targets.beamng TRACK_GRASS; VELOPARK_GRASS, its name before, is read as it) */
 const GROUND_MODELS = {
-	VELOPARK_GRASS: {
+	TRACK_GRASS: {
 		staticFrictionCoefficient: 0.61,
 		slidingFrictionCoefficient: 0.65,
 		hydrodynamicFriction: 0.005,
@@ -332,9 +332,10 @@ function trimSlashes(p: string): string {
 	return p.slice(0, end);
 }
 
-/** A material's name in the level: an editor's model's own by its picture, else the library's of its name; its ground's and a hidden one each of their own. */
-function materialKey(name: string | null, kind: string | null, hidden: boolean, own?: OwnMaterial): string {
-	const base = own ? `tsvp_own_${name ?? "none"}_${own.colour?.name ?? ""}` : `tsvp_${name ?? "none"}`;
+/** A material's name in the level (after the level: BeamNG's materials are every level's): an editor's model's own by its picture, else the library's of its
+ * name; its ground's and a hidden one each of their own. */
+function materialKey(level: string, name: string | null, kind: string | null, hidden: boolean, own?: OwnMaterial): string {
+	const base = own ? `${level}_own_${name ?? "none"}_${own.colour?.name ?? ""}` : `${level}_${name ?? "none"}`;
 	return ident(base) + (kind ? `_${kind}` : "") + (hidden ? "_hidden" : "");
 }
 
@@ -647,7 +648,10 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const surfaces = (await exists(`${project}/source/surfaces.json`))
 		? ((await readJson<{ surfaces?: Record<string, { targets?: { beamng?: string } }> }>(`${project}/source/surfaces.json`)).surfaces ?? {})
 		: {};
-	const groundType = (kind: string) => surfaces[kind]?.targets?.beamng ?? "ASPHALT";
+	const groundType = (kind: string) => {
+		const g = surfaces[kind]?.targets?.beamng ?? "ASPHALT";
+		return g === "VELOPARK_GRASS" ? "TRACK_GRASS" : g;
+	};
 	const lists = Object.fromEntries(Object.entries(track.layouts ?? {}).map(([k, v]) => [k, v.models ?? []]));
 	if (!lists[o.layout]?.length) throw new Error(`the track has no layout ${o.layout} (its model list in track.json)`);
 	const { stems, shared, ownOf } = levelModels(lists, o.layout);
@@ -764,7 +768,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		let e: LibMaterial = {};
 		if (own) e = { alpha: own.alpha };
 		else if (name) e = lib[name] ?? {};
-		const key = materialKey(name, kind, hidden, own);
+		const key = materialKey(LEVEL, name, kind, hidden, own);
 		if (key in materials) return key;
 		const stage: Record<string, unknown> = {};
 		// (what lies on the floor, a few millimetres over it: the paint and the rubber, drawn as BeamNG's own road marks are)
@@ -793,9 +797,9 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const lampOf = async (m: TrackMesh, stem: string): Promise<string> => {
 		const pic = m.own?.colour;
 		const colour = !m.own && m.material ? lib[m.material]?.colour : undefined;
-		if (!m.material || (!pic && !colour)) return "velopark_lamp";
+		if (!m.material || (!pic && !colour)) return lampMaterialOf(LEVEL);
 		const ownPart = pic ? `_own_${pic.name}` : "";
-		const key = ident(`velopark_lamp_${m.material}${ownPart}`);
+		const key = ident(`${lampMaterialOf(LEVEL)}_${m.material}${ownPart}`);
 		if (!(key in materials)) {
 			const white = `/levels/${LEVEL}/art/shapes/${SHAPES}/white.png`;
 			const map = pic ? await ownTexture(pic) : await colourTexture(colour as string, stem);
@@ -868,7 +872,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		// (the gantry's lamps: shapes of their own, which the level's Lua lights)
 		const { mid } = bounds(arrays.P);
 		const f = `${stem}_${m.name}.dae`;
-		const glow = LAMPS.test(m.name) ? await lampOf(m, stem) : "velopark_lamp";
+		const glow = LAMPS.test(m.name) ? await lampOf(m, stem) : lampMaterialOf(LEVEL);
 		await (fresh ? writeShape : keepShape)(`${shapes}/${f}`, () =>
 			writeDae([{ name: m.name, material: glow, ...arrays, P: shifted(arrays.P, mid) }], { sizes: [1] }),
 		);
@@ -1211,7 +1215,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 
 	// ---- the gantry board's characters and the lamps' glow
 	await put(`${shapes}/${SHAPES}/white.png`, await writePng(new Uint8Array(4 * 4 * 3).fill(255), 4, 4, 3));
-	for (const ch of GLYPHS) await put(`${shapes}/${SHAPES}/glyph_${glyphName(ch)}.dae`, writeDae([glyphMesh(ch)], { sizes: [1] }));
+	for (const ch of GLYPHS) await put(`${shapes}/${SHAPES}/glyph_${glyphName(ch)}.dae`, writeDae([glyphMesh(ch, LEVEL)], { sizes: [1] }));
 	Object.assign(materials, boardMaterials(LEVEL));
 
 	// ---- what the layout no longer loads out
@@ -1239,7 +1243,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const ini = `${o.ai}/${lay}/data/cameras.ini`;
 		if (await exists(ini)) camerasOf.set(lay, cameraObjects(lay, dec(await files.read(ini)), ai, toBeamng, onRoad, "SimGroup_", LIFT));
 	}
-	await put(`${level}/groundModels/velopark.json`, JSON.stringify(GROUND_MODELS, null, 1));
+	await put(`${level}/groundModels/${LEVEL}.json`, JSON.stringify(GROUND_MODELS, null, 1));
 	// (the boards' cards: one sheet of every layout's boards' texts, each board's face on its own text's card)
 	const boardsPlaced = Object.values(places).flatMap((L) => (L.objects ?? []).filter((ob) => cat[ob.model]?.kind === "boards"));
 	const sheet = cardSheet(boardsPlaced.map((ob) => boardText(ob.name, ob.text)));
@@ -1574,7 +1578,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			const mid = forestMiddle(forestData);
 			items.push(
 				obj("Forest", "theForest", { lodReflectScalar: 0.15 }),
-				obj("ForestWindEmitter", "velopark_wind", { position: [mid[0], mid[1], mid[2] + LIFT], strength: 0.15 }),
+				obj("ForestWindEmitter", `${LEVEL}_wind`, { position: [mid[0], mid[1], mid[2] + LIFT], strength: 0.15 }),
 			);
 		}
 		for (const st of statics) if (!st.stem || shared.includes(st.stem)) items.push(staticItem(st, LEVEL, "MissionGroup"));

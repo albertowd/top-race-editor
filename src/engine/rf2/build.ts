@@ -86,7 +86,8 @@ const BEAM_DOWN = 10;
 const BEAM_UP = 15;
 /** the grounds the AI lines keep to (their sides end where these do) */
 const ROADS = new Set(["asphalt", "rumble", "kerb"]);
-const WHITE = "tsvp_white.dds";
+/** a plain white picture (the same in every track) */
+const WHITE = "editor_white.dds";
 
 export interface Rf2Options {
 	project: string;

@@ -4,11 +4,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VELOPARK } from "../test/velopark";
 import { FIT_TOL, firstLines, fitLine, type LineNode, readAi } from "./ailines";
 import type { HostFiles } from "./placehost";
 import { settingsOf } from "./trackfiles";
 
-const VELOPARK = "D:/projects/kart-velopark";
 const files: HostFiles = {
 	read: async (p) => new Uint8Array(readFileSync(p)),
 	list: async (d) => readdirSync(d),

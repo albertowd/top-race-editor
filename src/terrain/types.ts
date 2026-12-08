@@ -1,4 +1,4 @@
-// The terrain as the track's terrain.json has it (tools/reference/terrain, kart-velopark's tools/terrain.py), and as the engine works it out for the page:
+// The terrain as the track's terrain.json has it (tools/reference/terrain), and as the engine works it out for the page:
 // grids of heights, the heights with why the filters took them out.
 
 import type { Vec2 } from "../domain/types";
