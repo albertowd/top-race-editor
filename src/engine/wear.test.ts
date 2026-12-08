@@ -5,7 +5,19 @@ import { describe, expect, it } from "vitest";
 import { WEARS } from "../domain/types";
 import { cleanObjects, ObjectsError } from "./objectsfile";
 import { layRubber, RUBBER_STEP, type RubberLaid, type RubberLine, rubberAlone } from "./rubber";
-import { isRubberPage, paintPicture, RUBBER, RUBBER_DIFFUSE, RUBBER_LIFT, RUBBER_SHEEN, rubberPage, wornMaterial } from "./wear";
+import {
+	isPaintPicture,
+	isRubberPage,
+	PAINT_METRES,
+	paintGrain,
+	paintPicture,
+	RUBBER,
+	RUBBER_DIFFUSE,
+	RUBBER_LIFT,
+	RUBBER_SHEEN,
+	rubberPage,
+	wornMaterial,
+} from "./wear";
 
 const SIZE = 64;
 /** a picture's mean of a channel (0 red ... 3 alpha), 0 to 255 */
@@ -93,6 +105,72 @@ const across = (laid: RubberLaid, z: number, x0: number, x1: number) => {
 	return s / n;
 };
 const faces = (l: RubberLaid) => l.pieces.reduce((n, p) => n + p.mesh.F.length, 0);
+
+describe("the paint's grain", () => {
+	it("is the asphalt's it lies on: a metre of its picture, evened, repeating without a seam, its stones where the asphalt's are", () => {
+		// (an asphalt picture of 2 m, 128 px: light stones on a dark ground, a light square at one spot of it)
+		const w = 128;
+		const px = new Uint8Array(w * w * 3);
+		for (let k = 0; k < w * w; k++) {
+			const v = (k * 2654435761) >>> 24 > 180 ? 200 : 60;
+			px.set([v, v, v], k * 3);
+		}
+		for (let y = 30; y < 34; y++) for (let x = 30; x < 34; x++) px.set([255, 255, 255], (y * w + x) * 3);
+		const size = 64;
+		const g = paintGrain(px, w, w, 3, 2, size, 1);
+		expect(g).toHaveLength(size * size);
+		// (evened: as many below a half as above)
+		const below = g.filter((v) => v < 0.5).length / g.length;
+		expect(below).toBeGreaterThan(0.45);
+		expect(below).toBeLessThan(0.55);
+		// (the light square, at 30 to 34 px of the picture's 64 a metre: at the same of the grain's, in its middle, as light as any)
+		expect(g[32 * size + 32] as number).toBeGreaterThan(0.9);
+		// (no seam: its edges' steps no bigger than its inside's)
+		const step = (a: number, b: number) => Math.abs((g[a] as number) - (g[b] as number));
+		let edge = 0;
+		let inside = 0;
+		for (let y = 0; y < size; y++) {
+			edge += step(y * size + size - 1, y * size);
+			inside += step(y * size + size / 2 - 1, y * size + size / 2);
+		}
+		expect(edge).toBeLessThan(inside * 1.5);
+		// (the paint over it: its pits fewer than over the noise, the asphalt's own gaps)
+		const opaque = (p: Uint8Array) => p.filter((_, i) => i % 4 === 3 && (p[i] as number) > 150).length / (size * size);
+		expect(opaque(paintPicture("white", "used", size, g, 1))).toBeGreaterThan(opaque(paintPicture("white", "used", size, null, 1)));
+	});
+
+	it("covers PAINT_METRES, not coming back every metre: its pits and patches in rows across a wide strip of paint were", () => {
+		// (the asphalt of 5 m, as Taruma's, its stones random)
+		const w = 160;
+		const px = new Uint8Array(w * w * 3);
+		for (let k = 0; k < w * w; k++) {
+			const v = (k * 2654435761) >>> 24;
+			px.set([v, v, v], k * 3);
+		}
+		const size = 128;
+		const g = paintGrain(px, w, w, 3, 5, size);
+		const p = paintPicture("white", "used", size, g);
+		// (a metre over: as unlike as a picture is to another, not the same)
+		const metre = size / PAINT_METRES;
+		let same = 0;
+		let diff = 0;
+		for (let y = 0; y < size; y++)
+			for (let x = 0; x < size - metre; x++) {
+				const a = (y * size + x) * 4 + 3;
+				const b = (y * size + x + metre) * 4 + 3;
+				diff += Math.abs((p[a] as number) - (p[b] as number));
+				same++;
+			}
+		expect(PAINT_METRES).toBeGreaterThan(1);
+		expect(diff / same).toBeGreaterThan(5);
+	});
+
+	it("is a picture AC's build makes DDS of its name", () => {
+		expect(isPaintPicture("PaintWhite_worn.png")).toBe(true);
+		expect(isPaintPicture("PaintWhite_worn.dds")).toBe(true);
+		expect(isPaintPicture("Rubber_1.png")).toBe(false);
+	});
+});
 
 describe("the rubber along a rubber mark", () => {
 	it("is a band over the mark on the floor, wider than it for its fanning and marbles, each face up", () => {

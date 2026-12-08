@@ -244,7 +244,19 @@ export function gantry(name: string, meshes: TrackMesh[], toBeamng: (x: number, 
 
 /** board.json: the gantries, each with the layouts whose race starts within 40 m of it, the one it shows before any is raced first (the first of those it works
  * in, as the track's build made it: workingIn(its model), else the first). races: {layout: start position}. */
-export function boardConfig(gantries: ReturnType<typeof gantry>[], races: Record<string, number[]>, workingIn: (model: string) => string[] = () => []): string {
+/** What the level's script sets of the sky: the track's clock's hours from UTC (BeamNG keeps no TimeOfDay's utcOffset), and the track's lights lit as the
+ * sun goes down (from: the sun's height they start to come on at, full: the height they are all on at, degrees; lights: their objects' names), as in AC. */
+export interface BoardSky {
+	utcOffset?: number;
+	night?: { from: number; full: number; lights: string[] };
+}
+
+export function boardConfig(
+	gantries: ReturnType<typeof gantry>[],
+	races: Record<string, number[]>,
+	workingIn: (model: string) => string[] = () => [],
+	sky: BoardSky = {},
+): string {
 	for (const g of gantries) {
 		const near = Object.entries(races)
 			.filter(([, at]) => Math.hypot((at[0] as number) - g.centre[0], (at[1] as number) - g.centre[1]) < 40)
@@ -254,5 +266,5 @@ export function boardConfig(gantries: ReturnType<typeof gantry>[], races: Record
 		g.layouts = near;
 		g.default = near.find((l) => own.includes(l)) ?? near[0] ?? null;
 	}
-	return JSON.stringify({ cells: CELLS, gantries });
+	return JSON.stringify({ cells: CELLS, gantries, ...(Object.keys(sky).length ? { sky } : {}) });
 }

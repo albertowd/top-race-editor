@@ -285,7 +285,12 @@ How worn the track looks is in the objects (`wear: {paint, rubber}`, each `new`,
 `rubber` only the darkness new rubber marks start at), with the cars' width the AI lines are made for (`ai: {width}`).
 The rubber itself is the track's rubber marks (`rubber: [{name, curve, closed, width, wear}]`, each `almost_new`,
 `used` or `very_used`). The build makes the pictures ([src/engine/wear.ts](src/engine/wear.ts)): the paint's two
-materials (`PaintWhite`, `PaintYellow`, every painting's). The rubber is made by
+materials (`PaintWhite`, `PaintYellow`, every painting's). The paint is laid by the world's metres (its mesh's UV is the
+ground's x and z over `PAINT_METRES`, 4: one picture 4 m square), so a line or mark of any size has the same grain. Its
+picture is 4096 pixels (a millimetre a pixel, as the asphalt's scan; at one metre its pits and worn patches came back
+every metre, in rows across a wide strip), its grain the roads' own asphalt picture's (`paintGrain`: 4 m of it, its light
+evened out, made to tile and ranked 0 to 1; the build logs "the paint's grain"), shading the paint and setting where its
+wear lets the road through; its noises (patches, dirt) are so many a metre. DXT5 with mips in AC. The rubber is made by
 [src/engine/rubber.ts](src/engine/rubber.ts). Each rubber mark is a band draped along its curve in the paint's model
 (`track_lines`), so every layout has it. Its picture is baked once for its whole length (1.5 cm across, 5 cm along a
 texel) into pages of up to 4096 x 4096 (`Rubber_1`, `Rubber_2`..., DXT5 with mips in AC). Where the rubber goes comes
@@ -350,14 +355,29 @@ build makes, and keeps its previews in its own cache, never the build's.
   photo to 4096 px, sorts each pixel into grass, earth or paving (shadows and blue-green canopies are unknown and take
   the nearest known cover), keeps the cover most of each 7 x 7 has (twice), and takes each cover's mean colour in 32 px
   blocks, leaving out dark pixels. It paints each cover in its block colour, blended between blocks, with value noise
-  at 0.3, 1.2 and 5 m, and soft borders. The result goes to `source/textures/GroundGenerated.jpg` (PNG where there is
-  no JPEG encoder) with a `BackgroundGenerated` material copied from the photo's. `GroundGenerated.json` records the
-  photo's SHA-256 and the generator's version, so it is made again only when either changes. The editor always draws
-  the photo. In AC the material is `ksMultilayer`: the picture times the detail its mask (`GroundGeneratedMask.png`:
-  red grass, green earth, blue paving, from the covers' blended shares) picks, times 2 (`magicMult`). The details
-  (`GroundDetailGrass/Sand/Gravel.png`, made in code, grey round 128 with blades, grains and pebbles, or stones) tile
-  every 1.5 or 2 m (`multR/G/B`: the photo's span over those metres), so up close the ground has a grain of its own
-  and far off it is the picture's colour.
+  at 0.3, 1.2 and 5 m, and soft borders. Paving is the track's roads and paved areas, so the ground's paving cover is
+  painted as earth (in the earth's tones round it). The earth is split into dry dirt and wet mud (`wetness`): the terrain's
+  heights on a 256 grid over the picture, each point's hollow how much lower it is than the mean within 15 m (and half
+  that within 50 m), in standard deviations, plus value noise at 10 and 3 m for patches; the wettest 35 % is mud, its
+  edge eased. The mud is painted darker and browner (`MUD_TONE`). With no terrain the mud is the patches only. The
+  result goes to `source/textures/GroundGenerated.jpg` (PNG where there is no JPEG encoder) with a
+  `BackgroundGenerated` material copied from the photo's. `GroundGenerated.json` records the photo's SHA-256, the
+  terrain's key and the generator's version, so it is made again only when one changes. The editor always draws the
+  photo. In AC the material is `ksMultilayer`: the picture times the detail its mask (`GroundGeneratedMask.png`, DXT5:
+  red grass, green dry earth, blue paving (none now), alpha mud, from the covers' blended shares) picks, times 2
+  (`magicMult`). The material names the mask and details `X.dds` for the track's (or the library's) `X.png`, so the
+  build makes them DDS with their mips (a 1.5 m detail drawn from a PNG without mips is noise, and DLAA blurs it away).
+  The details tile at their own metres: ksMultilayer lays them by the world's x and z, not the UV (its pixel shader:
+  `v7.xz * multR`), so `multR/G/B/A` are how many a metre (`multA` is a float2, written as the prop's second value too);
+  the editor's 3D view draws them the same way. `GroundGrass`, `GroundDirt` and `GroundMud.png` are in the editor's
+  library, made by `npm run model:ground-details` ([scripts/ground-details.ts](scripts/ground-details.ts)) from CC0
+  scans (ambientCG's Grass004, 1.4 m; Poly Haven's red_dirt_mud_01, 1.5 m, and muddy_tracks, 2.25 m): each scan's
+  lightness in bands (its grit, stones, clods and hand-wide hollows, each evened to its own spread, so the coarser
+  grain lasts in the smaller mipmaps a few metres off) and a little of its tint, grey round 128 (the blue's detail the
+  dirt's). Up close the ground has the scan's grain and far off it is the picture's colour. BeamNG's terrain ([src/engine/beamng/terrain.ts](src/engine/beamng/terrain.ts)) takes each point's
+  layer from the same mask (its `mud` layer, `MUD`, where the alpha is strongest), the same scans as its layers'
+  details (with their `_nm`, OpenGL's as BeamNG's own, `_r`, `_ao` and `_h`, copied into `art/terrains`, each
+  `*DetailTexSize` its metres), and a base roughness lower where the mask has mud (150 of 255; 230 dry).
 - **Far land:** the terrain's `far` (written by hand in its description, for now; its files made by
   [scripts/far-land.mjs](scripts/far-land.mjs), below) is the land round the track out to
   where it is seen from it, past the editor's map: its hills on the skyline. `heights` lists files of heights as the
@@ -387,6 +407,16 @@ build makes, and keeps its previews in its own cache, never the build's.
   `--skip` leaves out the points a finer file has; `--level` moves the heights to the track's own survey (a heights
   file of its, over the points both have: the two surveys' zeros differ by a metre or two); `--release` takes Esri's
   imagery as it was (a World Imagery Wayback release), where today's shows the land as it seldom is (a flood).
+
+## The rumbles' grain (AC)
+
+A rumble's picture is stretched along its length, so up close it was coarser than the road beside it. In AC the
+rumbles' materials (`KerbRamp`, `KerbConcrete`, `KerbFloor`, `KerbRound`, in each track's `source/materials.json`) are
+`ksMultilayer_fresnel_nm`: its picture and normal map by the UV as before (`detailNMMult` 1), times a grain by the
+world's metres (`KerbGrain`, from Poly Haven's painted concrete floor: its lightness only, softer than the ground's,
+`scripts/ground-details.ts`; `KerbMask` gives it all to the first detail; `multR` and the `multA` float2 in the kn5's
+rest bytes 0.5: one picture two metres). Its reflection (`fresnel*`, `tarmacSpecularMultiplier`) is left at none, as the
+rumbles' `ksPerPixel` was. BeamNG's rumbles keep their picture as it was.
 
 ## Rain on the rumbles (AC)
 

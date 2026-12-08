@@ -264,6 +264,24 @@ describe("the BeamNG level's parts", () => {
 			[["a", "b"], "b"],
 		]);
 	});
+
+	it("keeps the track's hours from UTC for the sky, which the board's script sets (BeamNG drops the TimeOfDay's)", () => {
+		expect(JSON.parse(boardConfig([], {}, undefined, { utcOffset: -3 })).sky).toEqual({ utcOffset: -3 });
+		expect(JSON.parse(boardConfig([], {})).sky).toBeUndefined();
+		const lua = readFileSync("models/scripts/beamng/board.lua", "utf8");
+		expect(lua).toContain("core_celestial.setTimezone(config.sky.utcOffset, 'none')");
+		expect(lua).toContain("core_celestial.setTimezone(nil, 'auto')");
+	});
+
+	it("keeps the track's lights to light as the sun goes down, as in AC, which the board's script fades in by the sun's height", () => {
+		const night = { from: 20, full: 12, lights: ["light_0_0", "light_0_1"] };
+		expect(JSON.parse(boardConfig([], {}, undefined, { utcOffset: -3, night })).sky).toEqual({ utcOffset: -3, night });
+		const lua = readFileSync("models/scripts/beamng/board.lua", "utf8");
+		// (the sky's sun height: none at from, all at full; the lights' own intensity scaled, lit while any)
+		expect(lua).toContain("local k = (night.from - height) / math.max(night.from - night.full, 1e-3)");
+		expect(lua).toContain("light.intensity = l.intensity * k");
+		expect(lua).toContain("light:setLightEnabled(k > 0)");
+	});
 });
 
 describe("a tree's wind", () => {

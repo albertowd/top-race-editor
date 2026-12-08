@@ -6,16 +6,19 @@ import { readPicture } from "./dds";
 import {
 	coverOf,
 	coversOf,
-	DETAILS,
-	detailPicture,
 	EARTH,
+	earthy,
 	GENERATED_MATERIAL,
 	GRASS,
+	GROUND_SHEEN,
 	generatedGround,
 	PAVED,
 	paintCovers,
+	SCAN_METRES,
+	scanFile,
 	tonesOf,
 	UNKNOWN,
+	wetness,
 } from "./groundpicture";
 import { cleanObjects, ObjectsError } from "./objectsfile";
 import { pngRgba } from "./pictures";
@@ -97,23 +100,48 @@ describe("the ground painted", () => {
 	});
 });
 
-describe("the details over the ground up close", () => {
-	it("are grey round the middle, so far off the ground is its own colour, with a grain of their own each", () => {
-		for (const d of DETAILS) {
-			const px = detailPicture(d, 128);
-			let sum = 0;
-			let low = 255;
-			let high = 0;
-			for (let i = 0; i < px.length; i += 4) {
-				const v = px[i] as number;
-				expect(px[i + 1]).toBe(v);
-				sum += v;
-				low = Math.min(low, v);
-				high = Math.max(high, v);
-			}
-			expect(Math.abs(sum / (px.length / 4) - 128)).toBeLessThan(10);
-			expect(high - low).toBeGreaterThan(60);
-		}
+describe("the earth's mud", () => {
+	it("keeps the earth's colour earth's: a paving's pink grey browner, a concrete's cream darker, a red soil as it is", () => {
+		const t = Float32Array.from([148, 117, 128, 220, 210, 186, 170, 120, 80]);
+		for (let i = 0; i < t.length; i += 3) earthy(t, i);
+		const [r = 0, g = 0, b = 0, cr = 0, cg = 0, cb = 0] = t;
+		expect(b).toBeLessThan(g);
+		expect(g).toBeLessThan(r);
+		expect(0.299 * cr + 0.587 * cg + 0.114 * cb).toBeLessThan(171);
+		expect([...t.subarray(6)]).toEqual([170, 120, 80]);
+	});
+
+	it("is in the earth's alpha, darker than its dry earth, where it is wet", () => {
+		const size = 64;
+		const EARTH_RGB = [170, 120, 80];
+		const rgb = picture(size, EARTH_RGB, EARTH_RGB, () => false);
+		const mud = new Float32Array(size * size);
+		for (let k = 0; k < size * size; k++) mud[k] = k % size >= 32 ? 1 : 0;
+		const { picture: out, mask } = paintCovers(coversOf(rgb, size), tonesOf(rgb, size), size, 0.25, mud);
+		const at = (x: number) => (20 * size + x) * 4;
+		expect([...mask.subarray(at(10), at(10) + 4)]).toEqual([0, 255, 0, 0]);
+		expect([...mask.subarray(at(50), at(50) + 4)]).toEqual([0, 0, 0, 255]);
+		for (let ch = 0; ch < 3; ch++) expect(out[at(50) + ch] as number).toBeLessThan((out[at(10) + ch] as number) * 0.8);
+	});
+
+	it("is the wettest of the earth: its hollows, lower than the ground round them, and patches", () => {
+		const size = 128;
+		const span = 512;
+		// (a bowl at x, z = 100, 100: on the picture at u, v = 0.5 - x / span, its pixels round 39, 39)
+		const bowl = (x: number, z: number) => -3 * Math.exp(-((x - 100) ** 2 + (z - 100) ** 2) / (2 * 20 ** 2));
+		const wet = wetness(bowl, size, span);
+		const p = (u: number, v: number) => wet[Math.round(v * size) * size + Math.round(u * size)] as number;
+		expect(p(0.5 - 100 / span, 0.5 - 100 / span)).toBeGreaterThan(0.9);
+		let share = 0;
+		for (const w of wet) share += w;
+		expect(share / wet.length).toBeGreaterThan(0.12);
+		expect(share / wet.length).toBeLessThan(0.4);
+		// (with no heights: patches only, as much of it)
+		const patches = wetness(null, size, span);
+		let some = 0;
+		for (const w of patches) some += w;
+		expect(some / patches.length).toBeGreaterThan(0.12);
+		expect(some / patches.length).toBeLessThan(0.4);
 	});
 });
 
@@ -178,31 +206,81 @@ describe("the generated ground in a track", () => {
 		const doc = JSON.parse(new TextDecoder().decode(f.store.get(`${P}/source/materials.json`)));
 		expect(doc.materials.Background.colour).toBe("GoogleMap.png");
 		expect(doc.materials[GENERATED_MATERIAL].colour).toBe("GroundGenerated.png");
-		// (in AC: its picture with each cover's detail over it, tiled its metres over the photo's 100)
+		// (in AC: its picture with each cover's detail over it, tiled its metres: ksMultilayer lays them by the world's metres)
 		const ac = doc.materials[GENERATED_MATERIAL].targets.ac;
 		expect(ac.shader).toBe("ksMultilayer");
 		expect(ac.textures).toEqual([
 			["txDiffuse", 0, "GroundGenerated.png"],
-			["txMask", 1, "GroundGeneratedMask.png"],
-			["txDetailR", 2, "GroundDetailGrass.png"],
-			["txDetailG", 3, "GroundDetailSand.png"],
-			["txDetailB", 4, "GroundDetailGravel.png"],
-			["txDetailA", 5, "GroundDetailGravel.png"],
+			["txMask", 1, "GroundGeneratedMask.dds"],
+			["txDetailR", 2, "GroundGrass.dds"],
+			["txDetailG", 3, "GroundDirt.dds"],
+			["txDetailB", 4, "GroundDirt.dds"],
+			["txDetailA", 5, "GroundMud.dds"],
 		]);
-		// (the photo's light as plain numbers, as the kn5 takes them)
-		expect(Object.fromEntries(ac.props)).toMatchObject({ ksAmbient: 0.2, ksDiffuse: 0.2, multR: 100 / 1.5, multG: 50, multB: 50, magicMult: 2 });
-		for (const f of ["GroundGenerated.png", "GroundGeneratedMask.png", "GroundDetailSand.png"]) expect(doc.textures[f]).toEqual({ ac: "DXT1", normal: false });
-		expect(f.store.has(`${P}/source/textures/GroundDetailGrass.png`)).toBe(true);
+		// (the photo's light as plain numbers, as the kn5 takes them; its shine the ground's, hardly any: not the photo's broad sheen)
+		expect(Object.fromEntries(ac.props)).toMatchObject({
+			ksAmbient: 0.2,
+			ksDiffuse: 0.2,
+			multR: 1 / SCAN_METRES.grass,
+			multG: 1 / SCAN_METRES.dirt,
+			multB: 1 / SCAN_METRES.dirt,
+			multA: 1 / SCAN_METRES.mud,
+			magicMult: 2,
+		});
+		expect(Object.fromEntries(ac.props)).toMatchObject({ ksSpecular: GROUND_SHEEN.ksSpecular, ksSpecularEXP: GROUND_SHEEN.ksSpecularEXP });
+		// (multA a float2, x and z: its second value, the kn5's 36 bytes past its first)
+		const rest = Uint8Array.from((ac.rest.multA as string).match(/../g) ?? [], (h) => Number.parseInt(h, 16));
+		const two = new DataView(rest.buffer);
+		expect(rest).toHaveLength(36);
+		expect([two.getFloat32(0, true), two.getFloat32(4, true)].map((v) => v.toFixed(4))).toEqual(Array(2).fill((1 / SCAN_METRES.mud).toFixed(4)));
+		// (the details and the mask named X.dds for the track's X.png: AC's build makes them DDS, their mips made)
+		for (const f of ["GroundGenerated.png", scanFile("dirt")]) expect(doc.textures[f]).toEqual({ ac: "DXT1", normal: false });
+		// (the mask's alpha the mud's: DXT5 keeps it)
+		expect(doc.textures["GroundGeneratedMask.png"]).toEqual({ ac: "DXT5", normal: false });
+		// (the scans the editor's library's, not copied into it)
+		expect(f.store.has(`${P}/source/textures/GroundGrass.png`)).toBe(false);
 		// (the photo itself untouched, for the editor to draw over)
 		expect(f.writes).not.toContain(photo);
 		// (again: nothing made; a new photo: made again)
 		f.writes.length = 0;
 		await generatedGround(f.files, P, photo, "Background", 100);
 		expect(f.writes).toEqual([]);
+		// (a picture made before with the photo's shine: only its material's shine set)
+		const shiny = JSON.parse(new TextDecoder().decode(f.store.get(`${P}/source/materials.json`)));
+		shiny.materials.BackgroundGenerated.targets.ac.props = [
+			["ksDiffuse", 0.2],
+			["ksSpecular", 0.1],
+			["ksSpecularEXP", 6],
+		];
+		f.store.set(`${P}/source/materials.json`, new TextEncoder().encode(JSON.stringify(shiny)));
+		await generatedGround(f.files, P, photo, "Background", 100);
+		expect(f.writes).toEqual([`${P}/source/materials.json`]);
+		const matte = JSON.parse(new TextDecoder().decode(f.store.get(`${P}/source/materials.json`)));
+		expect(matte.materials.BackgroundGenerated.targets.ac.props).toEqual([
+			["ksDiffuse", 0.2],
+			["ksSpecular", 0.02],
+			["ksSpecularEXP", 10],
+		]);
+		f.writes.length = 0;
 		f.store.set(photo, await photoOf(ASPHALT_RGB));
 		await generatedGround(f.files, P, photo, "Background", 100);
 		expect(f.writes).toContain(`${P}/source/textures/GroundGenerated.png`);
-	}, 60_000);
+		// (a photo of paving: bare earth, dry or wet, in the mask; no paving (the track's roads and paved areas are its paving))
+		const paved = await readPicture(f.store.get(`${P}/source/textures/GroundGeneratedMask.png`) as Uint8Array);
+		for (let i = 0; i < paved.width * paved.height; i++) {
+			expect(paved.data[i * 4 + 2]).toBe(0);
+			expect((paved.data[i * 4 + 1] as number) + (paved.data[i * 4 + 3] as number)).toBeGreaterThan(250);
+		}
+		// (with the terrain's heights (its hollows the mud's): made again; again when they change, not while they do not)
+		const madeWith = async (key: string) => {
+			f.writes.length = 0;
+			await generatedGround(f.files, P, photo, "Background", 100, () => {}, { height: () => 0, key });
+			return f.writes.includes(`${P}/source/textures/GroundGenerated.png`);
+		};
+		expect(await madeWith("a")).toBe(true);
+		expect(await madeWith("a")).toBe(false);
+		expect(await madeWith("b")).toBe(true);
+	}, 90_000);
 
 	it("is asked for in the objects' ground, the photo when not said", () => {
 		const base = { version: 3, layouts: {}, objects: [], marks: [] };

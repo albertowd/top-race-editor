@@ -5,14 +5,18 @@
 //   <level>.ter            version 9 (a byte), its points a side (32 bits), each point's height (16 bits, of maxHeight over the block's foot), each point's
 //                          layer (a byte, its material's place in the names; 255 a hole), then the names: how many (32 bits), each its length (a byte) and
 //                          its letters. Point i, j (j northwards) is the block's position plus i, j squares.
-//   art/terrains           its materials (TerrainMaterial): a base picture over the whole terrain once (its size the terrain's points), BeamNG's own detail
-//                          and macro textures over it; the base pictures' sizes (TerrainMaterialTextureSet). A base picture's top row is the terrain's north.
+//   art/terrains           its materials (TerrainMaterial): a base picture over the whole terrain once (its size the terrain's points), a detail over it
+//                          up close (the grass's, the dirt's and the mud's the editor's scans of real ground, as Assetto Corsa's ground has them; the
+//                          paving's BeamNG's own gravel) and BeamNG's own macro textures further; the base pictures' sizes (TerrainMaterialTextureSet). A
+//                          base picture's top row is the terrain's north.
 //
 // Each point is the ground's height there (the highest of the ground's faces over it). Under what covers the ground (a road, a kerb, paving: every other
 // surface) it lies UNDER below the lowest of the cover within a point round it, so it never shows through between its points; beside a cover it is the
 // ground's own, so it meets the cover's edge as the ground's meshes did. A point neither is under (a building's foot the ground left open) takes its
-// neighbours' heights. Its layer is the ground picture's cover there (grass, earth, paving), or the verge under and beside the covers, where no grass grows.
+// neighbours' heights. Its layer is the ground picture's cover there (grass, dry earth, paving, mud: its mask's), or the verge under and beside the covers,
+// where no grass grows.
 
+import { type GroundScan, SCAN_METRES, scanFile } from "../groundpicture";
 import { writePng } from "./images";
 
 /** points a side of the terrain: about 0.26 m apart over a kilometre (BeamNG's own tracks: 0.3 to 0.75 m) */
@@ -26,7 +30,8 @@ export const GRASS = 0;
 export const EARTH = 1;
 export const PAVED = 2;
 export const VERGE = 3;
-export const LAYERS = ["grass", "earth", "paved", "verge"] as const;
+export const MUD = 4;
+export const LAYERS = ["grass", "earth", "paved", "verge", "mud"] as const;
 
 /** A square lattice of points: at ox + i * step, oy + j * step, n a side, j northwards. */
 interface Lattice {
@@ -251,7 +256,7 @@ export function terFile(s: TerrainShape, layers: Uint8Array, names: readonly str
 	return out;
 }
 
-/** Each point's layer: the verge under and beside the covers, else the ground picture's cover there (cover: GRASS, EARTH or PAVED at BeamNG's x, y). */
+/** Each point's layer: the verge under and beside the covers, else the ground picture's cover there (cover: GRASS, EARTH, PAVED or MUD at BeamNG's x, y). */
 export function terrainLayers(s: TerrainShape, cover: (x: number, y: number) => number): Uint8Array {
 	const out = new Uint8Array(s.size * s.size);
 	for (let j = 0; j < s.size; j++)
@@ -284,13 +289,29 @@ export async function flatPicture(rgb: [number, number, number], pixels = BASE_P
 	return writePng(data, pixels, pixels, 3);
 }
 
-/** BeamNG's own textures the layers take their detail from up close and their variation from further, as its template level's (assets/materials/terrain). */
-const DETAILS: Record<(typeof LAYERS)[number], { detail: string; macro: string; ground: "grass" | "earth" | "paved" }> = {
-	grass: { detail: "grass/ind_grass/t_ind_grass", macro: "grass/macro_grass/t_macro_grass", ground: "grass" },
-	verge: { detail: "grass/ind_grass/t_ind_grass", macro: "grass/macro_grass/t_macro_grass", ground: "grass" },
-	earth: { detail: "soil/dirt_crumbly/t_dirt_crumbly", macro: "soil/macro_clumply/t_macro_clumpy", ground: "earth" },
-	paved: { detail: "soil/t_gravel/t_gravel", macro: "soil/macro_clumply/t_macro_clumpy", ground: "paved" },
+/** Where each layer takes its detail from up close: the editor's scans of real ground (scan: the level's copies of them, each its metres a side), or BeamNG's own
+ * textures (detail, as its template level's: assets/materials/terrain); its variation further off from BeamNG's own macro textures; what its ground is; how
+ * strongly its detail's colour and roughness show, near and far (the mud's as Hirochi Raceway's mud, its wet shine up close). */
+const DETAILS: Record<
+	(typeof LAYERS)[number],
+	{ scan?: GroundScan; detail?: string; macro: string; ground: "grass" | "earth" | "paved"; colour: [number, number]; rough: [number, number] }
+> = {
+	grass: { scan: "grass", macro: "grass/macro_grass/t_macro_grass", ground: "grass", colour: [0.3, 0], rough: [0.3, 0.3] },
+	verge: { scan: "grass", macro: "grass/macro_grass/t_macro_grass", ground: "grass", colour: [0.3, 0], rough: [0.3, 0.3] },
+	earth: { scan: "dirt", macro: "soil/macro_clumply/t_macro_clumpy", ground: "earth", colour: [0.5, 0.3], rough: [0.3, 0.3] },
+	paved: { detail: "soil/t_gravel/t_gravel", macro: "soil/macro_clumply/t_macro_clumpy", ground: "paved", colour: [0.25, 0], rough: [0.3, 0.3] },
+	mud: { scan: "mud", macro: "soil/macro_clumply/t_macro_clumpy", ground: "earth", colour: [0.5, 0.3], rough: [1, 0.3] },
 };
+
+/** The scans' pictures the level's terrain takes (their names in the editor's library and in art/terrains): each scan's colour, normals, roughness, occlusion
+ * and heights. */
+export const terrainScans = (): string[] => [
+	...new Set(
+		Object.values(DETAILS).flatMap((d) =>
+			d.scan ? [scanFile(d.scan), ...(["nm", "r", "ao", "h"] as const).map((m) => scanFile(d.scan as GroundScan, m))] : [],
+		),
+	),
+];
 
 /** The base pictures' names in art/terrains (b: colour, nm: normal, r: roughness, ao: occlusion, h: height). */
 export const basePictureName = (level: string, kind: "b" | "nm" | "r" | "ao" | "h") => `${level}_terrain_base_${kind}.png`;
@@ -311,15 +332,18 @@ export function terrainMaterials(level: string, size: number, groundModel: (grou
 		},
 	};
 	for (const layer of LAYERS) {
-		const { detail, macro, ground } = DETAILS[layer];
-		const d = (kind: string) => `/assets/materials/terrain/${detail}_${kind}.png`;
+		const { scan, detail, macro, ground, colour, rough } = DETAILS[layer];
+		const d = (kind: "b" | "nm" | "r" | "ao" | "h") =>
+			scan ? `/levels/${level}/art/terrains/${scanFile(scan, kind === "b" ? undefined : kind)}` : `/assets/materials/terrain/${detail}_${kind}.png`;
+		// (a scan's its own metres a side)
+		const sized = (kind: string) => (scan ? { [`${kind}DetailTexSize`]: SCAN_METRES[scan] } : {});
 		const m = (kind: string) => `/assets/materials/terrain/${macro}_${kind}.png`;
 		const name = `${level}_${layer}`;
 		out[`${name}-${id(layer)}`] = {
 			internalName: name,
 			class: "TerrainMaterial",
 			persistentId: id(layer),
-			annotation: ground === "grass" ? "GRASS" : "DIRT",
+			annotation: layer === "mud" ? "MUD" : ground === "grass" ? "GRASS" : "DIRT",
 			groundmodelName: groundModel(ground),
 			// (the base pictures over the whole terrain once: their size its points a side)
 			baseColorBaseTex: base("b"),
@@ -332,15 +356,20 @@ export function terrainMaterials(level: string, size: number, groundModel: (grou
 			aoBaseTexSize: size,
 			heightBaseTex: base("h"),
 			heightBaseTexSize: size,
-			// (the detail as the template's grass has it: faint, near only; the macro's variation over 64 metres, near and far)
+			// (the detail as the template's has it, its colour as strong as the layer's says; the macro's variation over 64 metres, near and far)
 			baseColorDetailTex: d("b"),
-			baseColorDetailStrength: [0.25, 0],
+			baseColorDetailStrength: colour,
+			...sized("baseColor"),
 			normalDetailTex: d("nm"),
 			normalDetailStrength: [0.7, 0.15],
+			...sized("normal"),
 			roughnessDetailTex: d("r"),
-			roughnessDetailStrength: [0.3, 0.3],
+			roughnessDetailStrength: rough,
+			...sized("roughness"),
 			aoDetailTex: d("ao"),
+			...sized("ao"),
 			heightDetailTex: d("h"),
+			...sized("height"),
 			detailDistances: [0, 0, 30, 60],
 			baseColorMacroTex: m("b"),
 			baseColorMacroStrength: [0.05, 0.12],

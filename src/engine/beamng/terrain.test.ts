@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { baseUvs, fillUnknown, GRASS, grassCovers, grassMaterials, terFile, terrainLayers, terrainShape, UNDER, VERGE } from "./terrain";
+import { SCAN_METRES, scanFile } from "../groundpicture";
+import {
+	baseUvs,
+	fillUnknown,
+	GRASS,
+	grassCovers,
+	grassMaterials,
+	LAYERS,
+	MUD,
+	terFile,
+	terrainLayers,
+	terrainMaterials,
+	terrainScans,
+	terrainShape,
+	UNDER,
+	VERGE,
+} from "./terrain";
 
 /** A flat square of ground (two triangles) from x0, y0 to x1, y1 at height z(x, y), its uvs its x, y over the size. */
 function square(x0: number, y0: number, x1: number, y1: number, z: (x: number, y: number) => number, size = 10): { T: Float64Array; UV: Float64Array } {
@@ -110,6 +126,41 @@ describe("terrain layers and file", () => {
 		// (pixel centres: the base picture spans the terrain's size squares; its first pixel's centre 11 / 4 / 2 m in)
 		expect(uvs.U[0]).toBeCloseTo(11 / 8 / 10);
 		expect(uvs.V[0]).toBeCloseTo(11 / 8 / 10);
+	});
+});
+
+describe("the terrain's materials", () => {
+	type Mat = { internalName?: string; annotation?: string; baseColorDetailTex?: string; baseColorDetailTexSize?: number; normalDetailTex?: string };
+	const mats = Object.values(
+		terrainMaterials(
+			"lv",
+			4096,
+			() => "GRASS",
+			(k) => k,
+		).materials,
+	) as Mat[];
+	const of = (layer: string) => mats.find((m) => m.internalName === `lv_${layer}`) as Mat;
+
+	it("has a mud layer, BeamNG's MUD, its detail the mud's scan at its own size", () => {
+		expect(LAYERS[MUD]).toBe("mud");
+		expect(of("mud").annotation).toBe("MUD");
+		expect(of("mud").baseColorDetailTex).toBe(`/levels/lv/art/terrains/${scanFile("mud")}`);
+		expect(of("mud").normalDetailTex).toBe(`/levels/lv/art/terrains/${scanFile("mud", "nm")}`);
+		expect(of("mud").baseColorDetailTexSize).toBe(SCAN_METRES.mud);
+	});
+
+	it("takes the grass's and the dirt's details from the scans too, the paving's from BeamNG's own", () => {
+		expect(of("grass").baseColorDetailTex).toBe(`/levels/lv/art/terrains/${scanFile("grass")}`);
+		expect(of("earth").baseColorDetailTex).toBe(`/levels/lv/art/terrains/${scanFile("dirt")}`);
+		expect(of("paved").baseColorDetailTex?.startsWith("/assets/materials/terrain/")).toBe(true);
+		expect(of("paved").baseColorDetailTexSize).toBeUndefined();
+		// (every scan's picture the materials name is one the level is given)
+		const given = new Set(terrainScans());
+		for (const m of mats)
+			for (const [k, v] of Object.entries(m))
+				if (typeof v === "string" && k.endsWith("DetailTex") && v.startsWith("/levels/lv/art/terrains/"))
+					expect(given.has(v.split("/").pop() as string)).toBe(true);
+		expect(given.size).toBe(15);
 	});
 });
 

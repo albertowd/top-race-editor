@@ -10,6 +10,7 @@ import { objectLit } from "./lightoptions";
 import { meshes } from "./mesh";
 import { byCodePoint } from "./order";
 import { pyRound } from "./trackfiles";
+import { PAINT_METRES } from "./wear";
 
 /** What of a light its object makes its own, its series' otherwise (lightoptions.ts). */
 interface OwnValues {
@@ -389,8 +390,8 @@ export function writeObjects(
 /** each colour of paint's material */
 export const PAINT_MATERIALS: Record<string, string> = { white: "LinePaint", yellow: "PitLinePaint" };
 
-/** The paint laid on the floor (the edge lines, the marks, the start lines) as the lines model's meshes, in its colour's material, mapped flat (a metre a
- * unit), casting no shadow; the meshes of those names it had out first. */
+/** The paint laid on the floor (the edge lines, the marks, the start lines) as the lines model's meshes, in its colour's material, mapped flat (PAINT_METRES
+ * a unit: its picture's), casting no shadow; the meshes of those names it had out first. */
 export function writeLines(
 	k: Kn5,
 	lines: { name: string; colour: string; P: ArrayLike<number>; F: ArrayLike<number> }[],
@@ -404,8 +405,8 @@ export function writeLines(
 		const nv = l.P.length / 3;
 		const UV = new Float64Array(nv * 2);
 		for (let i = 0; i < nv; i++) {
-			UV[i * 2] = l.P[i * 3] as number;
-			UV[i * 2 + 1] = l.P[i * 3 + 2] as number;
+			UV[i * 2] = (l.P[i * 3] as number) / PAINT_METRES;
+			UV[i * 2 + 1] = (l.P[i * 3 + 2] as number) / PAINT_METRES;
 		}
 		const m = meshNode(k, l.name, { P: l.P, UV, F: l.F }, paints[l.colour] ?? paints.white ?? "LinePaint", null, materials);
 		m.cast_shadows = 0;

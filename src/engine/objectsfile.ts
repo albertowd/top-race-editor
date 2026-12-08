@@ -581,6 +581,7 @@ export function cleanObjects(given: unknown): J {
 	if (isObj(objects.templates)) out.templates = objects.templates;
 	const wear = _wear(objects.wear);
 	const ai = _ai(objects.ai);
+	const place = _place(objects.place);
 	const surface = _surface(objects.surface);
 	const ground = _ground(objects.ground);
 	return {
@@ -589,6 +590,7 @@ export function cleanObjects(given: unknown): J {
 		...(surface ? { surface } : {}),
 		...(wear ? { wear } : {}),
 		...(ai ? { ai } : {}),
+		...(place ? { place } : {}),
 		layouts,
 		objects: objs,
 		marks,
@@ -663,6 +665,25 @@ function _ai(v: unknown): J | null {
 	const w = _num(v.width, "ai.width");
 	if (w <= 0 || w > 4) throw new ObjectsError("ai.width: metres, more than 0 and no more than 4");
 	return { width: f(pyRound(w, ROUND)) };
+}
+
+/** Where on Earth the track is: latitude (-90 to 90), longitude (-180 to 180), its clock's hours from UTC (-12 to 14, in quarters); each may be left out. */
+function _place(v: unknown): J | null {
+	if (v === undefined || v === null) return null;
+	if (!isObj(v)) throw new ObjectsError("place: {latitude, longitude, utc_offset}");
+	const out: J = {};
+	const limits: [string, number, number][] = [
+		["latitude", -90, 90],
+		["longitude", -180, 180],
+		["utc_offset", -12, 14],
+	];
+	for (const [key, lo, hi] of limits) {
+		if (v[key] === undefined || v[key] === null) continue;
+		const x = _num(v[key], `place.${key}`);
+		if (x < lo || x > hi) throw new ObjectsError(`place.${key}: from ${lo} to ${hi}`);
+		out[key] = f(key === "utc_offset" ? Math.round(x * 4) / 4 : pyRound(x, 6));
+	}
+	return Object.keys(out).length ? out : null;
 }
 
 /** Objects of version 3 with their marks as the page has them: each a curve (one of an older file, from p, length metres along heading: straight from p, as

@@ -7,12 +7,13 @@
 
 import type { AiSettings, RubberMark, SurfaceRoughness, TrackWear } from "../domain/types";
 import { loadBumps } from "./bumpsfile";
+import { readPicture } from "./dds";
 import { trackPictureOf } from "./editorlibrary";
 import { farLand } from "./farland";
 import { meshNode } from "./floorwrite";
 import { GANTRIES, gantryFeet, gantryModel, startLine, stillMaterials, workingGantries, writeGantry } from "./gantries";
 import { GENERATOR, type MaterialLibrary, toGltf, writeGlb } from "./gltf";
-import { generatedFar, generatedGround } from "./groundpicture";
+import { generatedFar, generatedGround, matteGround } from "./groundpicture";
 import type { Kn5 } from "./kn5tree";
 import { type LaidObject, layObject, type PlacedObject } from "./laying";
 import { libraryOf } from "./materials";
@@ -36,7 +37,7 @@ import { type ModelLight, writeLines, writeObjects } from "./trackobjects";
 import { TREE_KINDS, type TreesWritten, writeTrees } from "./tracktrees";
 import { loadTrees, type TreePlacement } from "./treesfile";
 import type { Triangle } from "./triangle";
-import { CONCRETE_DIFFUSE, giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
+import { CONCRETE_DIFFUSE, giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintGrain, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
 
 export interface TrackBuildOptions {
 	project: string;
@@ -137,8 +138,10 @@ const blank = (): Kn5 => ({
 });
 
 /** The ground's own picture, generated from the photo's covers where the track asks it (its photo Google's, or anyone's not to be handed on): made, or made
- * again, before the library is read, its material in it; that material, null where the track does not ask it. */
-async function groundPicture(files: HostFiles, project: string, s: TrackSettings, log: Log): Promise<string | null> {
+ * again, before the library is read, its material in it (its earth's mud in the terrain's hollows, where the track has a terrain); that material, null where
+ * the track does not ask it. */
+async function groundPicture(host: PlaceHost, project: string, s: TrackSettings, log: Log): Promise<string | null> {
+	const files = host.files;
 	const asked = plain(((await readPart(files, s, "objects")) ?? {}) as PyJson) as { ground?: { picture?: string } };
 	if (asked.ground?.picture !== "generated") return null;
 	const p0 = settingsPaths(s);
@@ -148,7 +151,9 @@ async function groundPicture(files: HostFiles, project: string, s: TrackSettings
 	const photoName = p0.satellite.split("/").pop() ?? "";
 	const photoMaterial = Object.entries(libDoc.materials ?? {}).find(([, m]) => m.colour === photoName)?.[0];
 	if (!photoMaterial) throw new Error(`the material library (source/materials.json) has no material of the track's picture (${photoName})`);
-	return await generatedGround(files, project, p0.satellite, photoMaterial, p0.span, log);
+	const place = (await readPart(files, s, "terrain")) === null ? null : await placeOf(host, project);
+	const heights = place ? { height: (x: number, z: number) => place.ground.y(x, z), key: place.key } : null;
+	return await generatedGround(files, project, p0.satellite, photoMaterial, p0.span, log, heights);
 }
 
 /** how much farther apart the far ground's points are, for each metre farther out (FarOptions' grow) */
@@ -184,9 +189,10 @@ async function farFloor(host: PlaceHost, project: string, s: TrackSettings, tria
 		const base = readPyJson(dumpPyJson(photo as unknown as PyJson)) as Record<string, unknown>;
 		base.colour = file;
 		delete base.surface;
-		const ac = (base.targets as { ac?: { shader?: string; textures?: unknown[] } } | undefined)?.ac;
+		const ac = (base.targets as { ac?: { shader?: string; props?: [unknown, unknown][]; textures?: unknown[] } } | undefined)?.ac;
 		if (ac) {
 			ac.shader = "ksPerPixel";
+			ac.props = matteGround(ac.props ?? []);
 			ac.textures = [["txDiffuse", 0, file]];
 		}
 		libDoc.materials[material] = base as PyJson;
@@ -201,6 +207,22 @@ async function farFloor(host: PlaceHost, project: string, s: TrackSettings, tria
 	const [[xa, xb], [za, zb]] = doc.far.area_x_z;
 	log(`the far land: ${xb - xa} by ${zb - za} m, ${pictures.length} pictures`);
 	return { area: doc.far.area_x_z, triangle, height: land.height, pictures, grow: FAR_GROW };
+}
+
+/** The grain of the asphalt most of the roads are of, as the paint's picture takes it (paintGrain): its picture as the library has it, PAINT_METRES of it; none
+ * where the library gives it no picture or metres (the paint's own noise then). */
+async function asphaltGrain(files: HostFiles, project: string, roads: RoadDesc[], lib: LibraryDoc, log: Log): Promise<Float32Array | null> {
+	const count = new Map<string, number>();
+	for (const r of roads) if (r.material && lib[r.material]?.colour && lib[r.material]?.metres) count.set(r.material, (count.get(r.material) ?? 0) + 1);
+	const most = [...count.entries()].sort((a, b) => b[1] - a[1] || byCodePoint(a[0], b[0]))[0]?.[0];
+	if (!most) return null;
+	const { colour, metres } = lib[most] as { colour: string; metres: number };
+	const path = `${project}/source/textures/${colour}`;
+	if (!(await files.exists(path))) return null;
+	const pic = await readPicture(await files.read(path));
+	const channels = pic.data.length / (pic.width * pic.height);
+	log(`the paint's grain: ${most}'s (${colour}, ${metres} m)`);
+	return paintGrain(pic.data as Uint8Array, pic.width, pic.height, channels, metres);
 }
 
 /** The material library's materials (source/materials.json), as the build reads them. */
@@ -280,6 +302,7 @@ async function paintRoads(
 	top: Height,
 	models: Record<string, Kn5>,
 	log: Log,
+	grain: Float32Array | null = null,
 ) {
 	const lines = await layPaint(byName, roadsOnly, objects?.marks ?? []);
 	if (objects) lines.push(...startLinePaint(objects.layouts ?? {}, byName, top));
@@ -294,7 +317,7 @@ async function paintRoads(
 			paintModel,
 			PAINT_WORN[c].material,
 			PAINT_WORN[c].picture,
-			() => paintPicture(c, asRoad ? "almost_new" : paintWear),
+			() => paintPicture(c, asRoad ? "almost_new" : paintWear, undefined, grain),
 			asRoad ? CONCRETE_DIFFUSE : PAINT_DIFFUSE,
 		);
 	}
@@ -539,7 +562,7 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const project = withoutTrailingSlashes(o.project);
 	const s = await settingsOf(files, project);
 	const out = o.out ?? settingsPaths(s).models;
-	const generated = await groundPicture(files, project, s, log);
+	const generated = await groundPicture(host, project, s, log);
 	const far = await farFloor(host, project, s, o.triangle, log);
 	const library = (await libraryOf(files, project)) as MaterialLibrary;
 	if (!library) throw new Error("the track has no material library (source/materials.json)");
@@ -588,7 +611,8 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const roadsOnly = floorOf(Object.fromEntries(Object.entries(floor.meshes).filter(([n]) => n !== GROUND)));
 	const all = wholeFloor(floor);
 	const top = heightOn(all);
-	const lines = await paintRoads(linesFile, byName, roadsOnly, objects, top, models, log);
+	const grain = await asphaltGrain(files, project, roads, lib, log);
+	const lines = await paintRoads(linesFile, byName, roadsOnly, objects, top, models, log, grain);
 	const rubber = objects?.rubber ?? [];
 	if (rubber.length) await layRubberMarks(rubber, roadsOnly, models[linesFile] as Kn5, models, log);
 	// (the objects, of the editor's catalogue)

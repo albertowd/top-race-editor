@@ -10,6 +10,7 @@ import { LiningPanel } from "./LiningPanel";
 import { NodeForm } from "./NodeForm";
 import { ObjectFinder, ObjectForm, ObjectsPanel } from "./ObjectsPanel";
 import { KerbsForm, LinesForm, PickRoad } from "./PaintForms";
+import { PlacePanel } from "./PlacePanel";
 import { RoadForm } from "./RoadForm";
 import { RoadList } from "./RoadList";
 import { SurfacePanel } from "./SurfacePanel";
@@ -256,6 +257,7 @@ function Overview() {
 	return (
 		<>
 			<p className="empty-state">Pick anything on the map to edit it here, or pick a category to work on one kind of thing at a time.</p>
+			<PlacePanel />
 			{/* (the categories here only with the sidebar hidden: it lists them itself) */}
 			{s.sidebar ? null : (
 				<ul className="list overview" aria-label="Categories">

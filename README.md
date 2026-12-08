@@ -65,7 +65,10 @@ before, and takes any track's folder.
   cameras, which has no key; `\` hides the sidebar for more map.
 - **The map** (middle): wheel to zoom at the cursor; drag empty map, or drag with the right or middle button, to pan.
   The bar at the bottom says where the cursor is, and on a road, how far along it you are.
-- **The inspector** (right): what you picked, and the category's own tools.
+- **The inspector** (right): what you picked, and the category's own tools. With nothing picked it shows where on Earth
+  the track is: its **latitude** and **longitude** (degrees; south and west are negative) and its **hours from UTC**
+  (without summer time, -3 for Brazil). The games put the sun, moon and stars in the sky from them. Left empty, they are
+  the track's geotag, and the hours the nearest to its longitude.
 
 ## Roads
 
@@ -226,11 +229,14 @@ measured, the ground once trees and roofs are filtered out, the ground with your
 
 **Ground** chooses the picture the games show on the ground: **The photo** (the satellite picture as it is) or
 **Generated from it**. Use the generated one when the photo may not be handed on, as with Google's pictures. The
-build reads the photo only to find what covers the ground where (grass, earth, paving) and the colour of each over
+build reads the photo only to find what covers the ground where (grass or bare earth) and the colour of each over
 every few metres. It then paints those shapes with textures of its own, so none of the photo's detail and none of its
-tree shadows end up in the games. Up close in Assetto Corsa the ground has a texture of its own on top: grass blades,
-sand with pebbles, or gravel, depending on what covers it. The editor keeps showing the photo, so you still edit over the real place. The
-generated picture is made once, and made again when the photo changes.
+tree shadows end up in the games. Paving is left to your roads and paved areas: what the photo shows paved elsewhere
+becomes bare earth. Where the ground is bare earth it is dry dirt on the higher ground and dark,
+wet mud in the hollows where rain would stand, and in patches. Up close, in both Assetto Corsa and BeamNG, the grass,
+dirt and mud have textures of real ground on top (free scans from Poly Haven and ambientCG). The
+editor keeps showing the photo, so you still edit over the real place. The generated picture is made once, and made
+again when the photo or the terrain changes.
 
 ## Saving
 

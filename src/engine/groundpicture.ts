@@ -1,8 +1,10 @@
 // The ground's picture made by the build, in place of the satellite photo (which the editor keeps, to draw over): the photo only read for what covers the
 // ground where (grass, earth, paving; a shadow or a dark canopy the cover round it), those simplified into plain shapes, and for each cover's colour over 8 or
-// so metres; each cover then painted in its colour there with a texture of its own made here (noise at several scales): none of the photo's detail in it. Kept
-// in the track's textures (GroundGenerated.jpg, or .png where no JPEG encoder is) with a material of the track's library like the photo's
-// (BackgroundGenerated); made again when the photo or this way of making it changes.
+// so metres; each cover then painted in its colour there with a texture of its own made here (noise at several scales): none of the photo's detail in it. The
+// earth is dry dirt where the ground is higher than round it and wet mud, darker, in its hollows (where rain would stand: the terrain's heights read for them,
+// where the track has a terrain) and in patches. Kept in the track's textures (GroundGenerated.jpg, or .png where no JPEG encoder is) with a material of the
+// track's library like the photo's (BackgroundGenerated); made again when the photo, the terrain or this way of making it changes. Up close each cover has a
+// detail of its own over it: scans of real ground (the editor's library's, scripts/ground-details.ts) for the grass, the dirt and the mud.
 
 import { readPicture } from "./dds";
 import { pngRgba } from "./pictures";
@@ -10,10 +12,22 @@ import { dumpPyJson, type PyJson, readPyJson } from "./pyjson";
 
 export type GroundSource = "photo" | "generated";
 export const GENERATED_MATERIAL = "BackgroundGenerated";
+
+/** How the generated ground (and the far land's) shines in AC: hardly at all, as grass and earth do (BeamNG's ground is wholly rough). The photo's
+ * material's (0.1, exponent 6) took the sun's light broadly over all of it, brighter than the grass's own colour from above: a sheen like metal's. */
+export const GROUND_SHEEN = { ksSpecular: 0.02, ksSpecularEXP: 10 };
+
+/** A ground's AC props with its shine the ground's (GROUND_SHEEN). */
+export function matteGround<T extends [unknown, unknown]>(props: T[]): T[] {
+	const sheen = GROUND_SHEEN as Record<string, number>;
+	const out = props.map(([n, v]) => [n, typeof n === "string" && n in sheen ? sheen[n] : v] as T);
+	for (const [n, v] of Object.entries(sheen)) if (!out.some(([k]) => k === n)) out.push([n, v] as T);
+	return out;
+}
 /** pixels the generated picture is a side */
 export const GROUND_SIZE = 4096;
 /** what the generator is: made again when it changes */
-const VERSION = 4;
+const VERSION = 12;
 
 /** the covers: grass (a canopy too), earth (dry ground, sand, dirt roads), paving (asphalt, concrete, roofs); unknown (a shadow) */
 export const GRASS = 0;
@@ -27,10 +41,21 @@ const COVERS = 3;
 /** Each cover's colour where the photo shows none of it (RGB 0..255), and how much its noise varies it at each scale (metres: 0.3, 1.2, 5). */
 const LOOK: { rgb: [number, number, number]; vary: [number, number, number] }[] = [
 	{ rgb: [96, 114, 80], vary: [0.1, 0.07, 0.06] },
-	{ rgb: [160, 140, 112], vary: [0.08, 0.06, 0.05] },
+	{ rgb: [160, 140, 112], vary: [0.06, 0.1, 0.1] },
 	{ rgb: [128, 122, 116], vary: [0.05, 0.03, 0.03] },
 	{ rgb: [52, 70, 50], vary: [0.14, 0.1, 0.08] },
 ];
+/** how much darker and browner the mud is than the earth's colour there (RGB) */
+const MUD_TONE: [number, number, number] = [0.74, 0.67, 0.62];
+/** the share of the earth that is mud, about: the wettest of it */
+const MUD_SHARE = 0.25;
+/** the earth's colour at its lightest (its luma), and its blue at most so much of its green: the photo's earth that is paving's edge (a concrete's cream, an
+ * asphalt's pink grey) made earth's */
+const EARTH_LIGHTEST = 170;
+const EARTH_BLUE = 0.9;
+/** how gradually the earth turns to mud (in standard deviations of how wet it is) */
+const MUD_EDGE = 0.35;
+
 /** pixels the majority of covers is taken over (either side) and the covers' borders are blended over */
 const SIMPLIFY = 3;
 const BLEND = 2;
@@ -61,21 +86,23 @@ function hash(i: number, j: number, k: number): number {
 	return (h >>> 0) / 4294967296;
 }
 
-/** Smooth value noise, -1..1, on a lattice cells pixels apart. */
-function noise(x: number, y: number, cell: number, k: number): number {
+/** Smooth gradient noise, about -1..1, on a lattice cells pixels apart: no lattice to be seen in it where it is cut at a level (value noise's squares and stars,
+ * the mud's edges once). */
+function gradientNoise(x: number, y: number, cell: number, k: number): number {
 	const u = x / cell;
 	const v = y / cell;
 	const i = Math.floor(u);
 	const j = Math.floor(v);
 	const fu = u - i;
 	const fv = v - j;
-	const su = fu * fu * (3 - 2 * fu);
-	const sv = fv * fv * (3 - 2 * fv);
-	const a = hash(i, j, k);
-	const b = hash(i + 1, j, k);
-	const c = hash(i, j + 1, k);
-	const d = hash(i + 1, j + 1, k);
-	return ((a * (1 - su) + b * su) * (1 - sv) + (c * (1 - su) + d * su) * sv) * 2 - 1;
+	const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+	const dot = (a: number, b: number) => {
+		const g = hash(i + a, j + b, k) * 2 * Math.PI;
+		return Math.cos(g) * (fu - a) + Math.sin(g) * (fv - b);
+	};
+	const su = fade(fu);
+	const sv = fade(fv);
+	return 1.4 * ((dot(0, 0) * (1 - su) + dot(1, 0) * su) * (1 - sv) + (dot(0, 1) * (1 - su) + dot(1, 1) * su) * sv);
 }
 
 /** A square picture's values (size a side) each the mean of those within radius of it either way (in place; at the picture's edges only what is in it). */
@@ -228,6 +255,7 @@ function coverTones(s: Float32Array, k: number, n: number, least: number): Float
 	for (let b = 0; b < n * n; b++)
 		if ((s[b * 4 + 3] as number) >= least) {
 			for (let ch = 0; ch < 3; ch++) t[b * 3 + ch] = (s[b * 4 + ch] as number) / (s[b * 4 + 3] as number);
+			if (k === EARTH) earthy(t, b * 3);
 			known[b] = 1;
 			any = true;
 		}
@@ -238,6 +266,18 @@ function coverTones(s: Float32Array, k: number, n: number, least: number): Float
 	// (the blocks without it their known neighbours' mean, ring after ring)
 	for (let left = true; left; ) left = spreadTones(t, known, n);
 	return t;
+}
+
+/** An earth's colour (at i of t) as earth's: its green no more than its red, its blue no more than EARTH_BLUE of its green, no lighter than
+ * EARTH_LIGHTEST. */
+export function earthy(t: Float32Array, i: number): void {
+	const r = t[i] as number;
+	const g = Math.min(t[i + 1] as number, r);
+	const b = Math.min(t[i + 2] as number, g * EARTH_BLUE);
+	const f = Math.min(1, EARTH_LIGHTEST / Math.max(1, 0.299 * r + 0.587 * g + 0.114 * b));
+	t[i] = r * f;
+	t[i + 1] = g * f;
+	t[i + 2] = b * f;
 }
 
 /** One ring of blocks without a tone given their known neighbours' mean (those known before the ring only); whether some are left with none known near. */
@@ -295,10 +335,11 @@ function toneAt(t: Float32Array, n: number, x: number, y: number, out: number[])
 }
 
 /** The ground's picture being painted: its size, the covers' tones, metres as pixels (px), each channel's colour summed (acc) and the shares summed (w), the
- * mask, the cover's share being painted and its tone at a pixel. */
+ * mask, the cover's share being painted and its tone at a pixel; how much of the earth is mud at each pixel (0..1). */
 interface Painting {
 	size: number;
 	tones: Tones;
+	mud: Float32Array | null;
 	px: (m: number) => number;
 	acc: Float32Array[];
 	w: Float32Array;
@@ -307,38 +348,52 @@ interface Painting {
 	tone: number[];
 }
 
-/** A cover painted by its share: its channel of the mask, and where it has a share its tone varied by noise at three scales, summed with the others'. */
+/** A cover painted by its share: its channel of the mask (the earth's mud its alpha), and where it has a share its tone varied by noise at three scales
+ * (the mud's darker), summed with the others'. */
 function paintCover(p: Painting, k: number): void {
-	const { size, tones, px, acc, w, mask, share, tone } = p;
+	const { size, tones, px, acc, w, mask, share, tone, mud } = p;
 	const L = LOOK[k] as (typeof LOOK)[number];
 	const t = tones.rgb[k] as Float32Array;
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
 			const i = y * size + x;
 			const s = share[i] as number;
-			if (k < COVERS) mask[i * 4 + k] = Math.round(s * 255);
+			const wet = k === EARTH && mud ? (mud[i] as number) : 0;
+			if (k < COVERS) mask[i * 4 + k] = Math.round(s * (1 - wet) * 255);
+			if (wet) mask[i * 4 + 3] = Math.round(s * wet * 255);
 			if (s <= 0.001) continue;
 			toneAt(t, tones.n, x, y, tone);
 			const shade =
-				s * (1 + L.vary[0] * noise(x, y, px(0.3), k * 8 + 1) + L.vary[1] * noise(x, y, px(1.2), k * 8 + 2) + L.vary[2] * noise(x, y, px(5), k * 8 + 3));
+				s *
+				(1 +
+					L.vary[0] * gradientNoise(x, y, px(0.3), k * 8 + 1) +
+					L.vary[1] * gradientNoise(x, y, px(1.2), k * 8 + 2) +
+					L.vary[2] * gradientNoise(x, y, px(5), k * 8 + 3));
 			for (let ch = 0; ch < 3; ch++) {
 				const a = acc[ch] as Float32Array;
-				a[i] = (a[i] as number) + shade * (tone[ch] as number);
+				a[i] = (a[i] as number) + shade * (tone[ch] as number) * (1 - wet * (1 - MUD_TONE[ch]));
 			}
 			w[i] = (w[i] as number) + s;
 		}
 }
 
 /** The ground's picture painted from its covers (size pixels a side, metres a pixel) in their tones: each cover's share of each pixel blurred over BLEND pixels
- * (soft borders), its colour there varied by noise at three scales; RGBA. */
-export function paintCovers(c: Uint8Array, tones: Tones, size: number, metres: number): { picture: Uint8Array; mask: Uint8Array } {
+ * (soft borders), its colour there varied by noise at three scales; RGBA. mud: how much of the earth is mud at each pixel (none: all dry). */
+export function paintCovers(
+	c: Uint8Array,
+	tones: Tones,
+	size: number,
+	metres: number,
+	mud: Float32Array | null = null,
+): { picture: Uint8Array; mask: Uint8Array } {
 	const p: Painting = {
 		size,
 		tones,
+		mud,
 		px: (m: number) => Math.max(1, m / metres),
 		acc: [new Float32Array(size * size), new Float32Array(size * size), new Float32Array(size * size)],
 		w: new Float32Array(size * size),
-		// (each cover's share, a channel of the mask: red grass, green earth, blue paving)
+		// (each cover's share, a channel of the mask: red grass, green earth (dry), blue paving, alpha the earth's mud)
 		mask: new Uint8Array(size * size * 4),
 		share: new Float32Array(size * size),
 		tone: [0, 0, 0],
@@ -353,113 +408,86 @@ export function paintCovers(c: Uint8Array, tones: Tones, size: number, metres: n
 		const d = (w[i] as number) || 1;
 		for (let ch = 0; ch < 3; ch++) out[i * 4 + ch] = Math.max(0, Math.min(255, Math.round(((acc[ch] as Float32Array)[i] as number) / d)));
 		out[i * 4 + 3] = 255;
-		mask[i * 4 + 3] = 0;
 	}
 	return { picture: out, mask };
 }
 
-/** The details laid over each cover up close (the ground's material's, tiled DETAIL_METRES a side): grass, sand (earth), gravel (paving). */
-export const DETAILS = ["grass", "sand", "gravel"] as const;
-export type Detail = (typeof DETAILS)[number];
-export const DETAIL_METRES: Record<Detail, number> = { grass: 1.5, sand: 2, gravel: 2 };
-/** pixels a detail's picture is a side */
-export const DETAIL_SIZE = 1024;
+/** The scans of real ground the covers take their detail from up close, in the editor's library (scripts/ground-details.ts): the grass's, the dry earth's
+ * (dirt) and the wet's (mud). Each its colour (grey round 128) and, for BeamNG's terrain, its normals, roughness, occlusion and heights. */
+export const GROUND_SCANS = ["grass", "dirt", "mud"] as const;
+export type GroundScan = (typeof GROUND_SCANS)[number];
+/** metres each scan is a side, as its ground was */
+export const SCAN_METRES: Record<GroundScan, number> = { grass: 1.4, dirt: 1.5, mud: 2.25 };
+/** A scan's picture in the library's textures: its detail (its colour), or one of its maps (normals, roughness, occlusion, heights). */
+export const scanFile = (kind: GroundScan, map?: "nm" | "r" | "ao" | "h") => `Ground${kind[0]?.toUpperCase()}${kind.slice(1)}${map ? `_${map}` : ""}.png`;
 
-/** Tiling value noise, -1..1, cells a side of a picture size pixels a side (wrapping round). */
-function tiled(x: number, y: number, cells: number, size: number, k: number): number {
-	const c = size / cells;
-	const u = x / c;
-	const v = y / c;
-	const i = Math.floor(u);
-	const j = Math.floor(v);
-	const fu = u - i;
-	const fv = v - j;
-	const su = fu * fu * (3 - 2 * fu);
-	const sv = fv * fv * (3 - 2 * fv);
-	const w = (a: number) => ((a % cells) + cells) % cells;
-	const h = (a: number, b: number) => hash(w(a), w(b), k);
-	return ((h(i, j) * (1 - su) + h(i + 1, j) * su) * (1 - sv) + (h(i, j + 1) * (1 - su) + h(i + 1, j + 1) * su) * sv) * 2 - 1;
+/** pixels a side of the grid the terrain's heights are read on for its hollows (over the ground's picture) */
+const WET_GRID = 256;
+/** metres round a point its height is compared with (its hollow: how much lower it is than round it), near and further */
+const WET_ROUND: [number, number] = [15, 50];
+/** metres the heights are smoothed over first: a hollow is wider than the ground's bumps */
+const WET_SMOOTH = 6;
+
+/** A grid's values (n a side) smoothed round over radius cells (in place): three box blurs, near a Gaussian (one leaves squares). */
+function smoothed(v: Float32Array, n: number, radius: number): void {
+	const r = Math.max(1, Math.round(radius / Math.sqrt(3)));
+	for (let pass = 0; pass < 3; pass++) boxBlur(v, n, r);
 }
 
-/** Tiling noise over octaves from cells a side (each twice as many cells, 0.55 as strong), a picture size pixels a side. */
-function fbm(x: number, y: number, k: number, from: number, octaves: number, size: number): number {
-	let s = 0;
-	let a = 0.5;
-	let cells = from;
-	for (let o = 0; o < octaves; o++) {
-		s += a * tiled(x, y, cells, size, k + o);
-		a *= 0.55;
-		cells *= 2;
+/** How wet the earth is at each pixel of the ground's picture (size a side, span metres over it, its middle at 0, 0), 0..1: the mud's share of the earth. The
+ * wettest MUD_SHARE of it, about: the hollows (how much lower each point is than the ground round it, near and further: where rain would stand, by the
+ * terrain's heights where it has them) and patches (noise at 3 and 10 metres). height: the ground's height at x, z (null: patches only). */
+export function wetness(height: ((x: number, z: number) => number) | null, size: number, span: number): Float32Array {
+	const n = WET_GRID;
+	const cell = span / n;
+	const hollow = new Float32Array(n * n);
+	if (height) {
+		// (the picture's u, v at its pixels' middles; x, z = (0.5 - u, 0.5 - v) * span, as the ground is laid with it)
+		const h = new Float32Array(n * n);
+		for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = height((0.5 - (i + 0.5) / n) * span, (0.5 - (j + 0.5) / n) * span);
+		// (off the terrain: its mean height, neither a hollow nor a rise)
+		const known = h.filter(Number.isFinite);
+		const level = known.reduce((a, b) => a + b, 0) / Math.max(1, known.length);
+		for (let k = 0; k < n * n; k++) if (!Number.isFinite(h[k] as number)) h[k] = level;
+		smoothed(h, n, WET_SMOOTH / cell);
+		for (const [r, weight] of [
+			[WET_ROUND[0], 1],
+			[WET_ROUND[1], 0.5],
+		] as const) {
+			const round = h.slice();
+			smoothed(round, n, r / cell);
+			for (let k = 0; k < n * n; k++) hollow[k] = (hollow[k] as number) + weight * ((round[k] as number) - (h[k] as number));
+		}
 	}
-	return s;
-}
-
-/** A detail's grain about 0 (size pixels a side): grass, clumps; sand, fine grains and faint ripples; gravel, coarser grains. */
-function grainOf(kind: Detail, size: number): Float32Array {
-	const v = new Float32Array(size * size);
+	// (in standard deviations: the hollows' heights whatever the ground's)
+	let [sum, sq] = [0, 0];
+	for (const v of hollow) {
+		sum += v;
+		sq += v * v;
+	}
+	const mean = sum / hollow.length;
+	const sd = Math.sqrt(Math.max(0, sq / hollow.length - mean * mean));
+	const px = (m: number) => Math.max(1, m / (span / size));
+	const score = new Float32Array(size * size);
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
-			const i = y * size + x;
-			const fine = hash(x, y, kind.length) * 2 - 1;
-			if (kind === "grass") v[i] = 0.16 * fbm(x, y, 3, 8, 4, size) + 0.1 * fine;
-			else if (kind === "sand")
-				v[i] = 0.12 * fbm(x, y, 13, 16, 5, size) + 0.16 * fine + 0.05 * Math.sin((y / size) * Math.PI * 2 * 9 + 3 * tiled(x, y, 4, size, 17));
-			else v[i] = 0.1 * fbm(x, y, 23, 32, 3, size) + 0.08 * fine;
+			const u = Math.min(Math.max(((x + 0.5) / size) * n - 0.5, 0), n - 1);
+			const v = Math.min(Math.max(((y + 0.5) / size) * n - 0.5, 0), n - 1);
+			const [i, j] = [Math.floor(u), Math.floor(v)];
+			const [i1, j1] = [Math.min(i + 1, n - 1), Math.min(j + 1, n - 1)];
+			const [fu, fv] = [u - i, v - j];
+			const at = (a: number, b: number) => hollow[b * n + a] as number;
+			const low = (at(i, j) * (1 - fu) + at(i1, j) * fu) * (1 - fv) + (at(i, j1) * (1 - fu) + at(i1, j1) * fu) * fv;
+			const patches = 0.8 * gradientNoise(x, y, px(10), 41) + 0.2 * gradientNoise(x, y, px(3), 42);
+			score[y * size + x] = (sd > 1e-6 ? (low - mean) / sd : 0) + patches;
 		}
-	return v;
-}
-
-/** a detail's blades or stones, for each pixel of its side */
-const SPECKS: Record<Detail, number> = { grass: 40, sand: 3, gravel: 12 };
-
-/** The nth blade's or stone's draw of k, 0..1. */
-const rnd = (n: number, k: number) => hash(n, k, 977);
-
-/** A picture's pixel (size a side, wrapping round). */
-const wrapped = (x: number, y: number, size: number) => (((y % size) + size) % size) * size + (((x % size) + size) % size);
-
-/** The nth blade of grass at (cx, cy): a short streak, darker or lighter. */
-function blade(v: Float32Array, size: number, n: number, cx: number, cy: number): void {
-	const a = rnd(n, 3) * Math.PI;
-	const len = 4 + rnd(n, 4) * 10;
-	const d = (rnd(n, 5) - 0.45) * 0.5;
-	for (let t = 0; t < len; t++) {
-		const i = wrapped(Math.round(cx + Math.cos(a) * t), Math.round(cy + Math.sin(a) * t), size);
-		v[i] = (v[i] as number) * 0.4 + d;
-	}
-}
-
-/** The nth stone at (cx, cy), sand's or gravel's: a round speck, lit from the top left, a shadow at its bottom right edge. */
-function stone(v: Float32Array, size: number, sand: boolean, n: number, cx: number, cy: number): void {
-	const r = sand ? 1 + rnd(n, 3) * 2.5 : 2 + rnd(n, 3) * 5;
-	const d = (rnd(n, 4) - 0.5) * (sand ? 0.5 : 0.4);
-	for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++)
-		for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
-			const q = Math.hypot(dx, dy) / r;
-			if (q > 1) continue;
-			const i = wrapped(Math.round(cx + dx), Math.round(cy + dy), size);
-			const light = q > 0.7 && dx + dy > 0 ? -0.18 : (-(dx + dy) / (2 * r)) * 0.1;
-			v[i] = d + light;
-		}
-}
-
-/** A detail's picture (RGBA, tiling): grey round the middle (128: the ground's picture's own colour where the material doubles it), its grain lighter and
- * darker about it, so far off (its mipmaps) the ground is its picture's colour. Grass: blades, short streaks every way, and clumps; sand: fine grains, pebbles,
- * faint ripples; gravel: stones. */
-export function detailPicture(kind: Detail, size = DETAIL_SIZE): Uint8Array {
-	const v = grainOf(kind, size);
-	// (grass: blades, a short streak each; sand and gravel: stones, a round speck each, a lit and a shaded side)
-	const count = size * SPECKS[kind];
-	for (let n = 0; n < count; n++) {
-		const cx = rnd(n, 1) * size;
-		const cy = rnd(n, 2) * size;
-		if (kind === "grass") blade(v, size, n, cx, cy);
-		else stone(v, size, kind === "sand", n, cx, cy);
-	}
-	const out = new Uint8Array(size * size * 4);
-	for (let i = 0; i < size * size; i++) {
-		const g = Math.max(0, Math.min(255, Math.round(128 * (1 + (v[i] as number)))));
-		out.set([g, g, g, 255], i * 4);
+	// (the wettest MUD_SHARE: from the score's quantile, its edge MUD_EDGE wide)
+	const sorted = Float32Array.from(score.filter((_, k) => k % 7 === 0)).sort();
+	const from = sorted[Math.floor(sorted.length * (1 - MUD_SHARE))] ?? 0;
+	const out = new Float32Array(size * size);
+	for (let k = 0; k < out.length; k++) {
+		const t = Math.min(Math.max(((score[k] as number) - from) / MUD_EDGE + 0.5, 0), 1);
+		out[k] = t * t * (3 - 2 * t);
 	}
 	return out;
 }
@@ -483,10 +511,23 @@ async function digestOf(b: Uint8Array): Promise<string> {
 	return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-/** the generated ground's mask and its details' pictures, beside it */
+/** the generated ground's mask, beside it (the scans are the editor's library's) */
 const MASK_FILE = "GroundGeneratedMask.png";
-const detailFile = (d: Detail) => `GroundDetail${d[0]?.toUpperCase()}${d.slice(1)}.png`;
-type AcTarget = { shader?: string; props?: [PyJson, PyJson][]; textures?: [string, number, string][] };
+/** A picture as AC's material names it: X.dds for the track's X.png, so the build makes it a DDS, its mips made (as the library's materials have theirs):
+ * a detail tiled every metre or two, drawn as the PNG is with no mips, is noise a few metres off. */
+const acDdsName = (png: string) => png.replace(/\.png$/i, ".dds");
+/** what the generator made before (the paving's gravel, the grass's and the sand's in code): none now */
+const MADE_BEFORE = ["GroundDetailGrass.png", "GroundDetailSand.png", "GroundDetailGravel.png"];
+type AcTarget = { shader?: string; props?: [PyJson, PyJson][]; textures?: [string, number, string][]; rest?: Record<string, string> };
+
+/** A kn5 prop's values past its first (its float2, float3 and float4, 36 bytes) as the library keeps them (hex), its float2 (x, y), the others none. */
+function float2Rest(x: number, y: number): string {
+	const b = new Uint8Array(36);
+	const v = new DataView(b.buffer);
+	v.setFloat32(0, x, true);
+	v.setFloat32(4, y, true);
+	return [...b].map((n) => n.toString(16).padStart(2, "0")).join("");
+}
 
 interface Files {
 	read(p: string): Promise<Uint8Array>;
@@ -494,8 +535,15 @@ interface Files {
 	write(p: string, b: Uint8Array): Promise<void>;
 }
 
-/** The generated ground ready in the track (its picture in source/textures, its material in the library, made again where the photo or the generator changed):
- * the material's name. photo: the satellite picture's path; material: the library's material of it (its look copied); span: metres the photo covers. */
+/** The ground's heights, for its hollows: its height at x, z (the track's), and a key that changes when they do. */
+export interface GroundHeights {
+	height: (x: number, z: number) => number;
+	key: string;
+}
+
+/** The generated ground ready in the track (its picture in source/textures, its material in the library, made again where the photo, the terrain or the
+ * generator changed): the material's name. photo: the satellite picture's path; material: the library's material of it (its look copied); span: metres the
+ * photo covers; heights: the terrain's, for where its earth is wet (none: the mud in patches only). */
 export async function generatedGround(
 	files: Files,
 	project: string,
@@ -503,12 +551,13 @@ export async function generatedGround(
 	material: string,
 	span: number,
 	log: (line: string) => void = () => {},
+	heights: GroundHeights | null = null,
 ): Promise<string> {
 	const dir = `${project}/source/textures`;
 	const meta = `${dir}/GroundGenerated.json`;
 	const lib = `${project}/source/materials.json`;
 	const bytes = await files.read(photo);
-	const made = { version: VERSION, photo: await digestOf(bytes), size: GROUND_SIZE };
+	const made = { version: VERSION, photo: await digestOf(bytes), size: GROUND_SIZE, terrain: heights?.key ?? null };
 	const doc = readPyJson(new TextDecoder().decode(await files.read(lib))) as {
 		materials: Record<string, PyJson>;
 		textures?: Record<string, PyJson>;
@@ -518,11 +567,27 @@ export async function generatedGround(
 		was?.version === made.version &&
 		was.photo === made.photo &&
 		was.size === made.size &&
+		(was.terrain ?? null) === made.terrain &&
 		was.file &&
 		(await files.exists(`${dir}/${was.file}`)) &&
 		(await files.exists(`${dir}/${MASK_FILE}`)) &&
 		doc.materials[GENERATED_MATERIAL];
-	if (fresh) return GENERATED_MATERIAL;
+	if (fresh) {
+		// (a picture made before: its material's shine the ground's, if it had the photo's)
+		const ac = (doc.materials[GENERATED_MATERIAL] as { targets?: { ac?: AcTarget } }).targets?.ac;
+		if (ac?.props) {
+			const before = dumpPyJson(doc as unknown as PyJson, 1);
+			ac.props = matteGround(ac.props);
+			const after = dumpPyJson(doc as unknown as PyJson, 1);
+			if (after !== before)
+				await files.write(
+					lib,
+					new TextEncoder().encode(`${after}
+`),
+				);
+		}
+		return GENERATED_MATERIAL;
+	}
 	const t0 = performance.now();
 	const pic = await readPicture(bytes);
 	if (pic.width !== pic.height) throw new Error(`the satellite picture is not square (${pic.width} x ${pic.height})`);
@@ -536,14 +601,19 @@ export async function generatedGround(
 				})();
 	const size = Math.min(GROUND_SIZE, pic.width);
 	const small = shrunk(rgba, pic.width, size);
-	const { picture, mask } = paintCovers(coversOf(small, size), tonesOf(small, size), size, span / size);
+	// (the ground's covers grass and earth only: what is paved round a track (its roads, its paved areas) is laid over the ground, so what the photo shows paved
+	// elsewhere is bare earth (its tones the earth's round it))
+	const covers = coversOf(small, size);
+	for (let i = 0; i < covers.length; i++) if (covers[i] === PAVED) covers[i] = EARTH;
+	const { picture, mask } = paintCovers(covers, tonesOf(small, size), size, span / size, wetness(heights?.height ?? null, size, span));
 	const { bytes: out, ext } = await encoded(picture, size);
 	const file = `GroundGenerated.${ext}`;
 	await files.write(`${dir}/${file}`, out);
 	await files.write(`${dir}/${MASK_FILE}`, await pngRgba(mask, size, size));
-	for (const d of DETAILS) await files.write(`${dir}/${detailFile(d)}`, await pngRgba(detailPicture(d), DETAIL_SIZE, DETAIL_SIZE));
 	// (its material: the photo's, its picture this one; in AC its covers' details over it up close (ksMultilayer: the picture times the details its mask mixes,
-	// doubled), each tiled its own metres)
+	// doubled), each tiled its own metres: the grass's, the dirt's and the mud's; the mask's blue (paving: none) the dirt's. ksMultilayer lays its details by
+	// the world's x and z, not the mesh's UV: each mult is how many a metre (they were the photo's span over each's metres: a tile a millimetre or so,
+	// averaged by the mipmaps to grey, the ground a blur up close). Its multA is a float2 (x and z each), the prop's second value.)
 	// (copied as the library has it: its numbers with their text, as numbers again when written)
 	const base = readPyJson(dumpPyJson(doc.materials[material] ?? {})) as Record<string, unknown>;
 	base.colour = file;
@@ -552,23 +622,36 @@ export async function generatedGround(
 		const keep = (ac.props ?? []).filter(
 			([n]) => typeof n === "string" && ["ksAmbient", "ksDiffuse", "ksSpecular", "ksSpecularEXP", "ksEmissive", "ksAlphaRef"].includes(n),
 		);
-		const tile = (d: Detail) => span / DETAIL_METRES[d];
+		const tile = (d: GroundScan) => 1 / SCAN_METRES[d];
 		ac.shader = "ksMultilayer";
-		ac.props = [...keep, ["multR", tile("grass")], ["multG", tile("sand")], ["multB", tile("gravel")], ["multA", tile("gravel")], ["magicMult", 2], ["boh", 0]];
+		ac.props = [
+			...matteGround(keep),
+			["multR", tile("grass")],
+			["multG", tile("dirt")],
+			["multB", tile("dirt")],
+			["multA", tile("mud")],
+			["magicMult", 2],
+			["boh", 0],
+		];
 		ac.textures = [
 			["txDiffuse", 0, file],
-			["txMask", 1, MASK_FILE],
-			["txDetailR", 2, detailFile("grass")],
-			["txDetailG", 3, detailFile("sand")],
-			["txDetailB", 4, detailFile("gravel")],
-			["txDetailA", 5, detailFile("gravel")],
+			["txMask", 1, acDdsName(MASK_FILE)],
+			["txDetailR", 2, acDdsName(scanFile("grass"))],
+			["txDetailG", 3, acDdsName(scanFile("dirt"))],
+			["txDetailB", 4, acDdsName(scanFile("dirt"))],
+			["txDetailA", 5, acDdsName(scanFile("mud"))],
 		];
+		ac.rest = { ...(ac.rest ?? {}), multA: float2Rest(tile("mud"), tile("mud")) };
 	}
 	doc.materials[GENERATED_MATERIAL] = base as PyJson;
 	const photoName = photo.split("/").pop() ?? "";
 	if (doc.textures) {
 		doc.textures[file] = doc.textures[photoName] ?? ({ ac: "DXT1", normal: false } as PyJson);
-		for (const f of [MASK_FILE, ...DETAILS.map(detailFile)]) doc.textures[f] = { ac: "DXT1", normal: false } as PyJson;
+		// (the mask's alpha its mud: DXT5 keeps it)
+		doc.textures[MASK_FILE] = { ac: "DXT5", normal: false } as PyJson;
+		for (const f of GROUND_SCANS.map((d) => scanFile(d))) doc.textures[f] = { ac: "DXT1", normal: false } as PyJson;
+
+		for (const f of MADE_BEFORE) delete doc.textures[f];
 	}
 	await files.write(lib, new TextEncoder().encode(`${dumpPyJson(doc as unknown as PyJson, 1)}\n`));
 	await files.write(meta, new TextEncoder().encode(JSON.stringify({ ...made, file })));

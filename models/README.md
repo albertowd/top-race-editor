@@ -75,6 +75,15 @@ The trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `np
 [scripts/trees.ts](../scripts/trees.ts), with their leaves' and bark's pictures in the editor's library, from Poly Haven's
 scans (CC0) fetched once into `build/polyhaven`.
 
+The generated ground's details up close (`GroundGrass`, `GroundDirt`, `GroundMud` and their `_nm`, `_r`, `_ao`, `_h`
+for BeamNG's terrain, in the library's textures) are made by `npm run model:ground-details`,
+[scripts/ground-details.ts](../scripts/ground-details.ts), from scans of real ground (CC0), fetched once into
+`build/ambientcg` and `build/polyhaven` ([scripts/scans.ts](../scripts/scans.ts)): ambientCG's
+[Grass004](https://ambientcg.com/view?id=Grass004), Poly Haven's
+[Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) (Rob Tuytel) and
+[Muddy Tracks](https://polyhaven.com/a/muddy_tracks) (Amal Kumar). The rumbles' grain (`KerbGrain`) is made by the same
+script from Poly Haven's [Concrete Floor Painted](https://polyhaven.com/a/concrete_floor_painted) (Rob Tuytel).
+
 A model bent along a curve is longer (x) than it is deep (z), so the build turns it along the curve; its front is on the right going along.
 Its `footing` `front` has it level across, on the ground at its front (a grandstand cut into a bank); none: each of its points on the ground under it.
 

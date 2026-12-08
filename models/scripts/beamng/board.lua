@@ -12,6 +12,10 @@
 -- Each character on the board is a shape of its own, swapped as the text changes, as
 -- BeamNG's drag strip boards do; the lamps glow by their instance colour, as its traffic
 -- signals do. Where everything stands comes from the level's board.json.
+--
+-- And the sky, from its sky: the track's clock's hours from UTC (BeamNG keeps no level's own), and the track's lights lit
+-- as the sun goes down as in Assetto Corsa: coming on from the sun's height `from` and all on at `full`, in between as
+-- bright as the sun is down (BeamNG's own night lights them all at once, at sunset).
 
 local M = {}
 
@@ -33,6 +37,10 @@ local queue, queued = {}, {}
 local active               -- the race running: {race, gantry, layout, laps}
 local countdown            -- {gantry, time} through a race's countdown
 local oldTrigger
+local skySet               -- the sky's time zone set from the config: put back on leaving
+local night                -- the track's lights as the sun goes down: {from, full, lights (each its id and intensity), k, wait}
+local NIGHT_EVERY = .25    -- seconds between looks at the sun
+local NIGHT_STEPS = 50     -- how finely the lights fade: set only as they change by a step
 
 local function ours()
   return getCurrentLevelIdentifier and getCurrentLevelIdentifier() == LEVEL
@@ -262,6 +270,9 @@ local function teardown()
     pcall(function() group:deleteAllObjects() end)
     pcall(function() group:delete() end)
   end
+  if skySet and core_celestial then core_celestial.setTimezone(nil, 'auto') end
+  skySet = nil
+  night = nil
   group, gantries, config, active, countdown = nil, nil, nil, nil, nil
   queue, queued = {}, {}
 end
@@ -269,6 +280,20 @@ end
 local function setup()
   teardown()
   config = jsonReadFile(CONFIG)
+  -- the track's own hours from UTC, without summer time: BeamNG keeps no level's TimeOfDay utcOffset, and guesses the
+  -- zone from the place (south of 30 degrees, Australia's summer time: an hour off in Brazil's summer)
+  if config and config.sky and config.sky.utcOffset and core_celestial then
+    core_celestial.setTimezone(config.sky.utcOffset, 'none')
+    skySet = true
+  end
+  local n = config and config.sky and config.sky.night
+  if n and n.lights then
+    night = {from = n.from, full = n.full, lights = {}, wait = 0}
+    for _, name in ipairs(n.lights) do
+      local light = scenetree.findObject(name)
+      if light then table.insert(night.lights, {id = light:getId(), intensity = tonumber(light.intensity) or 0}) end
+    end
+  end
   if not config or not config.gantries then
     log('W', logTag, 'no ' .. CONFIG)
     return
@@ -288,7 +313,36 @@ local function setup()
   log('I', logTag, string.format('%d gantries', #gantries))
 end
 
+-- the sun's height, degrees (the sky's, as core/celestial.lua sets it)
+local function sunHeight()
+  local names = scenetree.findClassObjects('ScatterSky')
+  local sky = names and names[1] and scenetree.findObject(names[1])
+  return sky and tonumber(sky.elevation)
+end
+
+local function lightUp(dt)
+  if not night then return end
+  night.wait = night.wait - (dt or 0)
+  if night.wait > 0 then return end
+  night.wait = NIGHT_EVERY
+  local height = sunHeight()
+  if not height then return end
+  local k = (night.from - height) / math.max(night.from - night.full, 1e-3)
+  k = math.floor(math.min(1, math.max(0, k)) * NIGHT_STEPS + .5) / NIGHT_STEPS
+  if k == night.k then return end
+  night.k = k
+  for _, l in ipairs(night.lights) do
+    local light = scenetree.findObjectById(l.id)
+    if light then
+      light.intensity = l.intensity * k
+      if light.postApply then light:postApply() end
+      light:setLightEnabled(k > 0)
+    end
+  end
+end
+
 local function onUpdate(dtReal, dtSim)
+  lightUp(dtReal)
   if not gantries then return end
   if countdown then
     countdown.time = countdown.time + (dtReal or 0)

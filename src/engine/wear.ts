@@ -7,8 +7,14 @@ import type { Wear } from "../domain/types";
 import type { Kn5, Kn5Material } from "./kn5tree";
 import { pngRgba } from "./pictures";
 
-/** pixels a side of the paint's picture: a metre square of it (its meshes mapped a metre a picture) */
-export const WEAR_PICTURE = 512;
+/** pixels a side of the paint's picture: a metre square of it (its meshes mapped a metre a picture), about the asphalt scan's own millimetre a pixel */
+export const WEAR_PICTURE = 1024;
+/** metres a side the paint's picture covers (the paint mapped flat, one picture this many metres), and its pixels a side: a millimetre a pixel, as the
+ * asphalt's scan. At a metre its pits and patches came back every metre, in rows across a wide strip of paint. */
+export const PAINT_METRES = 4;
+export const PAINT_PICTURE = 4096;
+/** pixels (of WEAR_PICTURE) round a pixel of the asphalt the grain is measured against: what is wider (its light, its stains) is not the grain */
+const GRAIN_ROUND = 48;
 /** metres the rubber lies over the floor: over the paint (LINE_LIFT) */
 export const RUBBER_LIFT = 0.009;
 
@@ -21,8 +27,9 @@ export const PAINT_WORN = {
 	// (a number on a white square: about the road's own grey)
 	black: { material: "PaintBlack", picture: "PaintBlack_worn.png", rgb: [58, 56, 54] },
 } as const;
-/** Whether a picture is the paint's (one of PAINT_WORN's). */
-export const isPaintPicture = (name: string): boolean => Object.values(PAINT_WORN).some((p) => p.picture.toLowerCase() === name.toLowerCase());
+/** Whether a picture is the paint's (one of PAINT_WORN's; AC's build makes it a DDS of its name). */
+export const isPaintPicture = (name: string): boolean =>
+	Object.values(PAINT_WORN).some((p) => p.picture.toLowerCase().replace(/\.png$/, "") === name.toLowerCase().replace(/\.(png|dds)$/, ""));
 /** the asphalt's grey the paint is dirtied toward (and that shows through it) */
 export const ASPHALT_GREY = 92;
 /** the rubber's colour: a tyre's dark grey, not black (near black, a layer shows only the sun's sheen on it, yellow at low sun, where the road under it shows
@@ -91,37 +98,118 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 // ---- the pictures ----------------------------------------------------------------------------------------------------
 
-/** The paint's picture (a metre square of it, repeating), of a colour and a wear: its colour never bright, shaded by the asphalt's grain under it, the grain
- * showing through where the paint does not cover it, worn off in patches and dirtied, the more the more it is used. RGBA, row after row. */
-export function paintPicture(colour: keyof typeof PAINT_WORN, wear: Wear, size = WEAR_PICTURE): Uint8Array {
+/** The paint's picture (metres square of it, repeating), of a colour and a wear: its colour never bright, shaded by the asphalt's grain under it, the grain
+ * showing through where the paint does not cover it, worn off in patches and dirtied, the more the more it is used. RGBA, row after row. grain: the asphalt's
+ * (paintGrain's, size a side, as many metres), else noise like it. Its noises are so many a metre, whatever the metres. */
+export function paintPicture(
+	colour: keyof typeof PAINT_WORN,
+	wear: Wear,
+	size = PAINT_PICTURE,
+	grain: Float32Array | null = null,
+	metres = PAINT_METRES,
+): Uint8Array {
 	const w = PAINT_WEAR[wear];
 	const [r0, g0, b0] = PAINT_WORN[colour].rgb;
-	const coarse = lattice(64, colour === "white" ? 11 : 12);
-	const fine = lattice(128, colour === "white" ? 21 : 22);
-	const mid = lattice(16, 31);
-	const big = lattice(4, 41);
+	const coarse = lattice(64 * metres, colour === "white" ? 11 : 12);
+	const fine = lattice(128 * metres, colour === "white" ? 21 : 22);
+	const mid = lattice(16 * metres, 31);
+	const big = lattice(4 * metres, 41);
 	const out = new Uint8Array(size * size * 4);
 	// (the grain's level a share of the picture lies under: its pits)
-	const pits = 0.32 + w.grain * 0.6;
+	// (of the asphalt's own grain, its gaps between the stones only: the paint over the stones' tops)
+	const pits = grain ? 0.06 + w.grain * 0.6 : 0.32 + w.grain * 0.6;
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
 			const u = x / size;
 			const v = y / size;
 			// (the stones: clumps of a centimetre or two, rough at their edges)
-			const grain = 0.6 * noiseAt(coarse, 64, u, v) + 0.4 * noiseAt(fine, 128, u, v);
-			const m = noiseAt(mid, 16, u, v);
-			const p = 0.6 * noiseAt(big, 4, u, v) + 0.4 * m;
+			const g = grain ? (grain[y * size + x] as number) : 0.6 * noiseAt(coarse, 64 * metres, u, v) + 0.4 * noiseAt(fine, 128 * metres, u, v);
+			const m = noiseAt(mid, 16 * metres, u, v);
+			const p = 0.6 * noiseAt(big, 4 * metres, u, v) + 0.4 * m;
 			// (shaded by the stones under it; dirtier where the mid noise is low)
-			const shade = 0.9 + 0.16 * (grain - 0.5);
+			const shade = 0.9 + (grain ? 0.3 : 0.16) * (g - 0.5);
 			const dirt = w.dirt * (0.6 + 0.8 * (0.5 - m));
 			const mix = (c: number) => Math.round(Math.min(255, Math.max(0, (c * (1 - dirt) + ASPHALT_GREY * dirt) * shade)));
 			let a = w.alpha;
 			// (the grain's pits: the asphalt there; worn patches: the paint thin there)
-			a *= 0.25 + 0.75 * smoothstep(pits - 0.08, pits + 0.04, grain);
+			a *= 0.25 + 0.75 * smoothstep(pits - 0.08, pits + 0.04, g);
 			if (w.patches > 0) a *= 1 - 0.85 * smoothstep(1 - w.patches - 0.1, 1 - w.patches + 0.1, 1 - p);
 			out.set([mix(r0), mix(g0), mix(b0), Math.round(255 * Math.min(1, Math.max(0, a)))], (y * size + x) * 4);
 		}
 	return out;
+}
+
+/** The asphalt's grain the paint lies on, as the paint's picture takes it (size a side, span metres of it, repeating): span metres of the asphalt's picture
+ * (RGB or RGBA, w by h, metres a side; repeating, as the road lays it), its light against that round it, made to repeat (blended into itself moved half its
+ * span, at the edges) and evened (each pixel its rank among them, 0 to 1: the paint's pits are so much of it as its wear says). Its stones the road's,
+ * beside it. */
+export function paintGrain(px: Uint8Array, w: number, h: number, channels: number, metres: number, size = PAINT_PICTURE, span = PAINT_METRES): Float32Array {
+	const perM = w / metres;
+	const light = new Float32Array(size * size);
+	const at = (a: number, b: number) => {
+		const k = ((b % h) * w + (a % w)) * channels;
+		return ((px[k] as number) + (px[k + 1] as number) + (px[k + 2] as number)) / 3;
+	};
+	for (let y = 0; y < size; y++)
+		for (let x = 0; x < size; x++) {
+			// (bilinear: the scan's span metres stretched over size pixels, round its edges as it repeats)
+			const sx = (x / size) * span * perM;
+			const sy = (y / size) * span * perM;
+			const i = Math.floor(sx);
+			const j = Math.floor(sy);
+			const fx = sx - i;
+			const fy = sy - j;
+			light[y * size + x] = (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy;
+		}
+	// (against its light round it: the grain, not the scan's light and stains; GRAIN_ROUND's pixels are of WEAR_PICTURE a metre)
+	const round = boxed(light, size, Math.max(1, Math.round((GRAIN_ROUND * size) / (span * WEAR_PICTURE))));
+	const rel = light.map((v, k) => v - (round[k] as number));
+	// (repeating: at the edges the same moved half its span, whose middle is there)
+	const half = size / 2;
+	const tiled = new Float32Array(size * size);
+	for (let y = 0; y < size; y++)
+		for (let x = 0; x < size; x++) {
+			const e = Math.sin((Math.PI * (x + 0.5)) / size) * Math.sin((Math.PI * (y + 0.5)) / size);
+			const moved = rel[((y + half) % size) * size + ((x + half) % size)] as number;
+			tiled[y * size + x] = e * (rel[y * size + x] as number) + (1 - e) * moved;
+		}
+	// (evened: each its rank, counted in BINS steps between the least and the most: sorting 16 million took too long)
+	const BINS = 65536;
+	let lo = Infinity;
+	let hi = -Infinity;
+	for (const v of tiled) {
+		if (v < lo) lo = v;
+		if (v > hi) hi = v;
+	}
+	const bin = (v: number) => Math.min(BINS - 1, Math.floor(((v - lo) / Math.max(1e-9, hi - lo)) * BINS));
+	const count = new Float64Array(BINS);
+	for (const v of tiled) count[bin(v)] = (count[bin(v)] as number) + 1;
+	// (each bin's rank: those below it and half its own)
+	const rank = new Float64Array(BINS);
+	let below = 0;
+	for (let b = 0; b < BINS; b++) {
+		rank[b] = (below + (count[b] as number) / 2) / tiled.length;
+		below += count[b] as number;
+	}
+	return tiled.map((v) => rank[bin(v)] as number);
+}
+
+/** Each of a square picture's values (size a side) the mean of those within r of it, wrapping round. */
+function boxed(v: Float32Array, size: number, r: number): Float32Array {
+	const a = Float32Array.from(v);
+	const t = new Float32Array(size);
+	for (const across of [false, true])
+		for (let line = 0; line < size; line++) {
+			const at = (i: number) => (across ? (((i % size) + size) % size) * size + line : line * size + (((i % size) + size) % size));
+			let acc = 0;
+			for (let i = -r; i <= r; i++) acc += a[at(i)] as number;
+			for (let i = 0; i < size; i++) {
+				t[i] = acc / (2 * r + 1);
+				acc += (a[at(i + r + 1)] as number) - (a[at(i - r)] as number);
+			}
+			for (let i = 0; i < size; i++) a[at(i)] = t[i] as number;
+		}
+	return a;
 }
 
 /** a material's sheen of its own where none is given: its strength and tightness */

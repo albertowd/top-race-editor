@@ -23,8 +23,10 @@ import { acFolder, digestOf, filesUnder, placeMatrix } from "../acbuild";
 import { boardText, type CardPainter, canvasCards, cardSheet, cardUv } from "../boardfaces";
 import { enu, northOf } from "../compass";
 import { acDds, type Picture, readPng, resizeLanczos, type TextureAc } from "../dds";
+import { earthPlace } from "../earthplace";
 import { STILL } from "../gantries";
 import { applyKept } from "../keptpictures";
+import type { Kn5 } from "../kn5tree";
 import { layoutTitle, type MapSpec, type OutlineSpec, racingLine, startFacing, startSpot } from "../layoutmap";
 import { writeZip } from "../npz";
 import { byCodePoint } from "../order";
@@ -33,7 +35,21 @@ import type { LayoutPlaces, PlacesDoc, Spot } from "../places";
 import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, scriptsOf } from "../templates";
 import { acPoint, layoutViews, type RenderHost, type Shot, startView, trackScene } from "../trackrender";
 import { ASPHALT_GREY, isPaintPicture, isRubberPage, RUBBER_ROUGHNESS } from "../wear";
-import { BOARD, boardConfig, boardMaterials, FLAGS, GLYPHS, gantry, glyphMesh, glyphName, LAMPS, lampMaterial, lampMaterialOf, SHAPES } from "./board";
+import {
+	BOARD,
+	type BoardSky,
+	boardConfig,
+	boardMaterials,
+	FLAGS,
+	GLYPHS,
+	gantry,
+	glyphMesh,
+	glyphName,
+	LAMPS,
+	lampMaterial,
+	lampMaterialOf,
+	SHAPES,
+} from "./board";
 import { cameraObjects } from "./cameras";
 import { collisionTiles, GROUND_ERROR, ROAD_ERROR, type Solid } from "./collision";
 import { type DaeMesh, writeDae } from "./dae";
@@ -52,11 +68,13 @@ import {
 	grassCovers,
 	grassMaterials,
 	LAYERS,
+	MUD,
 	PAVED,
 	type TerrainShape,
 	terFile,
 	terrainLayers,
 	terrainMaterials,
+	terrainScans,
 	terrainShape,
 } from "./terrain";
 import { CORNER, groundOf, type OwnMaterial, type TrackMesh, trackModel } from "./trackmodel";
@@ -90,14 +108,18 @@ const TERRAIN_GROUND = "grass";
 const VISIBLE = 1500;
 /** how far up the level stands: its terrain's heights kept over 0, as BeamNG's own levels keep theirs */
 export const LIFT = 50;
-const LIGHT_INTENSITY = 15000;
+/** a light's brightness for the track's strength of it */
 const LIGHT_GAIN = 4;
+/** a spot light's intensity (candela, what BeamNG lights it by) for each of its brightness: BeamNG's own conversion
+ * (lua/common/jbeam/sections/meshs.lua), and its levels' lights all keep the two so. One intensity for every light
+ * (15000, brightness 3) lit the poles' floods a sixteenth as strong as meant and the buildings' lamps five times. */
+const CANDELA_PER_BRIGHTNESS = 5000;
 /** pixels on screen per metre of a shape's radius at a metre away (1080 high, BeamNG's 60 degrees) */
 const SCREEN = 1080 / (2 * Math.tan(Math.PI / 6));
 /** raised when the shapes or textures are written differently: a level built before made again */
 const FORMAT = 6;
 /** raised when the terrain is made differently: made again */
-const TERRAIN_VERSION = 2;
+const TERRAIN_VERSION = 3;
 /** of 255: the paint cut out where it shows less than half */
 const PAINT_ALPHA_REF = 128;
 const BOARD_MATERIAL = "MarkerBoards";
@@ -417,8 +439,15 @@ function lodBounds(near: DaeMesh, far: DaeMesh): { mid: V3; radius: number } {
 	return { mid, radius };
 }
 
-/** A picture's colour at a uv (the track's: v down the picture), between its pixels, the uv wrapped round. */
-function sampler(p: Picture): (u: number, v: number) => [number, number, number] {
+/** Whether two files' bytes are the same. */
+function same(a: Uint8Array, b: Uint8Array): boolean {
+	if (a.length !== b.length) return false;
+	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+	return true;
+}
+
+/** A picture's channels at a uv (the track's: v down the picture), between its pixels, the uv wrapped round. */
+function sampler(p: Picture): (u: number, v: number) => number[] {
 	const ch = p.mode === "RGBA" ? 4 : 3;
 	const px = (x: number, y: number, c: number) => {
 		const xx = ((x % p.width) + p.width) % p.width;
@@ -432,20 +461,26 @@ function sampler(p: Picture): (u: number, v: number) => [number, number, number]
 		const [fx, fy] = [x - x0, y - y0];
 		const at = (c: number) =>
 			Math.round((px(x0, y0, c) * (1 - fx) + px(x0 + 1, y0, c) * fx) * (1 - fy) + (px(x0, y0 + 1, c) * (1 - fx) + px(x0 + 1, y0 + 1, c) * fx) * fy);
-		return [at(0), at(1), at(2)];
+		return ch === 4 ? [at(0), at(1), at(2), at(3)] : [at(0), at(1), at(2)];
 	};
 }
 
-/** The ground's cover at a uv of its mask (the generated ground's: red its grass, green its earth, blue its paving; the strongest), grass where it has none. */
+/** The ground's cover at a uv of its mask (the generated ground's: red its grass, green its dry earth, blue its paving, alpha its mud; the strongest), grass
+ * where it has none. */
 function coverSampler(mask: Picture | null): (u: number, v: number) => number {
 	if (!mask) return () => GRASS;
 	const at = sampler(mask);
 	return (u, v) => {
-		const [r, g, b] = at(u, v);
-		if (r >= g && r >= b) return GRASS;
+		const [r = 0, g = 0, b = 0, a = 0] = at(u, v);
+		if (r >= g && r >= b && r >= a) return GRASS;
+		if (a > g && a >= b) return MUD;
 		return g >= b ? EARTH : PAVED;
 	};
 }
+
+/** the terrain's roughness (0..255): the dry ground's, rough; the mud's, wet, shinier */
+const DRY_ROUGH = 230;
+const MUD_ROUGH = 150;
 
 /** The terrain's object (TerrainBlock): its first point where the shape's is, the level lifted. */
 function terrainBlock(level: string, s: Pick<TerrainShape, "origin" | "square" | "bottom">, maxHeight: number, textureSet: string): Record<string, unknown> {
@@ -1030,7 +1065,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const mat = [...terrainPictures].sort(byCodePoint)[0] ?? "";
 		const colour = lib[mat]?.colour;
 		const ac = (libDoc.materials[mat] as { targets?: { ac?: { textures?: [string, number, string][] } } } | undefined)?.targets?.ac;
-		const maskName = ac?.textures?.find((t) => t[0] === "txMask")?.[2];
+		// (named X.dds for AC, where the track keeps X.png)
+		const maskName = ac?.textures?.find((t) => t[0] === "txMask")?.[2]?.replace(/\.dds$/i, ".png");
 		const read = async (name: string | undefined) => {
 			const p = name ? (await texSrc(name)).path : null;
 			return p && (await exists(p)) ? await files.read(p) : null;
@@ -1046,7 +1082,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const uvs = baseUvs(shape, terrainGround);
 		const decode = async (b: Uint8Array | null) => (b ? await (b[0] === 0x89 ? readPng(b) : host.decodeRgb(b)).catch(() => null) : null);
 		const colour = await decode(pics.colour);
-		const coverAt = coverSampler(await decode(pics.mask));
+		const mask = await decode(pics.mask);
+		const coverAt = coverSampler(mask);
 		const span = shape.size * shape.square;
 		const layers = terrainLayers(shape, (x, y) => {
 			const i = Math.min(uvs.n - 1, Math.max(0, Math.floor(((x - shape.origin[0]) / span) * uvs.n)));
@@ -1064,13 +1101,26 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			),
 		);
 		const grassy: [number, number, number] = [96, 114, 80];
-		await put(`${terrainDir}/${basePictureName(LEVEL, "b")}`, await basePicture(uvs, colour ? sampler(colour) : () => grassy));
-		// (what the ground picture does not say: flat, rough, unshaded, of no height)
+		const colourAt = colour ? sampler(colour) : null;
+		await put(
+			`${terrainDir}/${basePictureName(LEVEL, "b")}`,
+			await basePicture(uvs, colourAt ? (u, v) => colourAt(u, v).slice(0, 3) as [number, number, number] : () => grassy),
+		);
+		// (what the ground picture does not say: flat, unshaded, of no height; rough, but where its mask has mud, wet)
 		await put(`${terrainDir}/${basePictureName(LEVEL, "nm")}`, await flatPicture([128, 128, 255]));
-		await put(`${terrainDir}/${basePictureName(LEVEL, "r")}`, await flatPicture([230, 230, 230]));
+		const maskAt = mask?.mode === "RGBA" ? sampler(mask) : null;
+		await put(
+			`${terrainDir}/${basePictureName(LEVEL, "r")}`,
+			maskAt
+				? await basePicture(uvs, (u, v) => {
+						const r = Math.round(DRY_ROUGH - ((DRY_ROUGH - MUD_ROUGH) * (maskAt(u, v)[3] ?? 0)) / 255);
+						return [r, r, r];
+					})
+				: await flatPicture([DRY_ROUGH, DRY_ROUGH, DRY_ROUGH]),
+		);
 		await put(`${terrainDir}/${basePictureName(LEVEL, "ao")}`, await flatPicture([255, 255, 255]));
 		await put(`${terrainDir}/${basePictureName(LEVEL, "h")}`, await flatPicture([128, 128, 128]));
-		const counts = [0, 0, 0, 0];
+		const counts = LAYERS.map(() => 0);
 		for (const l of layers) counts[l] = (counts[l] as number) + 1;
 		log(
 			`  terrain: ${shape.size} points a side, ${shape.square.toFixed(3)} m apart, ${shape.bottom.toFixed(2)} to ${shape.top.toFixed(2)} m; ${LAYERS.map((l, i) => `${l} ${(((counts[i] as number) / layers.length) * 100).toFixed(1)}%`).join(", ")} (${((Date.now() - t0) / 1000).toFixed(1)} s)`,
@@ -1098,6 +1148,15 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	const terrainSet = terrain ? terrainMaterials(LEVEL, terrain.size, () => groundType(TERRAIN_GROUND), id) : null;
 	if (terrainSet) {
 		await put(`${terrainDir}/main.materials.json`, JSON.stringify(terrainSet.materials, null, 1));
+		// (the scans of real ground its layers take their detail from: the editor's library's, copied where they changed)
+		for (const f of terrainScans()) {
+			const from = `${project}/source/textures/${f}`;
+			if (!(await exists(from))) throw new Error(`the terrain's detail ${f} is in neither the track's textures nor the editor's library`);
+			const b = await files.read(from);
+			const to = `${terrainDir}/${f}`;
+			if ((await exists(to)) && same(await files.read(to), b)) keep(to);
+			else await put(to, b);
+		}
 		await put(
 			`${level}/${LEVEL}.terrain.json`,
 			JSON.stringify(
@@ -1133,12 +1192,23 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		const tex = `/levels/${LEVEL}/art/shapes/forest/`;
 		const items: Record<string, unknown> = {};
 		const fmats: Record<string, string> = {};
-		const forestMaterial = async (mat: string) => {
+		/** A tree's own material's picture (an editor's own model's, a pine's: inside its glb, none of the library's), and whether it is cut out. */
+		const ownForestPicture = (mat: string, from?: Kn5): { colour: string; data: Uint8Array; cut: boolean } | null => {
+			const own = from?.materials.find((x) => x.name === mat && x.own);
+			const slot = own?.textures.find((s) => s.sampler === "txDiffuse");
+			const data = slot && from?.textures.find((t) => t.name === slot.name)?.data;
+			if (!own || !slot || !data?.length) return null;
+			const png = data[0] === 0x89 && data[1] === 0x50;
+			const stem = fileName(`${mat}_${slot.name}`.replace(/\.[^.]*$/, ""));
+			return { colour: `${stem}${png ? ".png" : ".jpg"}`, data, cut: png && (own.alpha_tested !== 0 || own.blend !== 0) };
+		};
+		const forestMaterial = async (mat: string, from?: Kn5) => {
 			// (named after its own level: BeamNG's materials are one list for every level and mod, so two tracks' would be one)
 			const name = ident(`${LEVEL}_forest_${mat}`);
 			if (fmats[mat]) return name;
 			fmats[mat] = name;
 			const e = lib[mat] ?? {};
+			const own = e.colour ? null : ownForestPicture(mat, from);
 			const stage: Record<string, unknown> = { roughnessFactor: 1, metallicFactor: 0 };
 			const m: Record<string, unknown> = {
 				name,
@@ -1160,8 +1230,18 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 					stage.opacityMap = tex + op;
 					Object.assign(m, { alphaTest: true, alphaRef: 100 });
 				}
+			} else if (own) {
+				const png = own.colour.endsWith(".png");
+				await put(`${fshapes}/${own.colour}`, png ? await rgbPng(own.data) : own.data);
+				stage.baseColorMap = tex + own.colour;
+				if (own.cut) {
+					const op = `${own.colour.replace(/\.[^.]*$/, "")}_opacity.png`;
+					await put(`${fshapes}/${op}`, await opacityPng(own.data));
+					stage.opacityMap = tex + op;
+					Object.assign(m, { alphaTest: true, alphaRef: 100 });
+				}
 			}
-			if (mat === "EucaBark") m.groundType = WOOD;
+			if (/Bark$/.test(mat)) m.groundType = WOOD;
 			materials[name] = m;
 			return name;
 		};
@@ -1179,7 +1259,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 					facing(P, N, F);
 					collision.push({
 						name: "trunk",
-						material: await forestMaterial(p.material),
+						material: await forestMaterial(p.material, p.from),
 						P,
 						N,
 						U: new Float64Array((p.V.length / 11) * 2),
@@ -1189,7 +1269,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 				} else {
 					// (the leaves' cards are both ways round already, each way its own triangles)
 					if (p.part === "bark") facing(P, N, F);
-					meshes.push({ name: p.part, material: await forestMaterial(p.material), P, N, U, F });
+					meshes.push({ name: p.part, material: await forestMaterial(p.material, p.from), P, N, U, F });
 				}
 			}
 			windColours(meshes);
@@ -1517,16 +1597,6 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		if (r.grid.length > 1) await aiRaceFiles(k, r, prefab, jpg, thumb);
 	};
 	for (const [k, r] of races.entries()) await raceFiles(k, r);
-	// (the gantries' boards, each showing the races that start under it, and the Lua that runs them)
-	await put(
-		`${level}/board.json`,
-		boardConfig(
-			gantries,
-			Object.fromEntries(races.map((r) => [r.layout, (r.path.pathnodes.find((p) => p.oldId === r.path.startNode)?.pos ?? [0, 0, 0]) as number[]])),
-			// (a gantry's model working in the layouts that list it as it is, not still)
-			(stem) => Object.keys(lists).filter((l) => lists[l]?.includes(stem)),
-		),
-	);
 	// (the Lua: the editor's, under the level's own names)
 	const lua = `${scriptsOf(editorModelsOf(project, o.editorModels))}/beamng`;
 	await clearFolders(files, [`${out}/lua`, `${out}/scripts`]);
@@ -1546,6 +1616,7 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 	});
 	/** The level's objects: its sky, its spawns, its road's waypoints, its lights, its forest and the shapes of the models every layout loads. */
 	const levelItems = async (): Promise<unknown[]> => {
+		const earth = await earthPlace(files, project);
 		const items: unknown[] = [
 			obj("LevelInfo", "theLevelInfo", {
 				gravity: -9.81,
@@ -1554,7 +1625,17 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 				canvasClearColor: [0, 0, 0, 255],
 				globalEnviromentMap: "BNG_Sky_02_cubemap",
 			}),
-			obj("TimeOfDay", "tod", { time: 0.1, play: false, dayLength: 1200, azimuthOverride: 0 }),
+			obj("TimeOfDay", "tod", {
+				time: 0.1,
+				play: false,
+				dayLength: 1200,
+				azimuthOverride: 0,
+				// (where the track is, for the sun, moon and stars: BeamNG's own default is Switzerland's; its utcOffset BeamNG drops,
+				// so the board's script sets it from board.json's sky)
+				latitude: earth.latitude,
+				longitude: earth.longitude,
+				utcOffset: earth.utcOffset,
+			}),
 			obj("ScatterSky", "sunsky", { position: [0, 0, 0] }),
 		];
 		// (BeamNG's vehicles face their -y; the rotationMatrix lists the axes x, y, z in turn)
@@ -1568,7 +1649,9 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 				}),
 			);
 		for (const [name, p, r] of net.waypoints as Waypoint[]) items.push(obj("BeamNGWaypoint", name, { position: [p[0], p[1], p[2] + LIFT], scale: [r, r, r] }));
-		items.push(...(await lightObjects(files, project, models, obj)));
+		const lit = await lightObjects(files, project, models, obj);
+		items.push(...lit.items);
+		night = lit.night;
 		// (the ground: the terrain, BeamNG's grass growing on its grass)
 		if (terrain && terrainSet) {
 			items.push(obj("TerrainBlock", "theTerrain", terrainBlock(LEVEL, terrain, terrain.maxHeight, terrainSet.set)));
@@ -1584,7 +1667,20 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		for (const st of statics) if (!st.stem || shared.includes(st.stem)) items.push(staticItem(st, LEVEL, "MissionGroup"));
 		return items;
 	};
+	/** the track's lights as night comes, as in AC (lightObjects): set as the level's objects are made */
+	let night: BoardSky["night"];
 	const items = await levelItems();
+	// (the gantries' boards, each showing the races that start under it; and the sky: the track's clock, its lights lit as the sun goes down)
+	await put(
+		`${level}/board.json`,
+		boardConfig(
+			gantries,
+			Object.fromEntries(races.map((r) => [r.layout, (r.path.pathnodes.find((p) => p.oldId === r.path.startNode)?.pos ?? [0, 0, 0]) as number[]])),
+			// (a gantry's model working in the layouts that list it as it is, not still)
+			(stem) => Object.keys(lists).filter((l) => lists[l]?.includes(stem)),
+			{ utcOffset: (await earthPlace(files, project)).utcOffset, ...(night ? { night } : {}) },
+		),
+	);
 	await put(
 		`${level}/main/items.level.json`,
 		JSON.stringify({
@@ -1791,13 +1887,15 @@ export function levelModels(lists: Record<string, string[]>, first: string): { s
 }
 
 /** The track's lights (source/lights.json, then the places' and the buildings'), as BeamNG spot lights: each where it stands, pointing its own way or its
- * series', reaching as far as its range, its colour, strength and range its own where its object's options give them (else its series'); lit at night only. */
+ * series', reaching as far as its range, its colour, strength and range its own where its object's options give them (else its series'); lit at night only.
+ * Where lights.json says when night comes (its night.lights: the sun's height they start to come on at, and the height they are all on at, as AC's config
+ * has it) the level's script lights them so (night: their names); else BeamNG's own night lights them, all at once at sunset. */
 async function lightObjects(
 	files: HostFiles,
 	project: string,
 	models: string,
 	obj: (cls: string, name: string, kw?: Record<string, unknown>) => unknown,
-): Promise<unknown[]> {
+): Promise<{ items: unknown[]; night?: BoardSky["night"] }> {
 	type Series = {
 		colour: number[];
 		strength?: number;
@@ -1815,13 +1913,16 @@ async function lightObjects(
 		strength?: number;
 		range?: number;
 	};
-	const read = async (p: string): Promise<{ series?: Record<string, Series>; lights?: Light[] }> =>
+	const read = async (p: string): Promise<{ series?: Record<string, Series>; lights?: Light[]; night?: { lights?: number[] } }> =>
 		(await files.exists(p)) ? JSON.parse(new TextDecoder().decode(await files.read(p))) : {};
 	const srcDoc = await read(`${project}/source/lights.json`);
 	const series = srcDoc.series ?? {};
 	const lights = [...(srcDoc.lights ?? [])];
 	for (const made of [await read(`${models}/places.json`), await read(`${models}/lights_outside.json`)]) lights.push(...(made.lights ?? []));
 	const out: unknown[] = [];
+	const [from, full] = srcDoc.night?.lights ?? [];
+	const fading = typeof from === "number" && typeof full === "number" && from >= full;
+	const names: string[] = [];
 	Object.entries(series).forEach(([name, s], n) => {
 		const spot = s.spot ?? 90;
 		const outer = Math.min(spot, 170);
@@ -1841,25 +1942,27 @@ async function lightObjects(
 				const z: V3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
 				const at = toBeamng(l.at[0] as number, l.at[1] as number, l.at[2] as number);
 				const colour = [...(l.colour ?? s.colour), l.strength ?? s.strength ?? 1];
+				const brightness = (colour[3] as number) * LIGHT_GAIN;
+				names.push(`light_${n}_${k}`);
 				out.push(
 					obj("SpotLight", `light_${n}_${k}`, {
 						position: [at[0], at[1], at[2] + LIFT],
 						rotationMatrix: [...x, ...y, ...z],
 						color: [...colour.slice(0, 3), 1],
-						brightness: (colour[3] as number) * LIGHT_GAIN,
-						intensity: LIGHT_INTENSITY,
+						brightness,
+						intensity: brightness * CANDELA_PER_BRIGHTNESS,
 						attenuationRatio: [1, 0, 0],
 						range: l.range ?? s.range ?? 50,
 						innerAngle: inner,
 						outerAngle: outer,
 						castShadows: false,
 						isEnabled: false,
-						nightLight: "1",
+						...(fading ? {} : { nightLight: "1" }),
 					}),
 				);
 			});
 	});
-	return out;
+	return { items: out, ...(fading && names.length ? { night: { from: from as number, full: full as number, lights: names } } : {}) };
 }
 
 export type { Picture };

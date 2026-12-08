@@ -82,13 +82,15 @@ void main() {
   if (uTinted) base *= vTint;
   if (uDetail == 1) base *= texture(tDetail0, vUv * uMult.x).rgb / uMean0;
   else if (uDetail == 2) {
+    // (ksMultilayer lays its four details by the world's x and z, each mult how many a metre; its mask by the UV)
     vec4 m = texture(tMask, vUv);
     float sum = m.r + m.g + m.b + m.a;
     if (sum > 0.01) {
-      vec3 mix4 = m.r * texture(tDetail0, vUv * uMult.x).rgb / uMean0
-        + m.g * texture(tDetail1, vUv * uMult.y).rgb / uMean1
-        + m.b * texture(tDetail2, vUv * uMult.z).rgb / uMean2
-        + m.a * texture(tDetail3, vUv * uMult.w).rgb / uMean3;
+      vec2 xz = vWorld.xz;
+      vec3 mix4 = m.r * texture(tDetail0, xz * uMult.x).rgb / uMean0
+        + m.g * texture(tDetail1, xz * uMult.y).rgb / uMean1
+        + m.b * texture(tDetail2, xz * uMult.z).rgb / uMean2
+        + m.a * texture(tDetail3, xz * uMult.w).rgb / uMean3;
       base *= mix4 / sum;
     }
   }

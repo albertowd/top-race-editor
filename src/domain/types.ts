@@ -321,6 +321,14 @@ export interface AiSettings {
 	width?: number;
 }
 
+/** Where on Earth the track is, for the sun, moon and stars in the games (degrees: north and east positive) and its clock's hours from UTC.
+ * Each left out is the track's geotag's (elevation/location.json), its offset the longitude's nearest hour. */
+export interface TrackPlace {
+	latitude?: number;
+	longitude?: number;
+	utc_offset?: number;
+}
+
 /** The roads' surface made imperfect all over (millimetres, engine/roughness.ts): long waves (8 to 20 m), bumps (1.5 to 4 m), a ripple (a kart trembles on it),
  * and how far a tight bend's inside sits lower; its noise's seed. */
 export interface SurfaceRoughness {
@@ -348,6 +356,8 @@ export interface TrackObjects {
 	wear?: TrackWear;
 	/** what the AI lines are made for */
 	ai?: AiSettings;
+	/** where on Earth the track is */
+	place?: TrackPlace;
 	/** the paved areas */
 	areas?: PavedArea[];
 	/** each layout's models (the page's, kept with the objects; saved apart, into the track file's layouts) */

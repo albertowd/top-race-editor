@@ -1,32 +1,42 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - The editor belongs to no track: the first time it opens, it starts the new-track wizard.
 - Every model can be placed on any track and is named for what it is; its materials and pictures come with the editor.
 - A track keeps only its own materials, pictures and lights; the editor's fill in the rest.
 - A track can put its own pictures on the editor's models, such as its brand on the banners.
+- Bring In is gone: every road is drawn in the editor.
 - TV cameras for each layout, in a category of their own: place them by hand, or let Place put them round the lap for you.
 - TV cameras are used in Assetto Corsa's replays, as rFactor 2's trackside cameras and in BeamNG.drive's races.
 - Build dialog: Pictures… lets you keep the pictures you like, and every build uses them from then on.
 - A track's logo and icon shown in Assetto Corsa, Content Manager and rFactor 2.
+- rFactor 2 can be built only where rFactor 2 is installed (its ModMgr is found); otherwise the Build dialog greys it out.
+- Where on Earth the track is, and its time zone, set with nothing picked: both games put the sun, moon and stars there.
+- Assetto Corsa: the sun crosses the sky on the same side as on the real track and in BeamNG, no longer the opposite one.
 - The grid's, pit boxes' and start lines' paint is in Grid, timing & lines; Paint holds the rest.
 - What you pick is drawn over everything, so a building on a fence no longer hides its handles.
+- The paint's lines and marks show the asphalt's fine grain up close, the same however big they are.
+- Assetto Corsa: the rumbles show a fine grain up close too.
 - Terrain: the hills and land round the track, out to the horizon.
-- rFactor 2 can be built only where rFactor 2 is installed (its ModMgr is found); otherwise the Build dialog greys it out.
+- The generated ground is only grass and bare earth: dry dirt on high ground, dark wet mud in the hollows where rain would stand.
+- The generated ground leaves paving to your roads and paved areas, and its earth is in the earth's own browns.
+- Real grass, dirt and mud textures up close on the generated ground, in Assetto Corsa and BeamNG.
+- Assetto Corsa: the generated ground no longer shines like metal in the sun.
 - BeamNG: the compass and map point the right way.
 - BeamNG: grass grows on the ground as on BeamNG's own tracks.
 - BeamNG: trees sway in the wind, and shrubs can be driven through.
+- BeamNG: the light poles come on as the sun goes down, as in Assetto Corsa, not only once it has set.
 - BeamNG: two tracks installed together no longer mix up their materials.
 - Trees made again, fuller and more real; pines too.
 - Windows you see into on the race tower, lounge, white shed and kiosk, lit at night.
 - New pit roofs, water tower, pit wall colour and lounge, with its bar and veranda.
 - An ambulance, a podium with its backdrop and a blue drum to place.
 - The bent wire fence seen from both sides.
+- Fixed: BeamNG's light poles lit the track far more dimly than Assetto Corsa's, and the buildings' lamps too brightly.
 - Fixed: the night view going dark when a model can't be read with the track's textures.
 - Fixed: a paved area's picture smeared along its edges.
 - Fixed: Assetto Corsa crashing, or karts falling through, on very large road meshes.
-- Bring In is gone: every road is drawn in the editor.
 
 ## 0.2.2
 

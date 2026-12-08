@@ -25,6 +25,7 @@ import {
 	onCards,
 } from "./boardfaces";
 import { acDds, type TextureAc } from "./dds";
+import { AC_LIGHTING, type EarthPlace, earthPlace, withGeotags } from "./earthplace";
 import { trackPictureOf } from "./editorlibrary";
 import { libraryMaterial, loadKn5, type MaterialLibrary, pictureMaterial } from "./gltf";
 import { DIPS, splitDips } from "./kerbdips";
@@ -42,7 +43,7 @@ import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, l
 import { dedupeTextures } from "./texturepool";
 import { readPart, trackRoads } from "./trackdoc";
 import { settingsOf } from "./trackfiles";
-import { isRubberPage } from "./wear";
+import { isPaintPicture, isRubberPage } from "./wear";
 
 export interface AcBuildOptions {
 	project: string;
@@ -245,6 +246,17 @@ export async function setPitboxes(files: HostFiles, out: string, layout: string,
 	let text = new TextDecoder().decode(await files.read(p));
 	if (text.codePointAt(0) === 0xfeff) text = text.slice(1);
 	const next = text.replace(/("pitboxes"\s*:\s*")\d+(")/g, `$1${n}$2`);
+	if (next !== text) await files.write(p, new TextEncoder().encode(next));
+	return true;
+}
+
+/** A built layout's ui_track.json with the track's place as its geotags (Content Manager gives Custom Shaders Patch its sky from them). */
+export async function setGeotags(files: HostFiles, out: string, layout: string, place: EarthPlace): Promise<boolean> {
+	const p = `${out}/ui/${layout}/ui_track.json`;
+	if (!(await files.exists(p))) return false;
+	let text = new TextDecoder().decode(await files.read(p));
+	if (text.codePointAt(0) === 0xfeff) text = text.slice(1);
+	const next = withGeotags(text, place);
 	if (next !== text) await files.write(p, new TextEncoder().encode(next));
 	return true;
 }
@@ -564,12 +576,13 @@ async function placedModels(
 	return loaded;
 }
 
-/** The pictures' AC settings, the rubber's pages among them: DDS of their own alpha (DXT5), their mips made, not PNG the game draws as they are. */
+/** The pictures' AC settings, the rubber's pages and the paint's among them: DDS of their own alpha (DXT5), their mips made, not PNG the game draws as they
+ * are (without mips a millimetre's grain is noise a few metres off, blurred by the game's anti-aliasing). */
 function rubberAsDds(loaded: Map<string, Kn5>, textures: Record<string, TextureAc>): Record<string, TextureAc> {
 	const acTextures: Record<string, TextureAc> = { ...textures };
 	for (const k of loaded.values())
 		for (const tex of k.textures) {
-			if (!isRubberPage(tex.name) || !tex.name.toLowerCase().endsWith(".png")) continue;
+			if (!(isRubberPage(tex.name) || isPaintPicture(tex.name)) || !tex.name.toLowerCase().endsWith(".png")) continue;
 			const dds = `${tex.name.slice(0, -4)}.dds`;
 			renameSlots(k, tex.name, dds);
 			acTextures[tex.name] = { ac: "DXT5" };
@@ -750,6 +763,16 @@ async function writeModelLists(files: HostFiles, out: string, lists: Record<stri
 	return copied;
 }
 
+/** Each layout's data/lighting.ini (the sun's heading, AC_LIGHTING) where the track's own files have none: its files (the build's own) and how many of them
+ * written. */
+async function writeLighting(files: HostFiles, out: string, layouts: string[], had: Set<string>): Promise<{ own: string[]; written: number }> {
+	const own = layouts.map((l) => `${l}/data/lighting.ini`).filter((rel) => !had.has(rel));
+	const bytes = new TextEncoder().encode(AC_LIGHTING);
+	let written = 0;
+	for (const rel of own) if (await writeChanged(files, `${out}/${rel}`, bytes)) written++;
+	return { own, written };
+}
+
 /** What the track built has but what the build keeps taken out (sync's keep), where files can be: how many files taken out. */
 async function removeLeft(files: HostFiles, out: string, keep: Set<string>): Promise<number> {
 	if (!files.remove) return 0;
@@ -825,8 +848,12 @@ export async function buildAc(files: HostFiles, opts: AcBuildOptions): Promise<A
 	// (and what source/track has no more taken out, but the kn5s of the models and the build's own: sync's keep)
 	// (and the AI lines made here from the racing lines: a track new here has none in source/track)
 	const ai = opts.aiFromLines ? aiFilesOf(Object.keys(lists)) : [];
-	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...ai, ...cameras, ...stems.map((s) => `${s}.kn5`)]));
+	const sun = await writeLighting(files, out, Object.keys(placed), new Set([...copying.given, ...copying.own]));
+	copied += sun.written;
+	copied += await removeLeft(files, out, new Set([...copying.given, ...copying.own, ...ai, ...cameras, ...sun.own, ...stems.map((s) => `${s}.kn5`)]));
 	for (const [layout, here] of Object.entries(placed)) await setPitboxes(files, out, layout, raceKarts(here));
+	const earth = await earthPlace(files, project);
+	for (const layout of Object.keys(placed)) await setGeotags(files, out, layout, earth);
 	await files.write(stateFile, new TextEncoder().encode(JSON.stringify(state, null, 1)));
 	const ms = Math.round(performance.now() - t0);
 	log(`AC: ${made.length} of ${stems.length} models made, ${copied} track files updated, in ${(ms / 1000).toFixed(1)} s: ${out}`);
