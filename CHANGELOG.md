@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Fixed: the installed editor couldn't build a track, as its own materials, pictures and lights were missing.
+
 ## 0.3.0
 
 - The editor belongs to no track: the first time it opens, it starts the new-track wizard.

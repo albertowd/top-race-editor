@@ -89,8 +89,8 @@ an update.
 npm run package  # the app for Windows x64 in release/: an installer (NSIS) and a zip
 ```
 
-[electron-builder.yml](electron-builder.yml) puts the built page (the engine in it) and the editor's own models in the
-app's resources folder, beside the Electron files. The page's packages are bundled by Vite, so the app ships no
+[electron-builder.yml](electron-builder.yml) puts the built page (the engine in it) and the editor's own models, with their
+library (`models/library`), in the app's resources folder, beside the Electron files. The page's packages are bundled by Vite, so the app ships no
 `node_modules`. Packing a build for Assetto Corsa uses 7-Zip where it is installed, else a zip. The installer isn't
 code-signed, so Windows SmartScreen warns on first run.
 

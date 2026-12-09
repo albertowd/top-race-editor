@@ -23,17 +23,17 @@ none of them mirrors anything by itself.
 
 Source is what people write. Everything else is made from it by the build, and is never written back into source.
 
-| Source | Written by | What it holds |
-|---|---|---|
-| `tools/reference/track.json` | the editor | The one file of what the editor edits: the track's settings; `roads` (the roads, their lines and kerbs); `objects` (what stands on the map, as objects of the catalogue; the layouts' grid, pits, hotlap start, timing gates, racing lines and TV cameras; the paint marks, the rubber, the paved areas; `place`: where on Earth the track is, `latitude` and `longitude` in degrees, north and east positive, and `utc_offset`, its clock's hours from UTC without summer time, for the games' sun, moon and stars); `layouts` (each layout's models: `{"vp_1500": {"models": ["track", ...]}}`, by their names in `track/models`, in the order a game loads them); `trees`; `drawings` |
-| `tools/reference/terrain/terrain.json` (and its edits) | the editor | The ground: its heights' files, filters and edits, and its `far`, the land round the map |
-| `source/models/*.glb` | by hand | The track's one-off models, in the format below |
-| `source/materials.json` | by hand, or the track's tools | The track's own materials, over the editor's library (see [Materials](#materials)) |
-| `source/textures/*.png` | by hand, or the track's tools | The track's own textures, over the library's |
-| `source/surfaces.json` | by hand | What each kind of ground is like to drive on, over the library's |
-| `source/lights.json` | by hand | The light series; the lights and screens that aren't part of a catalogue model |
-| `source/bumps.json` | the editor (its Bumps tool) | The hand-made bumps, applied to the merged floor in every game |
-| `source/map/` | the editor | The map's pictures and heights the editor draws the track over (fetched with its API keys) |
+| Source                                                 | Written by                    | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/reference/track.json`                           | the editor                    | The one file of what the editor edits: the track's settings; `roads` (the roads, their lines and kerbs); `objects` (what stands on the map, as objects of the catalogue; the layouts' grid, pits, hotlap start, timing gates, racing lines and TV cameras; the paint marks, the rubber, the paved areas; `place`: where on Earth the track is, `latitude` and `longitude` in degrees, north and east positive, and `utc_offset`, its clock's hours from UTC without summer time, for the games' sun, moon and stars); `layouts` (each layout's models: `{"vp_1500": {"models": ["track", ...]}}`, by their names in `track/models`, in the order a game loads them); `trees`; `drawings` |
+| `tools/reference/terrain/terrain.json` (and its edits) | the editor                    | The ground: its heights' files, filters and edits, and its `far`, the land round the map                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `source/models/*.glb`                                  | by hand                       | The track's one-off models, in the format below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `source/materials.json`                                | by hand, or the track's tools | The track's own materials, over the editor's library (see [Materials](#materials))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `source/textures/*.png`                                | by hand, or the track's tools | The track's own textures, over the library's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `source/surfaces.json`                                 | by hand                       | What each kind of ground is like to drive on, over the library's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `source/lights.json`                                   | by hand                       | The light series; the lights and screens that aren't part of a catalogue model                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `source/bumps.json`                                    | the editor (its Bumps tool)   | The hand-made bumps, applied to the merged floor in every game                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `source/map/`                                          | the editor                    | The map's pictures and heights the editor draws the track over (fetched with its API keys)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 The catalogue the objects are laid of is the editor's, not the track's: `models/catalogue.json` and its models in
 `models/`, each a `.glb` in the format below whose meshes keep their roles (a tree's `kind` is `tree`; a building's
@@ -58,11 +58,19 @@ drops its car from), and writes them, with each layout's physics objects (the kn
 `track/models/places.json`:
 
 ```json
-{ "version": 1, "layouts": { "vp_kids": {
-    "spots": [ { "name": "START_0", "x": -94.32, "y": 0.6004, "z": -42.75, "heading": 0.6716 },
-               { "name": "TIME_0_L", "x": -88.871, "y": 1.0868, "z": -42.672, "heading": 0.0 } ],
-    "pits": 3,
-    "objects": [ { "name": "CONE_24", "model": "cone", "x": -77.65, "y": 0.6, "z": -62.89, "heading": 0.0 } ] } } }
+{
+	"version": 1,
+	"layouts": {
+		"vp_kids": {
+			"spots": [
+				{ "name": "START_0", "x": -94.32, "y": 0.6004, "z": -42.75, "heading": 0.6716 },
+				{ "name": "TIME_0_L", "x": -88.871, "y": 1.0868, "z": -42.672, "heading": 0.0 }
+			],
+			"pits": 3,
+			"objects": [{ "name": "CONE_24", "model": "cone", "x": -77.65, "y": 0.6, "z": -62.89, "heading": 0.0 }]
+		}
+	}
+}
 ```
 
 A spot's name is `START_n`, `PIT_n`, `HOTLAP_START_n` or `TIME_n_L` / `TIME_n_R`. Each game's build makes its own from
@@ -125,13 +133,22 @@ track's of the same name wins. A track keeps only its own.
 `source/materials.json`, version and one entry each, by name:
 
 ```json
-{ "version": 1, "materials": {
-  "PoleMast": {
-    "colour": "scan_polemast.png", "normal": "scan_polemast_nm.png", "roughness": "scan_polemast_rough.png",
-    "metres": 2.0, "alpha": "opaque", "two_sided": false,
-    "targets": { "ac": { "shader": "ksPerPixelMultiMap", "specular": 0.2, "specular_exp": 12 } } },
-  "PoleLens": { "colour": "pole_lens.png", "glow": [1, 0.933, 0.824], "glow_strength": 0.12, "night_only": true },
-  "Tarmac Dark": { "colour": "scan_tarmac_dark.png", "metres": 25.0, "surface": "asphalt" } } }
+{
+	"version": 1,
+	"materials": {
+		"PoleMast": {
+			"colour": "scan_polemast.png",
+			"normal": "scan_polemast_nm.png",
+			"roughness": "scan_polemast_rough.png",
+			"metres": 2.0,
+			"alpha": "opaque",
+			"two_sided": false,
+			"targets": { "ac": { "shader": "ksPerPixelMultiMap", "specular": 0.2, "specular_exp": 12 } }
+		},
+		"PoleLens": { "colour": "pole_lens.png", "glow": [1, 0.933, 0.824], "glow_strength": 0.12, "night_only": true },
+		"Tarmac Dark": { "colour": "scan_tarmac_dark.png", "metres": 25.0, "surface": "asphalt" }
+	}
+}
 ```
 
 - `colour`, `normal`, `roughness`, `metallic`, `occlusion`: its textures (PNG), each separate. The build packs
@@ -166,11 +183,15 @@ map of its own; DDS for rFactor 2, as AC's.
 `source/surfaces.json`, version and one entry per kind of ground:
 
 ```json
-{ "version": 1, "surfaces": {
-  "asphalt": { "targets": { "ac": "ROAD", "beamng": "ASPHALT" } },
-  "rumble":  { "targets": { "ac": "KERB", "beamng": "RUMBLE_STRIP" } },
-  "kerb":    { "targets": { "ac": "KERB", "beamng": "RUMBLE_STRIP" } },
-  "grass":   { "targets": { "ac": "GRASS", "beamng": "TRACK_GRASS" } } } }
+{
+	"version": 1,
+	"surfaces": {
+		"asphalt": { "targets": { "ac": "ROAD", "beamng": "ASPHALT" } },
+		"rumble": { "targets": { "ac": "KERB", "beamng": "RUMBLE_STRIP" } },
+		"kerb": { "targets": { "ac": "KERB", "beamng": "RUMBLE_STRIP" } },
+		"grass": { "targets": { "ac": "GRASS", "beamng": "TRACK_GRASS" } }
+	}
+}
 ```
 
 A rumble is a kerb laid on the road's edge; `kerb` is concrete kerb pieces and pavers. AC drives both as KERB, which
@@ -235,13 +256,23 @@ The light series, and the lights and screens that aren't part of a catalogue mod
 the library's `lights.json`), in the world's metres and coordinates:
 
 ```json
-{ "version": 1,
-  "series": { "Paddock wash": { "colour": [1, 0.93, 0.82], "strength": 3.5, "range": 60, "spot": 178,
-                                "sharpness": 0.25, "facing": [0, -1, 0], "night_only": true,
-                                "targets": { "ac": { "FADE_AT": 600, "DIFFUSE_CONCENTRATION": 0.35 } } } },
-  "lights": [ { "series": "Paddock wash", "at": [58.2, 13.993, -27.2] } ],
-  "screens": [ { "material": "GantryBoard", "shows": "start_board", "pixels": [2048, 320],
-                 "area": [306, 8, 1436, 304], "background": [0, 0, 0] } ] }
+{
+	"version": 1,
+	"series": {
+		"Paddock wash": {
+			"colour": [1, 0.93, 0.82],
+			"strength": 3.5,
+			"range": 60,
+			"spot": 178,
+			"sharpness": 0.25,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": { "ac": { "FADE_AT": 600, "DIFFUSE_CONCENTRATION": 0.35 } }
+		}
+	},
+	"lights": [{ "series": "Paddock wash", "at": [58.2, 13.993, -27.2] }],
+	"screens": [{ "material": "GantryBoard", "shows": "start_board", "pixels": [2048, 320], "area": [306, 8, 1436, 304], "background": [0, 0, 0] }]
+}
 ```
 
 - A series: how its lights shine. `colour` and `strength`; `range` in metres; `spot`, the beam's whole width in

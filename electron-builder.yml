@@ -19,11 +19,11 @@ extraResources:
   - from: dist
     to: dist
     filter: ["**/*", "!**/*.map"]
-  # (the editor's own models, their one catalogue and the games' scripts: the objects a track lays of them, by the
-  # engine window)
+  # (the editor's own models, their one catalogue, their library (the materials, pictures, light series and grounds
+  # under every track's) and the games' scripts: the objects a track lays of them, by the engine window)
   - from: models
     to: models
-    filter: ["*.glb", "catalogue.json", "scripts/**/*"]
+    filter: ["*.glb", "catalogue.json", "library/**/*", "scripts/**/*"]
 win:
   icon: desktop/resources/icon.ico
   target:
