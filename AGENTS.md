@@ -3,7 +3,7 @@
 A dense map of everything the editor does, where it keeps it, and the rules that trip people up. Read it before
 helping someone use the editor, editing a track's files by hand, or changing the editor's code. The user guide is
 [README.md](README.md); how it is built, tested and released is [DEVELOPMENT.md](DEVELOPMENT.md); the track's data
-format is the track project's `TRACK_FORMAT.md` (the Techspeed Velopark's: `../techspeed-velopark/TRACK_FORMAT.md`).
+format is [TRACK_FORMAT.md](TRACK_FORMAT.md).
 
 ## What it is
 
