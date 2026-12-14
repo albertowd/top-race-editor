@@ -20,7 +20,7 @@ const MARK_WIDTH = 0.1;
 const NUMBER_MAX = 999;
 const DASH = 0.5;
 const GAP = 0.5;
-const COLOURS = ["white", "yellow", "concrete", "black"];
+const COLOURS = ["white", "yellow", "red", "concrete", "black"];
 const STYLES = ["solid", "dotted"];
 /** tyres a stack is high at most */
 const TYRES_MAX = 10;
@@ -614,13 +614,16 @@ function _wear(v: unknown): J | null {
 	return Object.keys(out).length ? out : null;
 }
 
-/** The ground's picture in the games: the photo (none said), or generated. */
+/** The ground's picture in the games: the photo (none said), or generated; what its covers are read from in place of the photo, where said (a picture of
+ * the track's, from its root). */
 function _ground(v: unknown): J | null {
 	if (v === undefined || v === null) return null;
 	if (!isObj(v)) throw new ObjectsError("ground: {picture}");
 	if (v.picture === undefined || v.picture === null || v.picture === "photo") return null;
 	if (v.picture !== "generated") throw new ObjectsError("ground.picture: photo or generated");
-	return { picture: "generated" };
+	if (v.covers === undefined || v.covers === null) return { picture: "generated" };
+	if (typeof v.covers !== "string" || !v.covers) throw new ObjectsError("ground.covers: a picture's path");
+	return { picture: "generated", covers: v.covers };
 }
 
 /** The roads' surface made imperfect: each of its millimetres 0 to 100, its seed a whole number; none of it: none. */

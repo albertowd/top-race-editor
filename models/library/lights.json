@@ -38,6 +38,63 @@
 				}
 			}
 		},
+		"Street lamps": {
+			"colour": [0.84, 0.91, 1],
+			"strength": 2.2,
+			"range": 90,
+			"spot": 174,
+			"sharpness": 0.8,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.2,
+					"FADE_AT": 500,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.3,
+					"SINGLE_FREQUENCY": 0.2,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Street lamps, pair": {
+			"colour": [0.84, 0.91, 1],
+			"strength": 1.15,
+			"range": 90,
+			"spot": 174,
+			"sharpness": 0.8,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.2,
+					"FADE_AT": 500,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.3,
+					"SINGLE_FREQUENCY": 0.2,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Street lamps, orange": {
+			"colour": [1, 0.56, 0.2],
+			"strength": 2.2,
+			"range": 75,
+			"spot": 174,
+			"sharpness": 0.8,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.2,
+					"FADE_AT": 500,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.3,
+					"SINGLE_FREQUENCY": 0.2,
+					"SHADOWS": 0
+				}
+			}
+		},
 		"Building lamps": {
 			"colour": [1, 0.84, 0.62],
 			"strength": 0.15,
@@ -52,6 +109,44 @@
 					"FADE_AT": 300,
 					"FADE_SMOOTH": 40,
 					"DIFFUSE_CONCENTRATION": 0.6,
+					"SINGLE_FREQUENCY": 0,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"Town lamps": {
+			"colour": [1, 0.74, 0.44],
+			"strength": 3,
+			"range": 24,
+			"spot": 160,
+			"sharpness": 0.2,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.3,
+					"FADE_AT": 260,
+					"FADE_SMOOTH": 60,
+					"DIFFUSE_CONCENTRATION": 0.5,
+					"SINGLE_FREQUENCY": 0.2,
+					"SHADOWS": 0
+				}
+			}
+		},
+		"White lamps": {
+			"colour": [0.86, 0.93, 1],
+			"strength": 4,
+			"range": 16,
+			"spot": 170,
+			"sharpness": 0.2,
+			"facing": [0, -1, 0],
+			"night_only": true,
+			"targets": {
+				"ac": {
+					"RANGE_GRADIENT_OFFSET": 0.3,
+					"FADE_AT": 300,
+					"FADE_SMOOTH": 40,
+					"DIFFUSE_CONCENTRATION": 0.35,
 					"SINGLE_FREQUENCY": 0,
 					"SHADOWS": 0
 				}

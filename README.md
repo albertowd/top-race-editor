@@ -180,7 +180,7 @@ Light poles, tyre walls, cones and boards, scenery (trees, fences), buildings an
 same way:
 
 1. Pick the category, then **Place** beside the kind (or press `O`). Where a kind has several models, choose one by
-   its picture first.
+   its picture first: rest the mouse on a picture to see it big.
 2. Click on the map to put one down. It faces the way the last one did, or along the nearest road.
 3. Drag it to move it; drag its white handle to turn it. `Shift` moves or turns all of its kind in the layout.
 
@@ -236,7 +236,9 @@ becomes bare earth. Where the ground is bare earth it is dry dirt on the higher 
 wet mud in the hollows where rain would stand, and in patches. Up close, in both Assetto Corsa and BeamNG, the grass,
 dirt and mud have textures of real ground on top (free scans from Poly Haven and ambientCG). The
 editor keeps showing the photo, so you still edit over the real place. The generated picture is made once, and made
-again when the photo or the terrain changes.
+again when the photo or the terrain changes. Where the photo misleads it (shadows, trees over the grass), give the
+track a corrected copy to read instead: `ground.covers` among the objects in `track.json`, the picture's path from the
+track's folder.
 
 ## Saving
 

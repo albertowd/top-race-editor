@@ -1,6 +1,7 @@
 // Buildings and scenery round a track, first made for Tarumã from its satellite picture and two onboard videos: the race direction's tower, the concrete grandstand, the
 // pit's two long roofs and its low wall with its banners, the lounge and its veranda, the sheds, the white kiosk, the water tower, the fence of concrete posts
-// bent at their tops, a utility pole, the drums, the ambulance parked by the pit exit, the podium and its backdrop, and the pines. Each at its own origin, its
+// bent at their tops, a utility pole, the drums, the ambulance parked by the pit exit, the podium and its backdrop, the pines, and the start light on its arm
+// that stood over the start line until the light was taken down (from a 2018 onboard). Each at its own origin, its
 // foot on the ground, its front along +z, metres; its own materials, their pictures made here, inside its file. A panel (the grandstand, the walls, the fence)
 // lies along x, to be bent along a curve.
 //
@@ -14,7 +15,8 @@ import { pngRgba } from "../src/engine/pictures";
 const MODELS = join(dirname(fileURLToPath(import.meta.url)), "..", "models");
 type V2 = [number, number];
 type V3 = [number, number, number];
-type Part = { name: string; material: string; P: number[]; N: number[]; U: number[]; T: number[]; I: number[] };
+/** A model's part: its mesh, named after the model (<id>_<name>), or by its own name where it has one (node: a start lamp, which the games find by it). */
+type Part = { name: string; material: string; P: number[]; N: number[]; U: number[]; T: number[]; I: number[]; node?: string };
 type Model = Map<string, Part>;
 
 const part = (m: Model, material: string): Part => {
@@ -22,6 +24,15 @@ const part = (m: Model, material: string): Part => {
 	if (!p) {
 		p = { name: material, material, P: [], N: [], U: [], T: [], I: [] };
 		m.set(material, p);
+	}
+	return p;
+};
+/** A part named as the games know it (KS_START_LIGHT_0...), of a material. */
+const named = (m: Model, node: string, material: string): Part => {
+	let p = m.get(node);
+	if (!p) {
+		p = { name: node, material, P: [], N: [], U: [], T: [], I: [], node };
+		m.set(node, p);
 	}
 	return p;
 };
@@ -337,6 +348,40 @@ const PICS: Record<string, Pic> = {
 	SiteBackdrop: picture(1024, 492, (_u, _v, x, y) => {
 		const s = 1 + 0.03 * grain(x / 1024, y / 492, 127);
 		return [20 * s, 20 * s, 22 * s];
+	}),
+	// (the start light's arm: white paint gone dull, grime run down it in streaks)
+	StartArmPaint: picture(256, 256, (u, v) => {
+		const streak = Math.max(0, noise(u, 0.5, 24, 131)) * (0.5 + 0.5 * noise(u, v, 3, 133));
+		const s = 1 + 0.05 * grain(u, v, 135) - 0.2 * streak;
+		return [210 * s, 208 * s, 200 * s];
+	}),
+	// (its lamps' housings, black; their lenses, dark as when they are off (the games light them): the start lamps' red glass, a green one and an amber
+	// one, rings in the glass)
+	StartArmHousing: plain([30, 31, 33], 137, 0.06),
+	StartArmLamp: picture(64, 64, (u, v) => {
+		const s = 0.8 + 0.2 * Math.cos(Math.hypot(u - 0.5, v - 0.5) * 50);
+		return [92 * s, 16 * s, 14 * s];
+	}),
+	StartArmAmber: picture(64, 64, (u, v) => {
+		const s = 0.8 + 0.2 * Math.cos(Math.hypot(u - 0.5, v - 0.5) * 50);
+		return [118 * s, 72 * s, 22 * s];
+	}),
+	StartArmGreen: picture(64, 64, (u, v) => {
+		const s = 0.8 + 0.2 * Math.cos(Math.hypot(u - 0.5, v - 0.5) * 50);
+		return [22 * s, 72 * s, 40 * s];
+	}),
+	// (its two signs, plain: a white one with a chequered band along its top and its foot, and a white one with a blue band along its foot; a track's own
+	// words on them are its own StartArmSign and StartArmSign2, in its source/textures/models)
+	StartArmSign: picture(512, 220, (_u, _v, x, y) => {
+		const s = 1 + 0.03 * grain(x / 512, y / 220, 139);
+		const band = y < 34 || y >= 186;
+		const yy = y < 34 ? y : y - 186;
+		if (band && yy >= 6 && yy < 28) return (Math.floor(x / 11) + Math.floor((yy - 6) / 11)) % 2 ? [24 * s, 24 * s, 26 * s] : [236 * s, 236 * s, 232 * s];
+		return [236 * s, 236 * s, 232 * s];
+	}),
+	StartArmSign2: picture(512, 168, (_u, _v, x, y) => {
+		const s = 1 + 0.03 * grain(x / 512, y / 168, 141);
+		return y > 146 ? [62 * s, 150 * s, 206 * s] : [236 * s, 236 * s, 232 * s];
 	}),
 };
 
@@ -1964,6 +2009,87 @@ model("pine_0", (m) => pine(m, 15.5, 3.4, 0.55, 46, 3));
 model("pine_1", (m) => pine(m, 18, 3, 0.6, 42, 7));
 model("pine_2", (m) => pine(m, 12.5, 3.2, 0.42, 44, 13));
 
+/** A box section swept along a line in the x-y plane (its points in order from its foot), deep across the line in that plane and thick along z: its two
+ * faces, its two edges, and its end. */
+function sweep(m: Model, material: string, line: V2[], deep: number, thick: number) {
+	const p = part(m, material);
+	const last = line.length - 1;
+	const along = line.map((_, i) => {
+		const [a, b] = [line[Math.max(0, i - 1)] as V2, line[Math.min(last, i + 1)] as V2];
+		return unit([b[0] - a[0], b[1] - a[1], 0]);
+	});
+	// (its inner edge: to the left of the line going along it, where the arm bends to)
+	const inner = along.map((t): V3 => [-t[1], t[0], 0]);
+	const at = (i: number, side: number, z: number): V3 => {
+		const [q, n] = [line[i] as V2, inner[i] as V3];
+		return [q[0] + (n[0] * side * deep) / 2, q[1] + (n[1] * side * deep) / 2, z];
+	};
+	const [zf, zb] = [-thick / 2, thick / 2];
+	for (let i = 0; i < last; i++) {
+		const n = unit([(inner[i] as V3)[0] + (inner[i + 1] as V3)[0], (inner[i] as V3)[1] + (inner[i + 1] as V3)[1], 0]);
+		quad(p, [at(i, 1, zf), at(i + 1, 1, zf), at(i + 1, -1, zf), at(i, -1, zf)], [0, 0, -1], 1);
+		quad(p, [at(i, 1, zb), at(i + 1, 1, zb), at(i + 1, -1, zb), at(i, -1, zb)], [0, 0, 1], 1);
+		quad(p, [at(i, 1, zf), at(i + 1, 1, zf), at(i + 1, 1, zb), at(i, 1, zb)], n, 1);
+		quad(p, [at(i, -1, zf), at(i + 1, -1, zf), at(i + 1, -1, zb), at(i, -1, zb)], mulOf(n, -1), 1);
+	}
+	quad(p, [at(last, 1, zf), at(last, -1, zf), at(last, -1, zb), at(last, 1, zb)], along[last] as V3, 1);
+}
+
+/** A round lens facing -z, its middle at c. */
+function lens(p: Part, c: V3, r: number, n = 16) {
+	const turn = Array.from({ length: n }, (_, i) => (2 * Math.PI * i) / n);
+	face(
+		p,
+		// (clockwise in x-y, so it faces -z)
+		turn.map((a): V3 => [c[0] + r * Math.cos(a), c[1] - r * Math.sin(a), c[2]]),
+		turn.map((a): V2 => [0.5 + Math.cos(a) / 2, 0.5 + Math.sin(a) / 2]),
+	);
+}
+
+// the start light on its arm, as Tarumã had it over its start line until it was taken down (an onboard of October 2018, its first 10 s, shows it; its sizes
+// measured on it against the start line, 7 m across): a white steel arm of a box section from a concrete footing beside the track, curving up and over it to
+// a straight beam 3.55 m up; under the beam's end three heads of two red lamps each (the start lamps, each head lit as one, in turn from the driver's left:
+// KS_START_LIGHT_0 to 2), then a green lamp and an amber one hung on short stems; two signs on its face to the grid. Its origin the post's foot, the beam
+// reaching across the track to the right (-x) of a driver coming to it, the lamps facing back along -z to the karts: placed with its heading along the track,
+// as the start gantry is.
+const ARM = { reach: 6.8, rise: 3.34, bend: 2.4, deep: 0.42, thick: 0.25 };
+model("start_arm", (m) => {
+	box(m, "SiteConcrete", [-0.45, BELOW, -0.35], [0.45, 0.12, 0.35], 1, "y");
+	const curve = Array.from({ length: 17 }, (_, k): V2 => {
+		const t = (k / 16) * (Math.PI / 2);
+		return [-ARM.bend * (1 - Math.cos(t)), ARM.rise * Math.sin(t)];
+	});
+	sweep(m, "StartArmPaint", [[0, BELOW], ...curve, [-ARM.reach, ARM.rise]], ARM.deep, ARM.thick);
+	const under = ARM.rise - ARM.deep / 2;
+	const front = -0.11;
+	/** A visor over a lens: a slab out from the housing's face over its top. */
+	const visor = (x: number, y: number, w: number) => box(m, "StartArmHousing", [x - w / 2, y, front - 0.13], [x + w / 2, y + 0.02, front], 1, "Z");
+	// (the start lamps: three heads of two, the nearest the post first)
+	[-5.5, -5.8, -6.1].forEach((x, i) => {
+		box(m, "StartArmHousing", [x - 0.03, under - 0.04, -0.03], [x + 0.03, under + 0.02, 0.03], 1, "Y");
+		box(m, "StartArmHousing", [x - 0.13, under - 0.55, front], [x + 0.13, under - 0.03, -front], 1);
+		for (const y of [under - 0.165, under - 0.415]) {
+			lens(named(m, `KS_START_LIGHT_${i}`, "StartArmLamp"), [x, y, front - 0.005], 0.09);
+			visor(x, y + 0.09, 0.22);
+		}
+	});
+	// (the green lamp and the amber one, each on a stem)
+	for (const [x, colour] of [
+		[-6.39, "StartArmGreen"],
+		[-6.65, "StartArmAmber"],
+	] as [number, string][]) {
+		round(m, "StartArmHousing", [x, under + 0.02, 0], [x, under - 0.18, 0], 0.02, 0.02, 6, false);
+		box(m, "StartArmHousing", [x - 0.11, under - 0.42, -0.1], [x + 0.11, under - 0.18, 0.1], 1);
+		lens(part(m, colour), [x, under - 0.3, -0.105], 0.08);
+		visor(x, under - 0.22, 0.18);
+	}
+	// (the signs on the beam's face to the grid: the chequered one, then the blue one over the lamps)
+	const sign = (material: string, x: number, w: number, h: number) =>
+		rect(part(m, material), [x + w / 2, ARM.rise - h / 2, -ARM.thick / 2 - 0.012], [-w, 0, 0], [0, h, 0], 0);
+	sign("StartArmSign", -4.3, 0.6, 0.26);
+	sign("StartArmSign2", -6.0, 0.9, 0.3);
+});
+
 // ---- the glb -------------------------------------------------------------------------------------------------------
 
 const COLUMNS: Record<string, number> = { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 };
@@ -2024,7 +2150,7 @@ async function write(id: string, m: Model) {
 		};
 		const indices = accessor(new Uint16Array(p.I), "SCALAR");
 		meshes.push({ name: p.name, primitives: [{ attributes, indices, material: made.get(p.material), mode: 4 }] });
-		nodes.push({ name: `${id}_${p.name}`.toUpperCase(), mesh: meshes.length - 1 });
+		nodes.push({ name: p.node ?? `${id}_${p.name}`.toUpperCase(), mesh: meshes.length - 1 });
 		triangles += p.I.length / 3;
 		p.P.forEach((v, i) => {
 			lo[i % 3] = Math.min(lo[i % 3] as number, v);

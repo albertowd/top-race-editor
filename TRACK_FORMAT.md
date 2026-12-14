@@ -103,7 +103,7 @@ A node's name is free. No game reads meaning from names. A game's build gives ea
 What decides the surface of what the build makes:
 
 - a road: its `material` in track.json's `roads`, whose entry in materials.json has the `surface`;
-- a rumble: its kind's material (KerbRamp, KerbConcrete, KerbRound, KerbFloor), the same way (`rumble`);
+- a rumble: its kind's material (KerbRamp, KerbConcrete, KerbPavers, KerbRibs, KerbRound, KerbFloor), the same way (`rumble`);
 - the ground: `grass`, or the generated ground's own kinds (grass, dirt, mud);
 - paint: `visual`, laid just over the road, never a driving surface.
 

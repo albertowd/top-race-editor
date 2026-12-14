@@ -100,6 +100,7 @@ function fakeEngine() {
 				exists: false,
 			};
 		}
+		if (path === "/api/open") return { ok: true };
 		if (path === "/api/wizard/start") return job({});
 		if (path.startsWith("/api/wizard/job")) {
 			polls++;
@@ -138,7 +139,8 @@ describe("the wizard", () => {
 	it("finds a place, keeps a key, estimates the plan, makes the track and says how to open it", async () => {
 		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 		const { api, asked } = fakeEngine();
-		render(<Wizard api={api} pollMs={5} settleMs={5} />);
+		const toEditor = vi.fn();
+		render(<Wizard api={api} pollMs={5} settleMs={5} toEditor={toEditor} />);
 		expect(await screen.findByRole("heading", { name: "New Track" })).toBeInTheDocument();
 		const make = screen.getByRole("button", { name: "Make the Track" });
 		expect(make).toBeDisabled();
@@ -170,13 +172,18 @@ describe("the wizard", () => {
 		await userEvent.clear(width);
 		await userEvent.type(width, "1200");
 		await waitFor(() => expect(screen.getByRole("button", { name: "Make the Track" })).toBeEnabled());
-		// (made: its steps as it goes, then the command that opens it)
+		// (made: its steps as it goes, then the ways to open it)
 		await userEvent.click(screen.getByRole("button", { name: "Make the Track" }));
 		const start = asked.find((a) => a.path === "/api/wizard/start")?.body as { plan: Plan };
 		expect(start.plan).toMatchObject({ name: "Velopark", lat: -29.82, lon: -51.32, width: 1200, image: "esri" });
 		expect(start.plan.folder).toBeUndefined();
 		expect(await screen.findByText(/Made in D:\/projects\/my-park/)).toBeInTheDocument();
 		expect(screen.getByText('npm run desktop -- --project "D:/projects/my-park"')).toBeInTheDocument();
+		// (opened: the engine's from now on, the editor's page shown on it)
+		expect(toEditor).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole("button", { name: "Open It" }));
+		await waitFor(() => expect(toEditor).toHaveBeenCalled());
+		expect(asked.at(-1)).toEqual({ path: "/api/open", body: { folder: "D:/projects/my-park" } });
 	});
 
 	it("says so when the engine has no wizard", async () => {

@@ -1,6 +1,7 @@
 // The models' pictures (public/models), drawn from each catalogue model's .glb as the build reads it (its parts but its hull, those it draws near): its icon,
-// <id>.png, seen from its front-left and above, and its picture from straight above, <id>.top.png, its front at the picture's top, `top` metres across with the
-// model's origin in its middle, as the map draws it; flat shaded, on nothing (transparent). Each material is coloured with its own picture: the model's
+// <id>.png, seen from its front-left and above, the same big on light grey and on dark grey, <id>.light.png and <id>.dark.png, shown while the mouse rests on the
+// icon, and its picture from straight above, <id>.top.png, its front at the picture's top, `top` metres across with the model's origin in its middle, as the map draws it; the icon on nothing (transparent), lit as in a
+// studio, each material as it shines (FINISHES: its glass, its steel, its paint); the one from above flat shaded, on nothing. Each material is coloured with its own picture: the model's
 // texture, else the material library's colour picture (the editor's, models/library, with a track's over it where one is given), sampled at its points' UVs;
 // else a plain colour of its name. The catalogue's `top` is written as drawn.
 //
@@ -22,6 +23,9 @@ const CATALOGUE = join(MODELS, "catalogue.json");
 
 /** the icon's side, in pixels */
 const ICON = 128;
+/** the big ones', and the greys they are on: a light window's and a dark one's (a tyre seen on the dark, a white van on the light) */
+const BIG = 512;
+const GREYS = { light: 226, dark: 74 };
 /** the picture from above: pixels a metre, its side at least and at most */
 const TOP_PPM = 12;
 const TOP_MIN = 48;
@@ -169,6 +173,23 @@ function plain(name) {
 	return [f(0) * 255, f(8) * 255, f(4) * 255];
 }
 
+/** How materials shine, by their names (the first that fits; none of them says, the editor's models' own say nothing): its highlight's strength and how tight
+ * it is, how much of the studio it mirrors looked at straight on, and whether what it mirrors takes its colour (a metal). */
+const FINISHES = [
+	[/glass|tint|window|solar|timing|page/i, { spec: 0.9, exp: 140, mirror: 0.16 }],
+	[/rubber|tyre|grip|seat|hose|protector/i, { spec: 0.3, exp: 7, mirror: 0.06 }],
+	[/needle|leaf|leaves|bark|foliage|euca|broad|palm|pine|bamboo/i, { spec: 0.06, exp: 10, mirror: 0 }],
+	[/concrete|plaster|brick|wood|block|slab|ground|rock|pole$|plank|tiles|fabric|backdrop|coping|pillar/i, { spec: 0.07, exp: 10, mirror: 0.01 }],
+	[/steel|alu|rim|metal|disc|sprocket|chain|exhaust|flashing|frame|wire|post|tank|anodized|caliper/i, { spec: 0.55, exp: 36, mirror: 0.22, metal: true }],
+	[
+		/van|livery|lamp|globe|stripe|plastic|cabin|podium|red|blue|green|amber|orange|door|housing|cover|sign|board|engine|cone|drum/i,
+		{ spec: 0.5, exp: 60, mirror: 0.06 },
+	],
+	[/roof|sheet|cladding|wall|white|paint|fascia|pylon/i, { spec: 0.22, exp: 24, mirror: 0.04 }],
+];
+const PLAIN_FINISH = { spec: 0.14, exp: 16, mirror: 0.02 };
+const finishOf = (name) => FINISHES.find(([fits]) => fits.test(name))?.[1] ?? PLAIN_FINISH;
+
 /** A part's look: its picture (null: none), its colour where it has none, and how its alpha counts. */
 async function lookOf(part) {
 	const name = part.material;
@@ -218,9 +239,18 @@ async function trianglesOf(meta, parts) {
 		if (p.part === meta.hull || p.seen === false) continue;
 		const lod = meta.lods?.[p.part];
 		if (lod && lod[0] > 0) continue;
-		const look = await lookOf(p);
+		const look = { ...(await lookOf(p)), finish: finishOf(p.material) };
 		for (let f = 0; f < p.F.length; f += 3) {
-			const c = [p.F[f], p.F[f + 1], p.F[f + 2]].map((i) => [p.V[i * 11], p.V[i * 11 + 1], p.V[i * 11 + 2], p.V[i * 11 + 6], p.V[i * 11 + 7]]);
+			const c = [p.F[f], p.F[f + 1], p.F[f + 2]].map((i) => [
+				p.V[i * 11],
+				p.V[i * 11 + 1],
+				p.V[i * 11 + 2],
+				p.V[i * 11 + 6],
+				p.V[i * 11 + 7],
+				p.V[i * 11 + 3],
+				p.V[i * 11 + 4],
+				p.V[i * 11 + 5],
+			]);
 			out.push({ c, look });
 		}
 	}
@@ -234,9 +264,35 @@ const norm = (v) => {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+/** The studio a shiny thing mirrors, along a way out of it (r): its light floor, its bright horizon, its grey ceiling, and the big soft lamp at the light. */
+function studio(x, y, z, light) {
+	const sky = y > 0 ? 0.82 - 0.34 * y : 0.82 + 0.62 * Math.max(-1, y * 1.6);
+	const lamp = Math.min(1, Math.max(0, (x * light[0] + y * light[1] + z * light[2] - 0.72) / 0.16));
+	return Math.max(0.12, sky) * 200 + lamp * lamp * (3 - 2 * lamp) * 75;
+}
+
+/** A point of a shiny picture lit: its colour (rgb, 0 to 255) under the light, its highlight and what it mirrors of the studio, seen along -eye; returns how
+ * much of it is mirror (a glass shows that much more). n: its normal, turned to the eye. */
+function shine(rgb, n, eye, light, finish) {
+	const nv = Math.max(0, dot(n, eye));
+	const nl = dot(n, light);
+	// (the light, the sky's share from above, a little back from the floor)
+	const lit = 0.34 + 0.2 * (n[1] * 0.5 + 0.5) + 0.58 * Math.max(0, nl);
+	const h = norm([light[0] + eye[0], light[1] + eye[1], light[2] + eye[2]]);
+	const high = finish.spec * Math.max(0, dot(n, h)) ** finish.exp * 255;
+	const mirror = finish.mirror + (Math.min(0.75, finish.mirror * 5) - finish.mirror) * (1 - nv) ** 4;
+	const seen = studio(2 * nv * n[0] - eye[0], 2 * nv * n[1] - eye[1], 2 * nv * n[2] - eye[2], light);
+	for (let j = 0; j < 3; j++) {
+		const own = rgb[j];
+		const back = finish.metal ? seen * (0.35 + (0.65 * own) / 255) : seen;
+		rgb[j] = Math.min(255, own * lit * (1 - mirror) + back * mirror + high);
+	}
+	return Math.min(1, mirror + high / 255);
+}
+
 /** The triangles drawn on a picture side by side pixels: seen along -back (right and up the picture's), each point at (centre + its right * scale, centre - its
- * up * scale), lit from light; RGBA, its alpha how much of each pixel is covered. */
-function draw(tris, side, view, light) {
+ * up * scale), lit from light, flat, or as its materials shine (shiny); RGBA, its alpha how much of each pixel is covered. */
+function draw(tris, side, view, light, shiny = false) {
 	const W = side * FINE;
 	const depth = new Float32Array(W * W).fill(-Infinity);
 	const colour = new Float32Array(W * W * 4);
@@ -253,6 +309,12 @@ function draw(tris, side, view, light) {
 			let n = norm(cross(sub(t.c[1], t.c[0]), sub(t.c[2], t.c[0])));
 			if (dot(n, back) < 0) n = n.map((x) => -x);
 			const shade = Math.min(1.08, 0.5 + 0.58 * Math.max(0, dot(n, light)));
+			// (each corner's own normal, on the side the face is seen from; none: the face's)
+			const N = t.c.map((q) => {
+				const own = norm([q[5], q[6], q[7]]);
+				const k = dot(own, n);
+				return Math.abs(k) < 0.05 ? n : k < 0 ? own.map((x) => -x) : own;
+			});
 			raster(P, W, (i, b0, b1, b2) => {
 				const z = b0 * P[0][2] + b1 * P[1][2] + b2 * P[2][2];
 				if (z <= depth[i]) return;
@@ -269,12 +331,24 @@ function draw(tris, side, view, light) {
 					if (t.look.alpha !== "opaque") a = pic.data[o + 3] / 255;
 				}
 				if (t.look.alpha === "mask" && a < 0.5) return;
+				let lit = shade;
+				if (shiny) {
+					// (seen from a camera not far, so a flat face mirrors a little different things along it)
+					const dx = (((i % W) + 0.5) / W - 0.5) * 0.7;
+					const dy = (0.5 - (Math.floor(i / W) + 0.5) / W) * 0.7;
+					const eye = norm([0, 1, 2].map((j) => back[j] - right[j] * dx - up[j] * dy));
+					const at = norm([0, 1, 2].map((j) => b0 * N[0][j] + b1 * N[1][j] + b2 * N[2][j]));
+					rgb = [...rgb];
+					const mirror = shine(rgb, at, eye, light, t.look.finish);
+					if (blend) a = Math.max(a, mirror);
+					lit = 1;
+				}
 				if (!blend) {
 					depth[i] = z;
 					a = 1;
 				} else a = Math.max(a, 0.35);
 				const k = i * 4;
-				for (let j = 0; j < 3; j++) colour[k + j] = colour[k + j] * (1 - a) + Math.min(255, rgb[j] * shade) * a;
+				for (let j = 0; j < 3; j++) colour[k + j] = colour[k + j] * (1 - a) + Math.min(255, rgb[j] * lit) * a;
 				colour[k + 3] = colour[k + 3] * (1 - a) + a;
 			});
 		}
@@ -320,8 +394,8 @@ function raster(P, W, put) {
 		}
 }
 
-/** Its icon: seen from its front-left (its own left, +x, on the right) and above, the whole of it filling the square. */
-function icon(tris) {
+/** Its icon: seen from its front-left (its own left, +x, on the right) and above, the whole of it filling the square, side pixels across. */
+function icon(tris, side) {
 	const az = (35 * Math.PI) / 180;
 	const el = (28 * Math.PI) / 180;
 	const back = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
@@ -335,18 +409,28 @@ function icon(tris) {
 			lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1])];
 			hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1])];
 		}
-	const scale = (ICON * 0.9) / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-6);
+	const scale = (side * 0.9) / Math.max(hi[0] - lo[0], hi[1] - lo[1], 1e-6);
 	const view = {
 		right,
 		up,
 		back,
 		scale,
-		cx: ICON / 2 - ((lo[0] + hi[0]) / 2) * scale,
-		cy: ICON / 2 - ((lo[1] + hi[1]) / 2) * scale,
+		cx: side / 2 - ((lo[0] + hi[0]) / 2) * scale,
+		cy: side / 2 - ((lo[1] + hi[1]) / 2) * scale,
 	};
 	// (lit from above the eye, a little from its left)
 	const light = norm([0, 1, 2].map((j) => right[j] * -0.35 + up[j] * 0.75 + back[j] * 0.55));
-	return draw(tris, ICON, view, light);
+	return draw(tris, side, view, light, true);
+}
+
+/** A picture laid on a plain grey, nothing of it see-through. */
+function laidOn(rgba, grey) {
+	const out = new Uint8Array(rgba.length).fill(255);
+	for (let i = 0; i < rgba.length; i += 4) {
+		const a = rgba[i + 3] / 255;
+		for (let c = 0; c < 3; c++) out[i + c] = Math.round(rgba[i + c] * a + grey * (1 - a));
+	}
+	return out;
 }
 
 /** Its picture from above: its front at the top (its own left, +x, on the left), top metres across. */
@@ -374,14 +458,17 @@ for (const id of ids) {
 	const tris = await trianglesOf(meta, await loadTemplate(src, meta));
 	const top = topOf(tris);
 	const above = fromAbove(tris, top);
-	writeFileSync(join(PICTURES, `${id}.png`), png(ICON, ICON, icon(tris)));
+	writeFileSync(join(PICTURES, `${id}.png`), png(ICON, ICON, icon(tris, ICON)));
+	const big = icon(tris, BIG);
+	for (const [theme, grey] of Object.entries(GREYS)) writeFileSync(join(PICTURES, `${id}.${theme}.png`), png(BIG, BIG, laidOn(big, grey)));
 	writeFileSync(join(PICTURES, `${id}.top.png`), png(above.side, above.side, above.rgba));
 	tops[id] = top;
 	console.log(`${id}: ${tris.length} triangles, ${top} m across from above (${above.side} px)`);
 }
 
 // (each model's top, in its catalogue's text as it is)
-let text = readFileSync(CATALOGUE, "utf-8");
+const was = readFileSync(CATALOGUE, "utf-8");
+let text = was;
 for (const [id, top] of Object.entries(tops)) {
 	const start = text.indexOf(`"id": "${id}"`);
 	const next = text.indexOf('"id": "', start + 1);
@@ -392,4 +479,4 @@ for (const [id, top] of Object.entries(tops)) {
 		: block.replace(/("size": \[[^\]]*\],\n)(\s*)/, `$1$2"top": ${top},\n$2`);
 	text = text.slice(0, start) + made + text.slice(end);
 }
-writeFileSync(CATALOGUE, text);
+if (text !== was) writeFileSync(CATALOGUE, text);

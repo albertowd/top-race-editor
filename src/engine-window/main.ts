@@ -27,6 +27,7 @@ declare global {
 			system: SystemHost;
 			fetch: WizardHost["fetch"];
 			keysFile: string;
+			newTracks: string;
 			project?: NonNullable<HostEnv["project"]>;
 		};
 	}
@@ -77,6 +78,7 @@ const env: HostEnv = {
 		triangle: triangleHere,
 		// (the new-track wizard: the providers asked from Node, their pictures decoded and made JPEG by Chromium)
 		wizard: { host: { fetch: given.fetch, decodeRgb, encodeJpeg }, keys: given.keysFile },
+		newTracks: given.newTracks,
 		// (the BeamNG level: its pictures read and made by Chromium, its starts' places rendered by the GPU; the AC layouts' pictures too)
 		beamng: { decodeRgb, encodeJpeg, mapPreview, outline, render },
 		// (the rFactor 2 location's pictures: drawn by Chromium, the track rendered under some)

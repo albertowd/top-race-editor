@@ -758,8 +758,10 @@ function addModelAt(o: TrackObjects, layout: string, kind: ModelKind, [x, z]: Ve
 		if (isCurve(w)) {
 			w.closed ??= false;
 			w.rows ??= 1;
-			// (a building or the like laid along a curve is bent along it)
-			w.fit ??= CURVED_KINDS.has(kind) ? "place" : "bend";
+			// (laid as its catalogue lays it first: a fence or a building bent along it, a tyre wall in upright stacks; a fence's panels upright would stand
+			// across it a panel's depth apart)
+			const first = modelInfo(w.model)?.fits?.[0];
+			w.fit ??= first === "place" || first === "bend" ? first : CURVED_KINDS.has(kind) ? "place" : "bend";
 			delete w.heading;
 		}
 		return { kind, i: extra.within, j };

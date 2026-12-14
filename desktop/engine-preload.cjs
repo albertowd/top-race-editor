@@ -51,6 +51,8 @@ window.engineEnv = {
 	system: system(),
 	// (the new-track wizard's: the providers asked from Node, as the editor; its keys kept on this computer)
 	fetch: httpFetch,
+	// (and the folder it makes tracks in while none is open: the user's documents)
+	newTracks: slashes(given("--top-race-documents=") || os.homedir()),
 	keysFile: (process.env.TOP_RACE_KEYS || path.join(home, "keys.json")).split(path.sep).join("/"),
 };
 // (the track open: the one the app was started on, then each opened (the page's /api/open))

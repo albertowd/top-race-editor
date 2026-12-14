@@ -25,26 +25,27 @@ A placed thing's `heading` (radians from +z towards +x) turns the model about y.
 `catalogue.json` is `{ "about": ..., "models": [...] }`, the models in the order the page lists them (each kind's
 first is the one a new one of it is). Each model:
 
-| Field         | What                                                                                                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | its name: what a track's objects and trees say they are                                                                                                              |
-| `file`        | its `.glb`, here: `<id>.glb`                                                                                                                                         |
-| `kind`        | what the page places it as: `cones`, `boards`, `poles`, `tyres`, `trees`, `fences`, `sheds` (buildings), `statics` (the rest standing as it is), `gantries`, `karts` |
-| `label`       | its name on the page                                                                                                                                                 |
-| `description` | what it is, at more length (where said)                                                                                                                              |
-| `materials`   | where its materials are, so how it is read (below)                                                                                                                   |
-| `size`        | metres across (x), high (y), deep (z)                                                                                                                                |
-| `top`         | metres across its picture from above, the origin in its middle (written by `npm run pictures`)                                                                       |
-| `triangles`   | its faces, its hull's not counted                                                                                                                                    |
-| `fits`        | how it may be placed: `place` (one where clicked), `bend` (panels along a curve)                                                                                     |
-| `collision`   | the collisions it may have, its default first: `none`, `static`, `dynamic` (knocked about), `wall`, `model` (its own meshes')                                        |
-| `hull`        | its part the games' collisions are of, unseen (`hull`)                                                                                                               |
-| `lights`      | its lamps: each `{ series, at, facing }` in its own frame (right, up, forward), the series the track's `source/lights.json` names; no `facing`, all round            |
-| `draw`        | the metres it is drawn from and to, near and far (`null`: as far as the game draws); none, always                                                                    |
-| `lods`        | each part's own `draw` (a far stand-in, say)                                                                                                                         |
-| `stack`       | a stack (tyres), as many high as its object's `tyres` says: how many the model is (`count`), metres from one to the next (`pitch`)                                   |
-| `source`      | where it was made from                                                                                                                                               |
-| `wrong_faces` | faces wound against their normals (`against`) or without area (`thin`), where they were counted                                                                      |
+| Field         | What                                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | its name: what a track's objects and trees say they are                                                                                                                                             |
+| `file`        | its `.glb`, here: `<id>.glb`                                                                                                                                                                        |
+| `kind`        | what the page places it as: `cones`, `boards`, `poles`, `tyres`, `trees`, `fences`, `sheds` (buildings), `statics` (the rest standing as it is), `gantries`, `karts`                                |
+| `label`       | its name on the page                                                                                                                                                                                |
+| `description` | what it is, at more length (where said)                                                                                                                                                             |
+| `materials`   | where its materials are, so how it is read (below)                                                                                                                                                  |
+| `size`        | metres across (x), high (y), deep (z)                                                                                                                                                               |
+| `top`         | metres across its picture from above, the origin in its middle (written by `npm run pictures`)                                                                                                      |
+| `triangles`   | its faces, its hull's not counted                                                                                                                                                                   |
+| `fits`        | how it may be placed: `place` (one where clicked), `bend` (panels along a curve)                                                                                                                    |
+| `collision`   | the collisions it may have, its default first: `none`, `static`, `dynamic` (knocked about), `wall`, `model` (its own meshes')                                                                       |
+| `hull`        | its part the games' collisions are of, unseen (`hull`)                                                                                                                                              |
+| `solids`      | its solid parts, each a box `[[low x, y, z], [high x, y, z]]` in its own frame: what a `static` one collides as, where a box round all of it would close its ways through (a pit building's stalls) |
+| `lights`      | its lamps: each `{ series, at, facing }` in its own frame (right, up, forward), the series the track's `source/lights.json` names; no `facing`, all round                                           |
+| `draw`        | the metres it is drawn from and to, near and far (`null`: as far as the game draws); none, always                                                                                                   |
+| `lods`        | each part's own `draw` (a far stand-in, say)                                                                                                                                                        |
+| `stack`       | a stack (tyres), as many high as its object's `tyres` says: how many the model is (`count`), metres from one to the next (`pitch`)                                                                  |
+| `source`      | where it was made from                                                                                                                                                                              |
+| `wrong_faces` | faces wound against their normals (`against`) or without area (`thin`), where they were counted                                                                                                     |
 
 `materials` is one of:
 
@@ -70,6 +71,14 @@ tower, the utility pole, the drums, the pines, the ambulance, the podium and its
 `npm run model:scenery`, [scripts/scenery.ts](../scripts/scenery.ts); the pictures it letters them with (the podium's
 numbers, the ambulance's) are in [scripts/pictures](../scripts/pictures). Its banners and backdrop are plain: a track
 gives them its own look with `SiteBanner` and `SiteBackdrop` in its library.
+
+A kart club's buildings on a hillside (the pit terrace and the passage under its end, the club's office and tower, the
+white blocks and hall, the judges' cabin, the paddock's shelter, the chain link fence, the wall along the street, the
+rock of a cut, the wooden light poles: `own`) are made by `npm run model:club`, [scripts/club.ts](../scripts/club.ts), first for Farroupilha.
+So is what a town has round it: plain houses of a few dozen triangles each, with lit windows but no lights of their own, to place by
+the hundred; flats, a works' hall, street lamps; a soccer pitch's lines and goal, and a stadium's stands.
+The rock is laid over the ground's own cut, each of its points on the ground under it: the terrain's edit makes the cut,
+the rock dresses it.
 
 The trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `npm run model:trees`,
 [scripts/trees.ts](../scripts/trees.ts), with their leaves' and bark's pictures in the editor's library, from Poly Haven's
@@ -98,21 +107,25 @@ still material where it has one) in the others. Each layout lists its own of eac
 
 ## Pictures
 
-Each model has two pictures in [public/models](../public/models), drawn from its `.glb` by
+Each model has four pictures in [public/models](../public/models), drawn from its `.glb` by
 [scripts/model-pictures.mjs](../scripts/model-pictures.mjs) (`npm run pictures`):
 
 - `<id>.png`: its icon, 128 pixels square, seen from its front-left and above;
+- `<id>.light.png` and `<id>.dark.png`: the same, 512 pixels square, on light grey and on dark grey, for a light and a
+  dark window: shown while the mouse rests on the icon;
 - `<id>.top.png`: seen from straight above, its front at the picture's top, `top` metres across (12 pixels a metre,
   48 to 1024 pixels), as the map draws it.
 
-They are drawn as the build reads the model (its parts but its hull, those it draws only far left out), flat shaded,
-on nothing: each material coloured by its own texture, else by the material library's colour picture (sampled at the
+They are drawn as the build reads the model (its parts but its hull, those it draws only far left out), the icon
+and the one from above on nothing, that one flat shaded, the others lit as in a studio, each material shining as its
+name says it is (`FINISHES` in the script: glass, metal, paint, rubber, concrete...): each material coloured by its own texture, else by the material library's colour picture (sampled at the
 model's UVs), else a plain colour of its name. The library is the editor's; `npm run pictures -- --track <folder>`
 lays a track's over it (its own look). `npm run pictures -- <id> ...` draws only those. Each run writes the models'
 `top` into the catalogue.
 
 `kind-<kind>.webp` is each kind's icon, for the kinds the editor places (a grid slot: a kart on its white box...); the
-static objects' is the chair's own, `chair.png`.
+static objects' is the chair's own, `chair.png`. While the mouse rests on one, a model of the kind shows big
+(`KIND_SHOWN` in [src/domain/models.ts](../src/domain/models.ts)), or the icon itself where the kind has no model.
 
 ## Adding a model
 

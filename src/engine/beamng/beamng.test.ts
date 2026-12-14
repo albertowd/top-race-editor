@@ -9,13 +9,13 @@ import { readPng } from "../dds";
 import { fromGltf, readGlb, toGltf, writeGlb } from "../gltf";
 import type { Kn5 } from "../kn5tree";
 import { ASPHALT_GREY, isPaintPicture } from "../wear";
-import { boardConfig, type gantry, lampMaterial } from "./board";
+import { boardConfig, gantry, lampMaterial } from "./board";
 import { type DaeMesh, writeDae } from "./dae";
 import { overGreyPng, writePng } from "./images";
 import { extensionFolder, levelModels, levelScripts, roadCover, windColours } from "./level";
 import { roadNetwork } from "./network";
 import { quat, type V3 } from "./races";
-import { groundOf, trackModel } from "./trackmodel";
+import { groundOf, type TrackMesh, trackModel } from "./trackmodel";
 
 const tri = {
 	name: "ROAD_3",
@@ -263,6 +263,32 @@ describe("the BeamNG level's parts", () => {
 			[["a", "b"], "a"],
 			[["a", "b"], "b"],
 		]);
+	});
+
+	it("lights a gantry's start lamps where it has no board (a start light on an arm): no faces, its middle its lamps'", () => {
+		const mesh = (name: string, x: number): TrackMesh => ({
+			name,
+			role: "visual",
+			surface: null,
+			visible: true,
+			draw: [0, null],
+			shadows: true,
+			grass: false,
+			material: null,
+			v: Float32Array.from([x, 3, 0, 0, 0, -1, 0, 0, x + 0.2, 3.6, 0, 0, 0, -1, 0, 0]),
+			f: Uint32Array.from([0, 1, 0]),
+		});
+		const g = gantry(
+			"track_start_arm_1",
+			[mesh("START_ARM_STARTARMPAINT", -40), mesh("KS_START_LIGHT_0", -8), mesh("KS_START_LIGHT_1", -9)],
+			(x, y, z) => [x, z, y],
+			0,
+			["track_start_arm_1_KS_START_LIGHT_0", "track_start_arm_1_KS_START_LIGHT_1"],
+			[],
+		);
+		expect(g.faces).toEqual([]);
+		expect(g.lamps).toHaveLength(2);
+		expect(g.centre.map((c) => Math.round(c * 100) / 100)).toEqual([-8.4, 0, 3.3]);
 	});
 
 	it("keeps the track's hours from UTC for the sky, which the board's script sets (BeamNG drops the TimeOfDay's)", () => {

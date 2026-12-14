@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { OBJECT_COLOURS } from "../canvas/objects";
 import { DASH, GAP } from "../domain/constants";
-import { heightOf, kindIcon, type ModelInfo, modelIcon, modelInfo, modelsOf, type TrackModel, TYRES_MAX } from "../domain/models";
+import { heightOf, kindBig, kindIcon, type ModelInfo, modelBig, modelIcon, modelInfo, modelsOf, type TrackModel, TYRES_MAX } from "../domain/models";
 import type {
 	LayoutKind,
 	LineColour,
@@ -52,16 +52,22 @@ import { CameraRows } from "./CameraRows";
 import { ExportName, Group, NumberField, type Options, Row, SelectField, TextField } from "./fields";
 import { type IconOption, IconSelect } from "./IconSelect";
 import { Icon } from "./icons";
+import { Thumb } from "./Thumb";
 
 const DEG = 180 / Math.PI;
 /** objects listed at most (a forest's thousands are picked on the map) */
 const LISTED = 300;
 const kindOptions = <K extends ObjectKind>(kinds: readonly K[]): IconOption<K>[] =>
-	kinds.map((k) => ({ value: k, label: OBJECT_LABELS[k].many, icon: kindIcon(k) }));
+	kinds.map((k) => ({ value: k, label: OBJECT_LABELS[k].many, icon: kindIcon(k), big: kindBig(k) }));
 
 const metres = (v: number) => `${Math.round(v * 10) / 10} m`;
+/** A model's whole size: across, deep and high (a stack so many tyres high), to the centimetre under a metre (a fence's few across). */
+const dimensions = (m: ModelInfo, tyres?: number): string => {
+	const [x, z, y] = [m.size[0], m.size[2], heightOf(m, tyres)].map((v) => (v < 1 ? `${Math.round(v * 100) / 100} m` : metres(v)));
+	return `${x} × ${z} × ${y} high`;
+};
 const modelOptions = (models: readonly ModelInfo[]): IconOption<string>[] =>
-	models.map((m) => ({ value: m.id, label: m.label, icon: modelIcon(m.id), hint: `${metres(m.size[1])} high` }));
+	models.map((m) => ({ value: m.id, label: m.label, icon: modelIcon(m.id), big: modelBig(m.id), hint: `${metres(m.size[1])} high`, size: dimensions(m) }));
 
 /** A kind's picture, beside its name (decoration: the name says what it is). */
 function KindIcon({ kind, size = 28 }: Readonly<{ kind: ObjectKind; size?: number }>) {
@@ -123,7 +129,7 @@ function KindIcon({ kind, size = 28 }: Readonly<{ kind: ObjectKind; size?: numbe
 				}}
 			/>
 		);
-	return <img className="kind-icon" src={kindIcon(kind)} alt="" width={size} height={size} />;
+	return <Thumb className="kind-icon" src={kindIcon(kind)} big={kindBig(kind)} label={OBJECT_LABELS[kind].many} size={size} />;
 }
 
 /** The objects of some kinds (default: all): the layout shown, each kind's count and placing it, their list, a layout's set copied from another's. */
@@ -438,7 +444,7 @@ export function ObjectList({ items }: Readonly<{ items: { kind: ObjectKind; i: n
 					return (
 						<li key={`${kind}:${i}`} className={on ? "sel" : undefined}>
 							<button type="button" className="row-button" aria-current={on} onClick={() => pick(kind, i)}>
-								<img className="kind-icon" src={modelIconOf(objects, kind, i) ?? kindIcon(kind)} alt="" width={24} height={24} loading="lazy" />
+								<PlacedThumb it={placedOf(objects, kind, i)} kind={kind} className="kind-icon" size={24} lazy />
 								<span className="row-title">{itemLabel(objects, layout, kind, i)}</span>
 							</button>
 						</li>
@@ -450,10 +456,12 @@ export function ObjectList({ items }: Readonly<{ items: { kind: ObjectKind; i: n
 	);
 }
 
-const modelIconOf = (o: TrackObjects, kind: ObjectKind, i: number): string | undefined => {
-	const placed = placedOf(o, kind, i);
-	return placed && modelIcon(placed.model);
-};
+/** A placed thing's picture: its model's (none: its kind's). */
+function PlacedThumb({ it, kind, ...rest }: Readonly<{ it: PlacedObject | undefined; kind: ObjectKind; className: string; size: number; lazy?: boolean }>) {
+	if (!it) return <Thumb src={kindIcon(kind)} big={kindBig(kind)} label={OBJECT_LABELS[kind].one} {...rest} />;
+	const info = modelInfo(it.model);
+	return <Thumb src={modelIcon(it.model)} big={modelBig(it.model)} label={info?.label ?? it.model} hint={info && dimensions(info, it.tyres)} {...rest} />;
+}
 
 function CopyRow({ objects, layout, kinds }: Readonly<{ objects: TrackObjects; layout: string; kinds: readonly LayoutKind[] }>) {
 	const ed = useEditor();
@@ -563,7 +571,7 @@ function heroFacts(
 ): string[] {
 	const facts: string[] = [];
 	if (it) {
-		if (info) facts.push(`${metres(info.size[0])} × ${metres(info.size[2])} × ${metres(heightOf(info, it.tyres))} high`);
+		if (info) facts.push(dimensions(info, it.tyres));
 		if (isCurve(it)) facts.push(`${it.curve.length} nodes along a curve`);
 		facts.push(COLLISION_LABELS[it.collision as keyof typeof COLLISION_LABELS] ?? it.collision);
 		const all = Object.keys(objects.layouts).length;
@@ -593,7 +601,7 @@ function ObjectHero({ objects, layout, pick }: Readonly<{ objects: TrackObjects;
 			) : pick.kind === "cameras" || pick.kind === "safety_car" ? (
 				<KindIcon kind={pick.kind} size={72} />
 			) : (
-				<img className="hero-picture" src={it ? modelIcon(it.model) : kindIcon(pick.kind)} alt="" width={72} height={72} />
+				<PlacedThumb it={it} kind={pick.kind} className="hero-picture" size={72} />
 			)}
 			<div className="hero-text">
 				<strong>{info?.label ?? (it ? it.model : label.one)}</strong>
@@ -1103,7 +1111,8 @@ function LightRows({
 /** The layouts ticked with one ticked or not. */
 const layoutsWith = (now: readonly string[], l: string, on: boolean) => (on ? [...now, l] : now.filter((x) => x !== l));
 
-/** The layouts an object is in: every one (those made later too), or those ticked (never none: the one shown kept). */
+/** The layouts an object is in: every one (those made later too), or those ticked. Each can be ticked off, with every one ticked too (the others kept),
+ * but for the last one left: never none, an object no layout shows. */
 function LayoutRows({
 	objects,
 	layout,
@@ -1118,6 +1127,7 @@ function LayoutRows({
 	const all = Object.keys(objects.layouts);
 	const every = !it.layouts;
 	const on = (l: string) => every || !!it.layouts?.includes(l);
+	const ticked = every ? all.length : (it.layouts?.length ?? 0);
 	return (
 		<fieldset className="layouts-of">
 			<legend>In</legend>
@@ -1134,11 +1144,11 @@ function LayoutRows({
 				every layout
 			</label>
 			{all.map((l) => (
-				<label key={l}>
+				<label key={l} title={on(l) && ticked <= 1 ? "Its only layout: tick another first" : undefined}>
 					<input
 						type="checkbox"
 						checked={on(l)}
-						disabled={every || (on(l) && (it.layouts?.length ?? 0) <= 1)}
+						disabled={on(l) && ticked <= 1}
 						onChange={(e) =>
 							edit((t) => {
 								const now = t.layouts ?? all;
@@ -1340,6 +1350,7 @@ function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: Object
 const COLOURS: Options<LineColour> = [
 	["white", "white"],
 	["yellow", "yellow"],
+	["red", "red"],
 	["concrete", "concrete (a repair strip)"],
 	["black", "black (a number on a white square)"],
 ];

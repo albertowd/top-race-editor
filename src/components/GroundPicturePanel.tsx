@@ -24,7 +24,7 @@ export function GroundPicturePanel() {
 					onChange={(v) =>
 						ed.changeObjects((d) => {
 							if (v === "photo") delete d.ground;
-							else d.ground = { picture: v };
+							else d.ground = { ...d.ground, picture: v };
 						})
 					}
 				/>

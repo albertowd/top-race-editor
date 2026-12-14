@@ -456,6 +456,9 @@ describe("the rumbles a car may drive over", () => {
 		const both = across("ramp_concrete");
 		expect(both(0.3)).toBe(true);
 		expect(both(0.9)).toBe(false);
+		const pavers = across("ramp_pavers");
+		expect(pavers(0.3)).toBe(true);
+		expect(pavers(1.2)).toBe(false);
 		const concrete = across("concrete");
 		expect(concrete(0.1)).toBe(false);
 		expect(concrete(0.4)).toBe(false);

@@ -2,6 +2,7 @@
 // The renders' views: a layout's picture the gantry its lap runs under, seen from the track before it; a layout whose lap runs under none, all of it from
 // above; a start's place from just behind it.
 import { describe, expect, it } from "vitest";
+import type { Kn5, Kn5Node } from "./kn5tree";
 import { gantryModels, gantryView, layoutView, overview, startView, type V3 } from "./trackrender";
 
 /** a ring of n points round the middle, r across (AC's axes, y up), running anticlockwise from above */
@@ -53,6 +54,20 @@ describe("a layout's picture", () => {
 			"track_gantry_a_still.kn5",
 			"track_gate_still.kn5",
 		]);
+	});
+
+	it("knows a gantry working in every layout, with no still twin, by its start lamps", () => {
+		const node = (name: string, children: Kn5Node[] = []) =>
+			({ name, kind: 1, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], children }) as unknown as Kn5Node;
+		const model = (...names: string[]) =>
+			({
+				root: node(
+					"root",
+					names.map((n) => node(n)),
+				),
+			}) as unknown as Kn5;
+		const models = { "track.kn5": model("1ROAD_MAIN"), "track_start_arm_1.kn5": model("START_ARM_STARTARMPAINT", "KS_START_LIGHT_0") };
+		expect(gantryModels(Object.keys(models), models)).toEqual(["track_start_arm_1.kn5"]);
 	});
 
 	it("is a start's place seen from behind it where it has no line", () => {

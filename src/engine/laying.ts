@@ -810,13 +810,30 @@ export function layObject(o: PlacedObject, meta: CatalogueModel, template: Templ
 	const over = meta.stack ? protectorSheet({ ...o, spacing: o.spacing || (size[2] as number) }, places, size, floor, sheet, meta.stack.pitch) : null;
 	if (over) out.parts.push({ ...over, lod: meta.draw });
 	if (coll === "wall" && !single) out.wall = wallBand(o, places, (size[0] as number) / 2, (size[1] as number) + COLLISION_OVER, floor);
-	else if (coll === "static" || coll === "wall") out.boxes = staticBoxes(parts, places, floor);
+	else if (coll === "static" || coll === "wall") out.boxes = staticBoxes(parts, places, floor, meta.solids, o.scale);
 	return out;
 }
 
-/** A static object's boxes: round its hull (its parts where it has none), COLLISION_OVER higher, at each place as high as its copy rests; eight points (x, y, z)
- * each in the world. */
-function staticBoxes(parts: TemplatePart[], places: Place[], floor: Floor): number[][] {
+/** A static object's boxes: round its hull (its parts where it has none), COLLISION_OVER higher, or its model's solid parts where it says them (scaled as it is),
+ * at each place as high as its copy rests; eight points (x, y, z) each in the world. */
+function staticBoxes(parts: TemplatePart[], places: Place[], floor: Floor, solids?: [number[], number[]][], scale?: number[]): number[][] {
+	// (as high as the copies rest)
+	const ys = restHeights(parts, places, floor);
+	const standing = ([lo, hi]: [number[], number[]]) => {
+		const { P } = box(lo, hi);
+		const W = new Float64Array(8 * 11);
+		for (let i = 0; i < 8; i++) {
+			W.set(P.slice(i * 3, i * 3 + 3), i * 11);
+			W[i * 11 + 4] = 1;
+		}
+		return places.map(([x, z, h], k) => {
+			const B = world(W, x, z, ys[k] as number, h);
+			const pts: number[] = [];
+			for (let i = 0; i < 8; i++) pts.push(B[i * 11] as number, B[i * 11 + 1] as number, B[i * 11 + 2] as number);
+			return pts;
+		});
+	};
+	if (solids) return solids.flatMap((s) => standing(s.map((c) => c.map((v, k) => v * (scale?.[k] ?? 1))) as [number[], number[]]));
 	const hull = parts.find((p) => p.part === "hull");
 	const lo = [Infinity, Infinity, Infinity];
 	const hi = [-Infinity, -Infinity, -Infinity];
@@ -827,20 +844,7 @@ function staticBoxes(parts: TemplatePart[], places: Place[], floor: Floor): numb
 				hi[c] = Math.max(hi[c] as number, p.V[i + c] as number);
 			}
 	hi[1] = (hi[1] as number) + COLLISION_OVER;
-	const { P } = box(lo, hi);
-	const W = new Float64Array(8 * 11);
-	for (let i = 0; i < 8; i++) {
-		W.set(P.slice(i * 3, i * 3 + 3), i * 11);
-		W[i * 11 + 4] = 1;
-	}
-	// (as high as the copies rest)
-	const ys = restHeights(parts, places, floor);
-	return places.map(([x, z, h], k) => {
-		const B = world(W, x, z, ys[k] as number, h);
-		const pts: number[] = [];
-		for (let i = 0; i < 8; i++) pts.push(B[i * 11] as number, B[i * 11 + 1] as number, B[i * 11 + 2] as number);
-		return pts;
-	});
+	return standing([lo, hi]);
 }
 
 /** metres round a solid object (a static box, a wall) no tree stands */

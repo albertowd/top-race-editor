@@ -53,6 +53,8 @@ export interface Kerb {
 	taper?: number;
 	back?: number;
 	back_ramp?: number;
+	/** a ramp + pavers rumble's ribbed concrete between its ramp and its pavers, of its back (m; none: 0) */
+	ribs?: number;
 	before?: KerbGoesOn | null;
 	after?: KerbGoesOn | null;
 }
@@ -246,6 +248,8 @@ export const PROFILES: Record<string, Profile> = {
 		material: "KerbRound",
 	},
 };
+/** the ribbed concrete's picture a metre along: the floor rumble's */
+const RIBS_A_METRE = (PROFILES.floor as Profile).uPerM;
 /** metres of concrete behind a ramp + concrete rumble's ramp, unless it says */
 export const BACK = 0.75;
 /** metres a rumble is wide, unless it says */
@@ -266,8 +270,26 @@ const RAMP_CONCRETE = {
 	uPerM: 0.2,
 	material: "KerbConcrete",
 };
+/** a ramp + pavers rumble: a ramp rumble, then concrete grass pavers (KerbPavers, the editor's library's; scripts/kerb-pavers.ts) to a thin concrete edge that
+ * goes down into the ground. The picture is tile metres each way, from v 0: the pavers, then the edge (edge metres); behind its ramp it lies at its own size,
+ * from the edge inward, over again where the strip is wider. up: its rise at the ramp, at the edge, at its foot. */
+export const RAMP_PAVERS = {
+	back: 1.2,
+	tile: 2.4,
+	edge: 0.15,
+	up: [0.05, 0.02, -0.008] as [number, number, number],
+	material: "KerbPavers",
+	suffix: "_PAVERS",
+};
+/** the ribbed concrete a ramp + pavers rumble may have between the two: the floor rumble's barred blocks, unpainted (KerbRibs, the library's too;
+ * scripts/kerb-pavers.ts), its columns (shares of the ribs' width, v), its dips at its picture's gaps (RIB_GAPS) */
+export const KERB_RIBS = { across: [0, 0.1, 0.14, 0.86, 0.9, 1], material: "KerbRibs", suffix: "_RIBS" };
+/** The pavers' ridges to drive over: a shallow V between their rows every so many metres, so deep, as wide as twice half. */
+export const PAVER_DIPS = { every: 0.3, half: 0.05, deep: 0.01 };
 /** the materials rumbles are drawn in */
-export const KERB_MATERIALS: readonly string[] = [...new Set([...Object.values(PROFILES).map((p) => p.material), RAMP_CONCRETE.material])];
+export const KERB_MATERIALS: readonly string[] = [
+	...new Set([...Object.values(PROFILES).map((p) => p.material), RAMP_CONCRETE.material, RAMP_PAVERS.material, KERB_RIBS.material]),
+];
 
 /** Materials' pictures' proportions (height over width), by material: their colour PNG's header, as the track's material library (source/materials.json) names
  * it; a material with none (or not a PNG) left out. */
@@ -332,6 +354,8 @@ export const FLOOR_DIPS = {
 	]) as [number, number][],
 	deep: 0.025,
 };
+/** The ribbed concrete's (KERB_RIBS): every one of its blocks the floor's white one, its four gaps. */
+export const RIB_GAPS = [0, 0.25, 0.5, 0.75].flatMap((b) => [0.05, 0.1, 0.15, 0.2].map((u): [number, number] => [b + u, 0.013]));
 
 /** metres: a rumble's own row this near a dip's edge left out for it */
 const NOTCH_GAP = 0.03;
@@ -410,7 +434,7 @@ export const RAISED = 0.005;
 
 export function kindOf(k: Kerb): string {
 	if (k.kind === "yellow") return "round";
-	return k.kind && (k.kind in PROFILES || k.kind === "ramp_concrete") ? k.kind : "ramp";
+	return k.kind && (k.kind in PROFILES || k.kind === "ramp_concrete" || k.kind === "ramp_pavers") ? k.kind : "ramp";
 }
 
 /** How far out a rumble may reach along it (metres, at S metres along), narrowing no faster than a tapering end does (its whole REACH_EASE metres of width over
@@ -606,7 +630,27 @@ export interface KerbMesh {
 	across: number;
 }
 
-/** A kind's points across a rumble wRamp wide (across, up, v; a ramp + concrete's ramp, then its concrete back), its u a metre, its material. */
+/** The pavers behind a ramp wRamp wide, back metres of them: their points (across, up, v) from the ramp's outer edge to their own edge's foot, at the picture's
+ * size; where it starts over, two points at one place, the picture's end and its start. */
+export function paverPoints(wRamp: number, back: number): [number, number, number][] {
+	const { tile, edge, up } = RAMP_PAVERS;
+	const whole = tile - edge;
+	const wide = Math.max(back - edge, 0);
+	const rise = (d: number) => up[1] + ((up[0] - up[1]) * d) / Math.max(wide, 1e-9);
+	const out: [number, number, number][] = [];
+	// (d: metres in from the concrete edge)
+	for (let d = wide; d > 1e-9; ) {
+		const over = Math.max(Math.ceil(d / whole - 1e-9) - 1, 0) * whole;
+		out.push([wRamp + wide - d, rise(d), (whole - (d - over)) / tile], [wRamp + wide - over, rise(over), whole / tile]);
+		d = over;
+	}
+	if (!out.length) out.push([wRamp, up[1], whole / tile]);
+	out.push([wRamp + Math.max(back, 1e-3), up[2], 1]);
+	return out;
+}
+
+/** A kind's points across a rumble wRamp wide (across, up, v; a ramp + concrete's ramp, then its concrete back; a ramp + pavers's ramp alone), its u a metre,
+ * its material. */
 function kindPoints(kind: string, k: Kerb, wRamp: number): { pts: [number, number, number][]; uM: number; mat: string } {
 	if (kind === "ramp_concrete") {
 		const back = k.back ?? BACK;
@@ -619,7 +663,7 @@ function kindPoints(kind: string, k: Kerb, wRamp: number): { pts: [number, numbe
 			mat: RAMP_CONCRETE.material,
 		};
 	}
-	const p = PROFILES[kind] as Profile;
+	const p = PROFILES[kind === "ramp_pavers" ? "ramp" : kind] as Profile;
 	return { pts: p.pts.map(([a, y]) => [a * wRamp, y, p.v[0] + a * (p.v[1] - p.v[0])]), uM: p.uPerM, mat: p.material };
 }
 
@@ -757,6 +801,32 @@ function concreteNotched(strips: Float64Array[][], pts: [number, number, number]
 	for (let i = 0; i < strips.length; i++) strips[i] = dipped(strips[i] as Float64Array[], 0, weights, mid, notches);
 }
 
+/** A ramp + pavers rumble's strips with ridges across them, on the columns on says. */
+function ridged(
+	strips: Float64Array[][],
+	nc: number,
+	on: (c: number) => boolean,
+	{ every, half, deep }: typeof PAVER_DIPS,
+	mid: (row: Float64Array) => [number, number],
+): void {
+	const weights = Array.from({ length: nc }, (_, c) => (on(c) ? 1 : 0));
+	const ridges = (_f: number, last: number) => {
+		const out: Dip[] = [];
+		for (let m = every / 2; m + half < last; m += every)
+			out.push({
+				m,
+				shape: [
+					[-half, 0],
+					[0, 1],
+					[half, 0],
+				],
+				deep,
+			});
+		return out;
+	};
+	for (let i = 0; i < strips.length; i++) strips[i] = dipped(strips[i] as Float64Array[], 0, weights, mid, ridges);
+}
+
 /** A strip's length along its rows' middles. */
 function stripLength(R: Float64Array[], mid: (row: Float64Array) => [number, number]): number {
 	const c = R.map(mid);
@@ -766,11 +836,11 @@ function stripLength(R: Float64Array[], mid: (row: Float64Array) => [number, num
 	return len;
 }
 
-/** A floor rumble's dips (FLOOR_DIPS) between first and last metres along it, its picture uM a metre: each gap between its bars', a V. */
-function floorDips(first: number, last: number, uM: number): Dip[] {
+/** A floor rumble's dips (at its gaps, FLOOR_DIPS's or RIB_GAPS) between first and last metres along it, its picture uM a metre: each gap between its bars', a V. */
+function floorDips(gaps: [number, number][], first: number, last: number, uM: number): Dip[] {
 	const out: Dip[] = [];
 	for (let r = Math.floor(first * uM); r <= Math.ceil(last * uM); r++)
-		for (const [u, h] of FLOOR_DIPS.at) {
+		for (const [u, h] of gaps) {
 			const hm = h / uM;
 			out.push({
 				m: (r + u) / uM,
@@ -786,20 +856,26 @@ function floorDips(first: number, last: number, uM: number): Dip[] {
 }
 
 /** A floor rumble's strips with its dips cut in under its picture's gaps, across its barred part (deepest there, nothing at the block's frame: by its columns),
- * counted on from one strip to the next. */
-function floorDipped(strips: Float64Array[][], uM: number, mid: (row: Float64Array) => [number, number]): void {
-	const weights = [0, 0, 1, 1, 0, 0];
+ * counted on from one strip to the next. The ribbed concrete's the same, at its own gaps, its columns among others (weights). */
+function floorDipped(
+	strips: Float64Array[][],
+	uM: number,
+	mid: (row: Float64Array) => [number, number],
+	gaps = FLOOR_DIPS.at,
+	weights = [0, 0, 1, 1, 0, 0],
+): void {
 	let a0 = 0;
 	for (let i = 0; i < strips.length; i++) {
 		const R = strips[i] as Float64Array[];
 		const len = stripLength(R, mid);
-		strips[i] = dipped(R, a0, weights, mid, (first, last) => floorDips(first, last, uM));
+		strips[i] = dipped(R, a0, weights, mid, (first, last) => floorDips(gaps, first, last, uM));
 		a0 += len;
 	}
 }
 
-/** A rumble's strips as one mesh: points (x, y, z), texture places (u along it uM a metre, as numpy's along0 + cumsum; v by its column, vs), faces. */
-function stripsMesh(strips: Float64Array[][], nc: number, uM: number, vs: number[], mid: (row: Float64Array) => [number, number]) {
+/** A rumble's strips' columns from c0 up to c1 as one mesh: points (x, y, z), texture places (u along it uM a metre, as numpy's along0 + cumsum; v by its column, vs), faces. */
+function stripsMesh(strips: Float64Array[][], c0: number, c1: number, uM: number, vs: number[], mid: (row: Float64Array) => [number, number]) {
+	const nc = c1 - c0;
 	const P: number[] = [];
 	const U: number[] = [];
 	const F: number[] = [];
@@ -817,7 +893,7 @@ function stripsMesh(strips: Float64Array[][], nc: number, uM: number, vs: number
 				sum += Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
 			}
 			along = along0 + sum;
-			for (let i = 0; i < nc; i++) {
+			for (let i = c0; i < c1; i++) {
 				P.push(row[i * 3] as number, row[i * 3 + 1] as number, row[i * 3 + 2] as number);
 				U.push(along * uM, vs[i] as number);
 			}
@@ -868,7 +944,18 @@ export function kerbGeometry(
 	const profile = kindPoints(kind, k, k.width ?? KERB_W);
 	const { pts, mat } = profile;
 	const uM = uAlong(pts, profile.uM, aspectOf?.(mat));
-	withBackRamp(pts, k.back_ramp ?? BACK_RAMP);
+	// (its ribs and its pavers, behind its ramp: columns of the same rows, a mesh each)
+	const ramp = pts.length;
+	let pavers = ramp;
+	if (kind === "ramp_pavers") {
+		const wide = k.width ?? KERB_W;
+		const back = k.back ?? RAMP_PAVERS.back;
+		const ribs = Math.min(Math.max(k.ribs ?? 0, 0), back);
+		if (ribs > 0) for (const t of KERB_RIBS.across) pts.push([wide + ribs * t, RAMP_PAVERS.up[0], t]);
+		pavers = pts.length;
+		pts.push(...paverPoints(wide + ribs, back - ribs));
+	}
+	if (kind !== "ramp_pavers") withBackRamp(pts, k.back_ramp ?? BACK_RAMP);
 	const total = (pts.at(-1) as [number, number, number])[0];
 	const ts = pts.map(([a]) => a / total);
 	const ys = pts.map(([, y]) => y);
@@ -881,22 +968,37 @@ export function kerbGeometry(
 		kerbPieces(road, k, roads).map((pc) => pieceRows(pc, k, ac)),
 		mid,
 	);
-	// (a ramp + concrete rumble's concrete notched along its top edge, the notches fading to its foot; a floor rumble's dips under its picture's gaps, across its
-	// barred part)
+	// (a ramp + concrete rumble's concrete notched along its top edge, the notches fading to its foot; a ramp + pavers's ribs and pavers ridged; a floor rumble's dips
+	// under its picture's gaps, across its barred part)
 	if (kind === "ramp_concrete") concreteNotched(strips, pts, mid);
-	else if (kind === "floor" && uM > 0) floorDipped(strips, uM, mid);
-	const { P, U, F } = stripsMesh(strips, nc, uM, vs, mid);
-	if (!P.length) return [];
+	else if (kind === "ramp_pavers") {
+		const barred = Array.from({ length: nc }, (_, c) => (pavers > ramp && (c === ramp + 2 || c === ramp + 3) ? 1 : 0));
+		if (pavers > ramp) floorDipped(strips, RIBS_A_METRE, mid, RIB_GAPS, barred);
+		// (the pavers': none at their inner side, nor at their concrete edge)
+		ridged(strips, nc, (c) => c > pavers && c < nc - 1, PAVER_DIPS, mid);
+	} else if (kind === "floor" && uM > 0) floorDipped(strips, uM, mid);
+	if (kind !== "ramp_pavers") return columnsMesh(strips, 0, nc, uM, vs, mid, mat, "");
 	return [
-		{
-			P: Float64Array.from(P),
-			U: Float64Array.from(U),
-			F: Int32Array.from(upFaces(P, F)),
-			material: mat,
-			suffix: "",
-			across: nc,
-		},
+		...columnsMesh(strips, 0, ramp, uM, vs, mid, mat, ""),
+		...(pavers > ramp ? columnsMesh(strips, ramp, pavers, RIBS_A_METRE, vs, mid, KERB_RIBS.material, KERB_RIBS.suffix) : []),
+		...columnsMesh(strips, pavers, nc, 1 / RAMP_PAVERS.tile, vs, mid, RAMP_PAVERS.material, RAMP_PAVERS.suffix),
 	];
+}
+
+/** A rumble's strips' columns from c0 up to c1 as a mesh (none: nothing of it), measured along by the whole rows' middles (mid). */
+function columnsMesh(
+	strips: Float64Array[][],
+	c0: number,
+	c1: number,
+	uM: number,
+	vs: number[],
+	mid: (row: Float64Array) => [number, number],
+	material: string,
+	suffix: string,
+): KerbMesh[] {
+	const { P, U, F } = stripsMesh(strips, c0, c1, uM, vs, mid);
+	if (!P.length) return [];
+	return [{ P: Float64Array.from(P), U: Float64Array.from(U), F: Int32Array.from(upFaces(P, F)), material, suffix, across: c1 - c0 }];
 }
 
 // ---- the paint laid on the merged surface ------------------------------------------------------------------------
@@ -1026,7 +1128,7 @@ function pushDriveFaces(g: KerbMesh, cols: number, T: number[]): void {
 }
 
 /** Where a car may drive over the rumbles, as an AI line takes them: their low ramps (a ramp's, a floor's, a round one's, a ramp + concrete's ramp), not their
- * concrete (a concrete rumble's block, a ramp + concrete's back behind its ramp), nor their back ramps down to the road: those jump, and throw a car. Whether
+ * concrete (a concrete rumble's block, a ramp + concrete's back behind its ramp), nor the pavers behind a ramp, nor their back ramps down to the road: those jump, and throw a car. Whether
  * (x, z) is on such a part. */
 export function kerbsToDrive(roads: Roads): (x: number, z: number) => boolean {
 	const T: number[] = [];
@@ -1034,8 +1136,8 @@ export function kerbsToDrive(roads: Roads): (x: number, z: number) => boolean {
 		const kind = kindOf(k);
 		if (kind === "concrete") continue;
 		// (the columns across it a car may be on: its profile's, or a ramp + concrete's ramp's)
-		const cols = kind === "ramp_concrete" ? RAMP_CONCRETE.ramp.length : (PROFILES[kind] as Profile).pts.length;
-		for (const g of kerbGeometry(r, k, roads, () => 0)) pushDriveFaces(g, cols, T);
+		const cols = kind === "ramp_concrete" ? RAMP_CONCRETE.ramp.length : (PROFILES[kind === "ramp_pavers" ? "ramp" : kind] as Profile).pts.length;
+		for (const g of kerbGeometry(r, k, roads, () => 0)) if (!g.suffix) pushDriveFaces(g, cols, T);
 	}
 	const on = new Cover(T);
 	return (x, z) => on.has(x, z);

@@ -1,12 +1,18 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import type { BigPictures } from "../domain/models";
+import { Thumb } from "./Thumb";
 
 export interface IconOption<T extends string> {
 	value: T;
 	label: string;
 	/** its picture's address */
 	icon: string;
+	/** the same, big (shown while the mouse rests on it) */
+	big?: BigPictures;
 	/** a word more, quieter (a size...) */
 	hint?: string;
+	/** its whole size, under its big picture (none: the hint) */
+	size?: string;
 }
 
 interface IconSelectProps<T extends string> {
@@ -95,7 +101,7 @@ export function IconSelect<T extends string>({ value, options, onChange, label }
 					}
 				}}
 			>
-				<img src={current.icon} alt="" width={24} height={24} />
+				<Thumb src={current.icon} big={current.big} label={current.label} hint={current.size ?? current.hint} size={24} />
 				<span className="iconselect-label">{current.label}</span>
 			</button>
 			{open ? (
@@ -103,7 +109,7 @@ export function IconSelect<T extends string>({ value, options, onChange, label }
 					<legend className="sr-only">{label}</legend>
 					{options.map((o) => (
 						<button key={o.value} type="button" aria-pressed={o.value === value} className="iconselect-option" onClick={() => choose(o.value)} onKeyDown={keys}>
-							<img src={o.icon} alt="" width={40} height={40} />
+							<Thumb src={o.icon} big={o.big} label={o.label} hint={o.size ?? o.hint} size={40} />
 							<span>
 								{o.label}
 								{o.hint ? <span className="dim"> {o.hint}</span> : null}

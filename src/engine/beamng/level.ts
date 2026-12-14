@@ -1038,7 +1038,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 		// (what vehicles hit: shapes of their own, drawn not at all, as BeamNG's own invisible collision is)
 		if (hits.length) await writeCollision(stem, hits, fresh);
 		await writeLods(stem, swaps, fresh);
-		if (ms.some((m) => m.name === BOARD)) addGantry(stem, ms);
+		// (a gantry: its board, or its start lamps alone)
+		if (ms.some((m) => m.name === BOARD || LAMPS.test(m.name))) addGantry(stem, ms);
 		state[stem] = h;
 	};
 	for (const stem of stems) await modelShapes(stem);

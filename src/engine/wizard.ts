@@ -482,7 +482,8 @@ export async function make(
 				roads: [],
 				models: "source/models",
 				context_models: [],
-				tools: toolsFrom(root, tools),
+				// (made with no track open: its tools its own, so none named)
+				...(tools ? { tools: toolsFrom(root, tools) } : {}),
 				made: `${today}, by the editor's new-track wizard`,
 			},
 			1,

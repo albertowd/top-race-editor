@@ -56,6 +56,8 @@ export interface ApiHost {
 	modelsDir?: string;
 	/** the new-track wizard's: the network, pictures decoded and made JPEG; the file its keys are kept in */
 	wizard?: { host: WizardHost; keys: string };
+	/** the folder new tracks are made in while none is open (else next to the one open) */
+	newTracks?: string;
 	/** another track opened, where the engine keeps the track open (the desktop app's engine window) */
 	open?(folder: string): void | Promise<void>;
 	/** whether another editor has a track open */
@@ -88,12 +90,14 @@ const asText: (v: unknown) => string = String;
 
 const wizards = new Map<string, Wizard>();
 
-/** The new-track wizard of the track open (its tracks made next to it, with its tools), kept while the engine runs. */
+/** The new-track wizard of the track open (its tracks made next to it, with its tools), or of none (made in the computer's folder for them, with no tools but
+ * their own), kept while the engine runs. */
 function wizardOf(files: HostFiles, s: TrackSettings, host: ApiHost): Wizard {
 	const wizard = needs(host.wizard, "new-track wizard");
 	const place = needs(host.place, "disk");
-	const root = trimSlashes(s.project).replaceAll("\\", "/").split("/").slice(0, -1).join("/");
-	const tools = toolsOf(s);
+	const beside = (p: string) => trimSlashes(p).replaceAll("\\", "/");
+	const root = s.project ? beside(s.project).split("/").slice(0, -1).join("/") : beside(needs(host.newTracks, "folder for new tracks"));
+	const tools = s.project ? toolsOf(s) : "";
 	const key = `${root}|${tools}|${wizard.keys}`;
 	let w = wizards.get(key);
 	if (w?.files !== files) {
@@ -506,13 +510,19 @@ function picturesAsked(body: unknown): { game: unknown; path: unknown }[] {
 
 /** A call of the page's answered (its folder's track's settings read each time: a track file edited is taken as it is); one the engine has no route for fails
  * saying so. */
+/** The calls that need no track open: the new-track wizard's (the first time the editor opens there is none), and opening one. */
+export const needsNoTrack = (path: string): boolean => /^\/api\/(wizard(\/|$)|open$)/.test(path.split("?")[0] as string);
+
+/** No track's settings (a call that needs none). */
+const NO_TRACK: TrackSettings = { project: "", trackFile: "", track: {}, cache: "" };
+
 export async function answerApi(files: HostFiles, call: ApiCall, host: ApiHost = {}): Promise<unknown> {
 	// (a base to read its path and query by, never fetched)
 	const u = new URL(call.path, "https://engine");
 	const post = call.body !== undefined;
 	const route = (post ? POST : GET)[u.pathname];
 	if (!route) throw new Error(`the engine has no call ${post ? "POST" : "GET"} ${u.pathname}`);
-	const s = await settingsOf(files, call.folder);
+	const s = call.folder ? await settingsOf(files, call.folder) : NO_TRACK;
 	const result = await route(files, s, u.searchParams, call.body, host);
 	// (its numbers plain again: a PyNumber across a port would come as an object)
 	return plain(result as PyJson);

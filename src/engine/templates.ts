@@ -25,6 +25,9 @@ export interface CatalogueModel {
 	collision?: string[];
 	/** its part the games' collisions are of (unseen) */
 	hull?: string;
+	/** its solid parts, each a box from its low corner to its high one in the model's own frame: what a static one of it collides as, where a box round all of it
+	 * would close its ways through (a pit building's stalls) */
+	solids?: [number[], number[]][];
 	/** bent along a curve, what it stands on: the ground under each of its points (none), or that at its front, all of it level across (a grandstand cut into
 	 * a bank) */
 	footing?: "front";

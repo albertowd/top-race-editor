@@ -56,11 +56,13 @@ interface WizardProps {
 	pollMs?: number;
 	/** milliseconds a change waits before its estimate is asked for */
 	settleMs?: number;
+	/** the editor's page shown */
+	toEditor?: () => void;
 }
 
 /** The new-track wizard: a place picked on the map (or found by its name), the area round it, where its picture and its heights come from (the keys they need
- * kept on the engine's computer), its name; then made, the track's own tools making its terrain, and the command that opens it in the editor. */
-export function Wizard({ api, pollMs = 800, settleMs = 400 }: Readonly<WizardProps>) {
+ * kept on the engine's computer), its name; then made, its terrain with it, and opened in the editor. */
+export function Wizard({ api, pollMs = 800, settleMs = 400, toEditor = () => window.location.assign("./") }: Readonly<WizardProps>) {
 	const [info, setInfo] = useState<WizardInfo | null>(null);
 	const [failed, setFailed] = useState("");
 	const [plan, setPlan] = useState<Draft>(START);
@@ -124,17 +126,28 @@ export function Wizard({ api, pollMs = 800, settleMs = 400 }: Readonly<WizardPro
 		}
 	};
 
+	const open = async (folder: string) => {
+		setFailed("");
+		try {
+			await api.open(folder);
+			toEditor();
+		} catch (e) {
+			setFailed(message(e));
+		}
+	};
+
 	if (!info)
 		return (
 			<div className="wizard">
-				<WizardBar />
+				<WizardBar back={false} />
 				{asking(failed)}
 			</div>
 		);
 
 	return (
 		<div className="wizard">
-			<WizardBar />
+			{/* (no track open, so none of its tools: no editor to go back to) */}
+			<WizardBar back={info.tools !== ""} />
 			<main className="wizard-main">
 				<div className="wizard-form">
 					<Section n={1} title="Place">
@@ -197,7 +210,7 @@ export function Wizard({ api, pollMs = 800, settleMs = 400 }: Readonly<WizardPro
 							<input aria-label="Its folder" value={plan.folder} placeholder={slug(plan.name)} onChange={(e) => set({ folder: e.target.value })} />
 						</div>
 						<p className="hint">
-							In {info.root}, unless a whole path. Its tools: {info.tools}.
+							In {info.root}, unless a whole path.{info.tools ? ` Its tools: ${info.tools}.` : null}
 						</p>
 						<div className="row">
 							<span>Map picture</span>
@@ -224,7 +237,7 @@ export function Wizard({ api, pollMs = 800, settleMs = 400 }: Readonly<WizardPro
 								{failed}
 							</p>
 						) : null}
-						{job ? <Progress job={job} /> : null}
+						{job ? <Progress job={job} open={open} /> : null}
 					</Section>
 				</div>
 				<div className="wizard-map">
@@ -284,12 +297,14 @@ function asking(failed: string) {
 	);
 }
 
-function WizardBar() {
+function WizardBar({ back }: Readonly<{ back: boolean }>) {
 	return (
 		<header className="wizard-bar">
-			<a className="back" href="./">
-				‹ Editor
-			</a>
+			{back ? (
+				<a className="back" href="./">
+					‹ Editor
+				</a>
+			) : null}
 			<h1>New Track</h1>
 		</header>
 	);
@@ -469,7 +484,7 @@ function EstimateLines({ estimate, error, lat }: Readonly<{ estimate: Estimate |
 	);
 }
 
-function Progress({ job }: Readonly<{ job: JobInfo }>) {
+function Progress({ job, open }: Readonly<{ job: JobInfo; open: (folder: string) => void }>) {
 	const at = job.steps.indexOf(job.step);
 	const log = useRef<HTMLPreElement>(null);
 	const lines = useMemo(() => job.log.join("\n"), [job.log]);
@@ -498,8 +513,12 @@ function Progress({ job }: Readonly<{ job: JobInfo }>) {
 			{job.state === "done" ? (
 				<div className="made">
 					<p>
-						Made in {job.folder} ({job.seconds} s). Open it in the editor with:
+						Made in {job.folder} ({job.seconds} s).
 					</p>
+					<button type="button" className="primary" onClick={() => open(job.folder)}>
+						Open It
+					</button>
+					<p>Or later, from the track menu, or with:</p>
 					<code>{job.open}</code>
 					<button type="button" className="small" onClick={() => navigator.clipboard?.writeText(job.open)}>
 						Copy

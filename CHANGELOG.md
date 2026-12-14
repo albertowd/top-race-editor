@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- The new-track wizard needs far less memory to make a sharp picture of a large area.
+- Rest the mouse on a model's small picture to see it big, with its size.
+- The models' pictures shine as the real things do: glass, metal, paint and rubber.
+- The new-track wizard opens the track it made with a button, no command to type.
+- Fixed: the new-track wizard didn't work the first time the editor opened, with no track yet.
+- A new start light to place: lamps hanging from an arm over the track, as Tarumã once had, its signs a track's own.
+- BeamNG.drive: a start light with no board lights its lamps at the start too.
+- Fixed: a layout's picture missed its start gantry when that gantry works in every layout.
+- New models of a kart club: a pit terrace on red posts, an office, a small tower, white blocks and a hall, and a judges' cabin.
+- New models for a track on a slope: a pit building stepping down in three runs, its garages open to drive into, a paddock house and steps up a bank.
+- New models for race day: a parasol, and a blue and a white awning.
+- A new rumble: Ramp + pavers, concrete blocks with grass growing through them behind the painted ramp, with or without ribbed concrete between.
+- Painted lines can be red.
+- New light poles: round wooden ones with street lamps, white or orange, a lit bulb in clear glass, with or without a lap board, and a floodlight on a post.
+- New lamps to hang under a tent, and the stepped pit building is lit at night.
+- The street lamps light the track from pole to pole, as real ones do; the club's office, tower, halls and paddock house have lamps and lit windows.
+- New models of a town: five plain houses, a block of flats, a works' hall and street lamps, light enough to place by the hundred.
+- New models for a soccer field: its painted lines, a goal with its net, and a stadium's stands, open or roofed.
+- New models: tyre stacks painted white and red, a wire fence on wooden posts, a lattice wall, a white low wall and a feather flag.
+- A track can give a picture of its own for where its generated ground is grass or earth, in place of the photo.
+- New models: an open shelter, a chain link fence on blue posts, a retaining wall, rock to dress a cut, and a passage under the pit terrace.
+- Fixed: a large paved area lay flat between its corners, so the ground round it rose through it in spikes.
+- Fixed: an object's layouts couldn't be ticked off while it was in every layout, so it couldn't be moved from one layout to another.
+- Fixed: a fence drawn with a second point stood its panels across its line, a few centimetres apart, instead of end to end along it.
+
 ## 0.3.1
 
 - Fixed: the installed editor couldn't build a track, as its own materials, pictures and lights were missing.

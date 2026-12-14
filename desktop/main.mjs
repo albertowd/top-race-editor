@@ -152,7 +152,11 @@ function startEngineWindow(project) {
 			contextIsolation: false,
 			sandbox: false,
 			backgroundThrottling: false,
-			additionalArguments: [`--top-race-home=${slashes(HOME)}`, ...(project ? [`--top-race-project=${slashes(project)}`] : [])],
+			additionalArguments: [
+				`--top-race-home=${slashes(HOME)}`,
+				`--top-race-documents=${slashes(app.getPath("documents"))}`,
+				...(project ? [`--top-race-project=${slashes(project)}`] : []),
+			],
 		},
 	});
 	engineWindow.webContents.on("render-process-gone", (_e, d) => {

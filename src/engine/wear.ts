@@ -22,6 +22,8 @@ export const RUBBER_LIFT = 0.009;
 export const PAINT_WORN = {
 	white: { material: "PaintWhite", picture: "PaintWhite_worn.png", rgb: [198, 198, 192] },
 	yellow: { material: "PaintYellow", picture: "PaintYellow_worn.png", rgb: [212, 168, 40] },
+	// (a pit lane's edge)
+	red: { material: "PaintRed", picture: "PaintRed_worn.png", rgb: [186, 52, 44] },
 	// (a repair strip: old concrete, flush with the road)
 	concrete: { material: "PaintConcrete", picture: "PaintConcrete_worn.png", rgb: [150, 132, 118] },
 	// (a number on a white square: about the road's own grey)

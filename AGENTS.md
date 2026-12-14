@@ -130,6 +130,7 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 
 - **Place** (`O`), choose a model by its picture, click to drop; it faces like the last one or along the nearest
   road. Drag to move, drag the white handle to turn; `Shift` moves or turns all of that kind in the layout.
+- The mouse resting on a model's or a kind's thumb shows it big (`src/components/Thumb.tsx`), on the window's theme's grey.
 - Form: position, heading, scale, model, collision (none, box, wall along it, knocked about), layouts it is in.
   **Find one in the list** searches by name.
 - Tyre walls: `tyres` (how many high, 1 to 10; none: 3), `protector` (`{side: left|right|both, colour: white|black|yellow|blue, tyres}`;

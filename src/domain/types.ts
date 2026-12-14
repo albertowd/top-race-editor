@@ -25,8 +25,8 @@ export interface CurveNode {
 	joint?: Joint;
 }
 
-/** a line's colour; concrete (a paint mark's only): a repair strip of it, worn flush with the road; black (a paint mark's only): a number on a white square */
-export type LineColour = "white" | "yellow" | "concrete" | "black";
+/** a line's colour; red (a paint mark's only); concrete (a paint mark's only): a repair strip of it, worn flush with the road; black (a paint mark's only): a number on a white square */
+export type LineColour = "white" | "yellow" | "red" | "concrete" | "black";
 export type LineStyle = "solid" | "dotted";
 
 /** A painted line along a road's edge, from / to metres along the road (to: null for its end). */
@@ -45,7 +45,7 @@ export interface PaintLine {
 	gap?: number;
 }
 
-export type KerbKind = "ramp" | "floor" | "concrete" | "round" | "ramp_concrete";
+export type KerbKind = "ramp" | "floor" | "concrete" | "round" | "ramp_concrete" | "ramp_pavers";
 export type KerbEnd = "square" | "triangle";
 
 /** A rumble going on along another road whose edge carries on from its road's. */
@@ -73,6 +73,8 @@ export interface Kerb {
 	back?: number;
 	/** metres behind it, ramping down to its road's height (a kind ending raised; 0: none) */
 	back_ramp?: number;
+	/** a ramp + pavers rumble's ribbed concrete between its ramp and its pavers, of its back (m) */
+	ribs?: number;
 	before?: KerbContinuation;
 	after?: KerbContinuation;
 }
@@ -349,7 +351,11 @@ export type GroundPictureSource = "photo" | "generated";
 export interface TrackObjects {
 	version: number;
 	/** the ground's picture in the games */
-	ground?: { picture?: GroundPictureSource };
+	ground?: {
+		picture?: GroundPictureSource;
+		/** a picture of the track's its covers are read from in place of the photo (its path from the track's root, over the photo's square) */
+		covers?: string;
+	};
 	/** the roads' surface made imperfect all over */
 	surface?: SurfaceRoughness;
 	/** how worn the track looks (the paint, the rubber on the racing lines) */

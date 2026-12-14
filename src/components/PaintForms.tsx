@@ -2,6 +2,8 @@ import type { MouseEvent } from "react";
 import {
 	BACK,
 	BACK_RAMP,
+	BEHIND,
+	BEHIND_COLOURS,
 	DASH,
 	GAP,
 	KERB_COLOURS,
@@ -12,6 +14,7 @@ import {
 	kindOf,
 	LINE_PAD,
 	LINE_WIDTH,
+	PAVERS_BACK,
 	RAISED,
 } from "../domain/constants";
 import type { Kerb, KerbEnd, KerbKind, LineColour, LineStyle, PaintLine, Side } from "../domain/types";
@@ -40,8 +43,9 @@ const KINDS: Options<KerbKind> = KERB_KINDS.map((k) => [k.kind, k.label] as cons
 /** A rumble kind's look as a swatch's background. */
 export function kerbSwatch(kind: KerbKind, stripes = false): string {
 	const [a, b] = KERB_COLOURS[kind];
-	if (!stripes) return kind === "ramp_concrete" ? `linear-gradient(90deg,${KERB_COLOURS.ramp[0]} 60%,${KERB_COLOURS.concrete[0]} 60%)` : a;
-	const third = kind === "ramp_concrete" ? KERB_COLOURS.concrete[0] : a;
+	const behind = BEHIND_COLOURS[kind];
+	if (!stripes) return behind ? `linear-gradient(90deg,${KERB_COLOURS.ramp[0]} 60%,${behind} 60%)` : a;
+	const third = behind ?? a;
 	return `linear-gradient(90deg,${a} 33%,${b} 33% 66%,${third} 66%)`;
 }
 
@@ -218,12 +222,24 @@ export function KerbsForm() {
 				<div className="detail">
 					<Row label="Wide (m)">
 						<NumberField label="Rumble width" value={kb.width ?? KERB_WIDTH} onCommit={(v) => setKerb(at, { width: v ?? KERB_WIDTH })} />
-						<span className="hint">{kbKind === "ramp_concrete" ? "its ramp, out from its inner side" : "out from its inner side"}</span>
+						<span className="hint">{BEHIND[kbKind] ? "its ramp, out from its inner side" : "out from its inner side"}</span>
 					</Row>
 					{kbKind === "ramp_concrete" && (
 						<Row label="Concrete">
 							<NumberField label="Concrete" value={kb.back ?? BACK} onCommit={(v) => setKerb(at, { back: v ?? BACK })} />
 							<span className="hint">metres of concrete kerb behind the ramp</span>
+						</Row>
+					)}
+					{kbKind === "ramp_pavers" && (
+						<Row label="Pavers">
+							<NumberField label="Pavers" value={kb.back ?? PAVERS_BACK} onCommit={(v) => setKerb(at, { back: v ?? PAVERS_BACK })} />
+							<span className="hint">metres of grass pavers behind the ramp, their concrete edge with them</span>
+						</Row>
+					)}
+					{kbKind === "ramp_pavers" && (
+						<Row label="Ribs">
+							<NumberField label="Ribs" value={kb.ribs ?? 0} onCommit={(v) => setKerb(at, { ribs: v && v > 0 ? v : undefined })} />
+							<span className="hint">metres of them, next to the ramp, ribbed concrete instead</span>
 						</Row>
 					)}
 					{KERB_END_RISE[kbKind] > RAISED && (

@@ -1,4 +1,4 @@
-import { BACK, BACK_RAMP, KERB_END_RISE, KERB_TAPER, KERB_WIDTH, kindOf, LINE_PAD, LINE_WIDTH, RAISED } from "../domain/constants";
+import { BACK_RAMP, BEHIND, KERB_END_RISE, KERB_TAPER, KERB_WIDTH, kindOf, LINE_PAD, LINE_WIDTH, RAISED } from "../domain/constants";
 import type { Kerb, KerbContinuation, PaintLine, Road, Side, Vec2 } from "../domain/types";
 import { geo, type Lookup } from "./roads";
 import { nearestOn, pointAt, type RoadPoint, type Samples, span } from "./samples";
@@ -76,7 +76,8 @@ export function kerbOffsets(k: Kerb, s0 = 0, s1 = Infinity, t0 = k.start === "tr
 	const w = k.width ?? KERB_WIDTH;
 	const tp = Math.max(k.taper ?? KERB_TAPER, 1e-6);
 	const f = (s: number) => Math.min(t0 ? Math.min(Math.max((s - s0) / tp, 0), 1) : 1, t1 ? Math.min(Math.max((s1 - s) / tp, 0), 1) : 1);
-	const back = kindOf(k.kind) === "ramp_concrete" ? (k.back ?? BACK) : 0;
+	const behind = BEHIND[kindOf(k.kind)];
+	const back = behind === undefined ? 0 : (k.back ?? behind);
 	const ramp = backRampOf(k);
 	const edge = (q: RoadPoint) => (sgn > 0 ? q.l : q.r) - inset;
 	const g = (s?: number) => (s == null ? 1 : f(s));

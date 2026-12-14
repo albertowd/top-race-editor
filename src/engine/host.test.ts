@@ -10,6 +10,7 @@ import { FIXTURES, greyOfPng } from "../test/made-up";
 import { answer, type PortLike } from "./host";
 import { localFiller } from "./merge";
 import type { HostFiles, PlaceHost } from "./placehost";
+import type { WizardHost } from "./providers";
 import type { RoadsMerged } from "./roadshost";
 import { Triangle } from "./triangle";
 
@@ -77,7 +78,11 @@ describe("the page’s calls answered by the engine", () => {
 				cacheOf: () => `${base}/cache`,
 				decodeGrey: async () => ({ rows: 0, cols: 0, data: new Uint8Array(0) }),
 			},
-			apiHost: { recent },
+			apiHost: {
+				recent,
+				newTracks: "C:/Users/u/Documents",
+				wizard: { host: {} as WizardHost, keys: `${base}/app/keys.json` },
+			},
 			project: {
 				get: () => open,
 				set: (f) => {
@@ -118,6 +123,12 @@ describe("the page’s calls answered by the engine", () => {
 			await expect(ch.call("api", { folder: "", path: "/api/open", body: { folder: `${base}/three` } })).rejects.toThrow("open in another window");
 			expect(open).toBe(`${base}/one`);
 			expect(JSON.parse(readFileSync(recent, "utf-8"))).toEqual([`${base}/one`, `${base}/two`]);
+			// (none open, as the first time the editor runs: the wizard there, its tracks made in the computer's folder for them; a track opened; the rest not)
+			open = null;
+			await expect(ch.call("api", { folder: "", path: "/api/track" })).rejects.toThrow("no track is open");
+			expect(await ch.call("api", { folder: "", path: "/api/wizard" })).toMatchObject({ root: "C:/Users/u/Documents", tools: "", running: null });
+			await ch.call("api", { folder: "", path: "/api/open", body: { folder: `${base}/one` } });
+			expect(open).toBe(`${base}/one`);
 		} finally {
 			port1.close();
 			port2.close();

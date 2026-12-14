@@ -210,10 +210,11 @@ function faces(board: TrackMesh, toBeamng: (x: number, y: number, z: number) => 
 	return [...groups.values()].map((g) => new Face(g.tris, g.uvs));
 }
 
-/** A gantry's entry in board.json: its lamps and flags (the shapes' names), and the cells of each face's rows and clock; its board's middle. */
+/** A gantry's entry in board.json: its lamps and flags (the shapes' names), and the cells of each face's rows and clock; its board's middle. A gantry with no
+ * board (start lamps only, as a start light on an arm) has no faces, its middle its lamps'. */
 export function gantry(name: string, meshes: TrackMesh[], toBeamng: (x: number, y: number, z: number) => V3, lift: number, lamps: string[], flags: string[]) {
-	const board = meshes.find((m) => m.name === BOARD) as TrackMesh;
-	const out = faces(board, toBeamng, lift).map((face) => {
+	const board = meshes.find((m) => m.name === BOARD);
+	const out = (board ? faces(board, toBeamng, lift) : []).map((face) => {
 		const rows: unknown[] = [];
 		for (let rank = 1; rank <= 10; rank++) {
 			const [x, y] = rowAt(rank);
@@ -231,13 +232,14 @@ export function gantry(name: string, meshes: TrackMesh[], toBeamng: (x: number, 
 	});
 	const lo: V3 = [Infinity, Infinity, Infinity];
 	const hi: V3 = [-Infinity, -Infinity, -Infinity];
-	for (let k = 0; k < board.v.length; k += CORNER) {
-		const q = toBeamng(board.v[k] as number, board.v[k + 1] as number, board.v[k + 2] as number);
-		for (let i = 0; i < 3; i++) {
-			lo[i] = Math.min(lo[i] as number, q[i] as number);
-			hi[i] = Math.max(hi[i] as number, q[i] as number);
+	for (const m of board ? [board] : meshes.filter((x) => LAMPS.test(x.name)))
+		for (let k = 0; k < m.v.length; k += CORNER) {
+			const q = toBeamng(m.v[k] as number, m.v[k + 1] as number, m.v[k + 2] as number);
+			for (let i = 0; i < 3; i++) {
+				lo[i] = Math.min(lo[i] as number, q[i] as number);
+				hi[i] = Math.max(hi[i] as number, q[i] as number);
+			}
 		}
-	}
 	const centre: V3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2 + lift];
 	return { name, centre, lamps, flags, faces: out, layouts: [] as string[], default: null as string | null };
 }

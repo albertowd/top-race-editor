@@ -69,7 +69,7 @@ export const OBJECT_COLOURS: Record<ObjectKind, string> = {
 };
 
 /** A mark's paint. */
-const PAINT = { white: "#f2f2f2", yellow: "#ffd400", concrete: "#a08c7d", black: "#2c2c2c" } as const;
+const PAINT = { white: "#f2f2f2", yellow: "#ffd400", red: "#d8402f", concrete: "#a08c7d", black: "#2c2c2c" } as const;
 
 const PICKED = "#4fa3ff";
 /** a picked curve's handles and their arms, as a road's (renderer.ts) */

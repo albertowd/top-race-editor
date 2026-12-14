@@ -23,6 +23,11 @@ export const KERB_KINDS: readonly { kind: KerbKind; label: string; what: string 
 		label: "Ramp + concrete",
 		what: "A ramp with a concrete kerb behind it: one piece in KerbConcrete, as the old concrete kerbs (the ramp painted, rising; the concrete behind it sloping back to the ground)",
 	},
+	{
+		kind: "ramp_pavers",
+		label: "Ramp + pavers",
+		what: "A painted ramp (KerbRamp) with a strip of concrete grass pavers behind it, grass in their pockets, and a thin concrete edge (KerbPavers, the editor's own)",
+	},
 ];
 
 export const KERB_COLOURS: Record<KerbKind, [string, string]> = {
@@ -31,7 +36,10 @@ export const KERB_COLOURS: Record<KerbKind, [string, string]> = {
 	concrete: ["#3f6fc0", "#5d88d2"],
 	round: ["#f2c200", "#c99f00"],
 	ramp_concrete: ["#d23a3a", "#f2f2f2"],
+	ramp_pavers: ["#d23a3a", "#f2f2f2"],
 };
+/** what lies behind a rumble's ramp, as drawn: its concrete, its grass pavers */
+export const BEHIND_COLOURS: Partial<Record<KerbKind, string>> = { ramp_concrete: KERB_COLOURS.concrete[0], ramp_pavers: "#9aa183" };
 
 /** metres up at each kind's outer edge (the track's build_kerbs profiles' last points) */
 export const KERB_END_RISE: Record<KerbKind, number> = {
@@ -40,6 +48,7 @@ export const KERB_END_RISE: Record<KerbKind, number> = {
 	concrete: 0.03,
 	round: -0.01,
 	ramp_concrete: -0.008,
+	ramp_pavers: -0.008,
 };
 /** metres: a rumble part higher than this over its road stands up from it (build_kerbs.RAISED) */
 export const RAISED = 0.005;
@@ -60,6 +69,10 @@ export const DASH = 0.5;
 export const GAP = 0.5;
 /** metres: a ramp + concrete rumble's concrete, behind its ramp, unless it says */
 export const BACK = 0.75;
+/** metres: a ramp + pavers rumble's pavers (their concrete edge with them), behind its ramp, unless it says */
+export const PAVERS_BACK = 1.2;
+/** metres behind a kind's ramp, unless the rumble says: its concrete, its pavers (a kind with nothing behind it: not here) */
+export const BEHIND: Partial<Record<KerbKind, number>> = { ramp_concrete: BACK, ramp_pavers: PAVERS_BACK };
 /** metres from a road's end over which its rows turn into its end row (as the track's roads.py) */
 export const END_BLEND = 4;
 /** where a road turns tighter than it is wide, its inner side at most this much of the curve's radius */

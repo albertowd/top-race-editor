@@ -83,6 +83,52 @@
 			"source": "tools/reference/templates/tyre_stack.npz"
 		},
 		{
+			"id": "tyre_stack_white",
+			"file": "tyre_stack_white.glb",
+			"kind": "tyres",
+			"label": "Tyre stack, white",
+			"description": "Three tyres stacked, painted white, the paint scuffed: laid along a curve, a tyre wall.",
+			"materials": "library",
+			"size": [0.624, 0.623, 0.627],
+			"top": 0.7,
+			"triangles": 520,
+			"fits": ["place"],
+			"collision": ["none", "static", "wall"],
+			"stack": {
+				"count": 3,
+				"pitch": 0.2
+			},
+			"lights": [],
+			"lods": {
+				"tyres": [0, 45],
+				"fill": [45, 2000]
+			},
+			"source": "tyre_stack, its material painted"
+		},
+		{
+			"id": "tyre_stack_red",
+			"file": "tyre_stack_red.glb",
+			"kind": "tyres",
+			"label": "Tyre stack, red",
+			"description": "Three tyres stacked, painted red, the paint scuffed: laid along a curve, a tyre wall.",
+			"materials": "library",
+			"size": [0.624, 0.623, 0.627],
+			"top": 0.7,
+			"triangles": 520,
+			"fits": ["place"],
+			"collision": ["none", "static", "wall"],
+			"stack": {
+				"count": 3,
+				"pitch": 0.2
+			},
+			"lights": [],
+			"lods": {
+				"tyres": [0, 45],
+				"fill": [45, 2000]
+			},
+			"source": "tyre_stack, its material painted"
+		},
+		{
 			"id": "tyre",
 			"file": "tyre.glb",
 			"kind": "tyres",
@@ -119,6 +165,21 @@
 				"against": 0,
 				"thin": 0
 			}
+		},
+		{
+			"id": "start_arm",
+			"file": "start_arm.glb",
+			"kind": "gantries",
+			"label": "Start light on an arm",
+			"description": "A start light on a white steel arm, as Tarumã had over its start line: the arm curves up from a footing beside the track and over it, a beam 3.55 m up. Under the beam's end, three heads of two red start lamps, lit in turn, then a green lamp and an amber one. Two signs on its face, plain: a track puts its own words on them with its own pictures StartArmSign and StartArmSign2 (its source/textures/models). Its origin the post's foot, the beam reaching 6.8 m to the right of a driver coming to it; placed with its heading along the track, as the start gantry is.",
+			"materials": "own",
+			"size": [7.25, 3.55, 0.7],
+			"top": 14.2,
+			"triangles": 466,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/scenery.ts"
 		},
 		{
 			"id": "kart",
@@ -2996,6 +3057,994 @@
 			"footing": "front",
 			"lights": [],
 			"source": "scripts/scenery.ts"
+		},
+		{
+			"id": "pit_terrace",
+			"file": "pit_terrace.glb",
+			"kind": "sheds",
+			"label": "Pit terrace, two bays",
+			"description": "Two bays of a pit terrace, each 5 m long, 7.2 m deep: a concrete slab on two rows of square red posts, a deep beam down its front and its back, walked on (a parapet along both edges), 4.35 m high. Under it a low brick wall along its back and one across at each post, a stall each bay, and a lamp under each bay's middle, lit at night (the light series Building lamps; its material ClubLamp). Its front (+z) to the paddock: bent along a curve, level across on the ground at its front.",
+			"materials": "own",
+			"size": [10, 4.35, 7.2],
+			"top": 10.4,
+			"triangles": 150,
+			"fits": ["bend", "place"],
+			"collision": ["none", "static"],
+			"footing": "front",
+			"lights": [
+				{
+					"series": "Building lamps",
+					"at": [-2.5, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Building lamps",
+					"at": [2.5, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "pit_passage",
+			"file": "pit_passage.glb",
+			"kind": "sheds",
+			"label": "Pit terrace, passage under its end",
+			"description": "The passage under a pit terrace's end, the karts' way between the paddock and the track: 6.6 m of the terrace's slab, beams and parapets on a red post at each corner, open under it both ways (along z), 2.55 m clear under its edge beams, 4.35 m high; a lamp in its middle, lit at night (the light series White lamps; its material ClubLamp). Its front (+z) to the paddock, as the terrace's: placed at the terrace's end, square to it.",
+			"materials": "own",
+			"size": [6.6, 4.35, 7.2],
+			"top": 7.5,
+			"triangles": 90,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [0, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "pit_terrace_south",
+			"file": "pit_terrace_south.glb",
+			"kind": "sheds",
+			"label": "Pit terrace in steps, high end",
+			"description": "A level run of a pit terrace in steps, for a lane that falls: each run stands on the ground at its middle, so the next one's roof is a step lower. A slab on round red posts, a white fascia, a white parapet along its front, five stalls under it with a partition at each post, a lamp in each, lit at night (the light series White lamps; its material ClubLamp); the karts' way under its right end, 6.8 m, its posts at the very end, none in the way. Its front (+z) to the lane.",
+			"materials": "own",
+			"size": [29.2, 4.25, 7.2],
+			"top": 30.4,
+			"triangles": 542,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [
+				[[-7.92, -1.6, -3.12], [-7.68, 3.2, -2.88]],
+				[[-7.92, -1.6, 2.88], [-7.68, 3.2, 3.12]],
+				[[-7.86, -1.6, -2.88], [-7.74, 1.35, 0.9]],
+				[[-3.44, -1.6, -3.12], [-3.2, 3.2, -2.88]],
+				[[-3.44, -1.6, 2.88], [-3.2, 3.2, 3.12]],
+				[[-3.38, -1.6, -2.88], [-3.26, 1.35, 0.9]],
+				[[1.04, -1.6, -3.12], [1.28, 3.2, -2.88]],
+				[[1.04, -1.6, 2.88], [1.28, 3.2, 3.12]],
+				[[1.1, -1.6, -2.88], [1.22, 1.35, 0.9]],
+				[[5.52, -1.6, -3.12], [5.76, 3.2, -2.88]],
+				[[5.52, -1.6, 2.88], [5.76, 3.2, 3.12]],
+				[[5.58, -1.6, -2.88], [5.7, 1.35, 0.9]],
+				[[10, -1.6, -3.12], [10.24, 3.2, -2.88]],
+				[[10, -1.6, 2.88], [10.24, 3.2, 3.12]],
+				[[10.06, -1.6, -2.88], [10.18, 1.35, 0.9]],
+				[[14.34, -1.6, -3.12], [14.58, 3.2, -2.88]],
+				[[14.34, -1.6, 2.88], [14.58, 3.2, 3.12]],
+				[[14.4, -1.6, -2.88], [14.52, 1.35, 0.9]],
+				[[-14.58, -1.6, -3.12], [-14.34, 3.2, -2.88]],
+				[[-14.58, -1.6, 2.88], [-14.34, 3.2, 3.12]]
+			],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-5.56, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-1.08, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [3.4, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [7.88, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [12.36, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "pit_terrace_middle",
+			"file": "pit_terrace_middle.glb",
+			"kind": "sheds",
+			"label": "Pit terrace in steps, middle",
+			"description": "A level run of a pit terrace in steps, for a lane that falls: each run stands on the ground at its middle, so the next one's roof is a step lower. A slab on round red posts, a white fascia, a white parapet along its front, seven stalls under it with a partition at each post, a lamp in each, lit at night (the light series White lamps; its material ClubLamp). Its front (+z) to the lane.",
+			"materials": "own",
+			"size": [36, 4.25, 7.2],
+			"top": 37.5,
+			"triangles": 380,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [
+				[[-17.98, -1.6, -3.12], [-17.74, 3.2, -2.88]],
+				[[-17.98, -1.6, 2.88], [-17.74, 3.2, 3.12]],
+				[[-17.92, -1.6, -2.88], [-17.8, 1.35, 0.9]],
+				[[-12.977, -1.6, -3.12], [-12.737, 3.2, -2.88]],
+				[[-12.977, -1.6, 2.88], [-12.737, 3.2, 3.12]],
+				[[-12.917, -1.6, -2.88], [-12.797, 1.35, 0.9]],
+				[[-7.834, -1.6, -3.12], [-7.594, 3.2, -2.88]],
+				[[-7.834, -1.6, 2.88], [-7.594, 3.2, 3.12]],
+				[[-7.774, -1.6, -2.88], [-7.654, 1.35, 0.9]],
+				[[-2.691, -1.6, -3.12], [-2.451, 3.2, -2.88]],
+				[[-2.691, -1.6, 2.88], [-2.451, 3.2, 3.12]],
+				[[-2.631, -1.6, -2.88], [-2.511, 1.35, 0.9]],
+				[[2.451, -1.6, -3.12], [2.691, 3.2, -2.88]],
+				[[2.451, -1.6, 2.88], [2.691, 3.2, 3.12]],
+				[[2.511, -1.6, -2.88], [2.631, 1.35, 0.9]],
+				[[7.594, -1.6, -3.12], [7.834, 3.2, -2.88]],
+				[[7.594, -1.6, 2.88], [7.834, 3.2, 3.12]],
+				[[7.654, -1.6, -2.88], [7.774, 1.35, 0.9]],
+				[[12.737, -1.6, -3.12], [12.977, 3.2, -2.88]],
+				[[12.737, -1.6, 2.88], [12.977, 3.2, 3.12]],
+				[[12.797, -1.6, -2.88], [12.917, 1.35, 0.9]],
+				[[17.74, -1.6, -3.12], [17.98, 3.2, -2.88]],
+				[[17.74, -1.6, 2.88], [17.98, 3.2, 3.12]],
+				[[17.8, -1.6, -2.88], [17.92, 1.35, 0.9]]
+			],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-15.429, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-10.286, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-5.143, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [0.0, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [5.143, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [10.286, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [15.429, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "pit_terrace_north",
+			"file": "pit_terrace_north.glb",
+			"kind": "sheds",
+			"label": "Pit terrace in steps, low end",
+			"description": "A level run of a pit terrace in steps, for a lane that falls: each run stands on the ground at its middle, so the next one's roof is a step lower. A slab on round red posts, a white fascia, a white parapet along its front, five stalls under it with a partition at each post, a lamp in each, lit at night (the light series White lamps; its material ClubLamp); the karts' way under its left end, 10 m. Its front (+z) to the lane.",
+			"materials": "own",
+			"size": [37.6, 4.25, 7.2],
+			"top": 39.2,
+			"triangles": 340,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [
+				[[-18.78, -1.6, -3.12], [-18.54, 3.2, -2.88]],
+				[[-18.78, -1.6, 2.88], [-18.54, 3.2, 3.12]],
+				[[-18.72, -1.6, -2.88], [-18.6, 1.35, 0.9]],
+				[[-13.4, -1.6, -3.12], [-13.16, 3.2, -2.88]],
+				[[-13.4, -1.6, 2.88], [-13.16, 3.2, 3.12]],
+				[[-13.34, -1.6, -2.88], [-13.22, 1.35, 0.9]],
+				[[-7.88, -1.6, -3.12], [-7.64, 3.2, -2.88]],
+				[[-7.88, -1.6, 2.88], [-7.64, 3.2, 3.12]],
+				[[-7.82, -1.6, -2.88], [-7.7, 1.35, 0.9]],
+				[[-2.36, -1.6, -3.12], [-2.12, 3.2, -2.88]],
+				[[-2.36, -1.6, 2.88], [-2.12, 3.2, 3.12]],
+				[[-2.3, -1.6, -2.88], [-2.18, 1.35, 0.9]],
+				[[3.16, -1.6, -3.12], [3.4, 3.2, -2.88]],
+				[[3.16, -1.6, 2.88], [3.4, 3.2, 3.12]],
+				[[3.22, -1.6, -2.88], [3.34, 1.35, 0.9]],
+				[[8.68, -1.6, -3.12], [8.92, 3.2, -2.88]],
+				[[8.68, -1.6, 2.88], [8.92, 3.2, 3.12]],
+				[[8.74, -1.6, -2.88], [8.86, 1.35, 0.9]],
+				[[18.54, -1.6, -3.12], [18.78, 3.2, -2.88]],
+				[[18.54, -1.6, 2.88], [18.78, 3.2, 3.12]],
+				[[10.88, -1.6, -3.12], [11.12, 3.2, -2.88]]
+			],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-16.04, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-10.52, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-5.0, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [0.52, 3.15, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [6.04, 3.15, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "awning_blue",
+			"file": "awning_blue.glb",
+			"kind": "statics",
+			"label": "Awning, blue",
+			"description": "A blue awning, 9.5 m long, out 1.7 m and down from 2.95 to 2.3 m, on two thin arms: its back (z 0) against a wall, its front +z.",
+			"materials": "own",
+			"size": [9.5, 2.95, 1.71],
+			"top": 9.9,
+			"triangles": 40,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "awning_white",
+			"file": "awning_white.glb",
+			"kind": "statics",
+			"label": "Awning, white",
+			"description": "A white awning, 4.5 m long, out 1.7 m and down from 2.95 to 2.3 m, on two thin arms: its back (z 0) against a wall, its front +z.",
+			"materials": "own",
+			"size": [4.5, 2.95, 1.71],
+			"top": 4.7,
+			"triangles": 40,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "parasol",
+			"file": "parasol.glb",
+			"kind": "statics",
+			"label": "Parasol",
+			"description": "A square parasol, light blue and white by turns, 2.3 m across, 2.5 m high, on a steel pole.",
+			"materials": "own",
+			"size": [2.3, 2.5, 2.3],
+			"top": 2.4,
+			"triangles": 20,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "feather_flag",
+			"file": "feather_flag.glb",
+			"kind": "statics",
+			"label": "Feather flag",
+			"description": "A feather flag, light blue with a white badge, 3.4 m high on its bent rod.",
+			"materials": "own",
+			"size": [0.797, 3.406, 0.04],
+			"top": 1.7,
+			"triangles": 30,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "paddock_house",
+			"file": "paddock_house.glb",
+			"kind": "sheds",
+			"label": "Paddock house",
+			"description": "A paddock's house, 25 by 8 m: at its right two storeys, white over a karts' port, a red band between them, dark windows in rows of panes; at its left a low white row, a blue rail round its flat roof. Five lamps, in its port, along its front and at its upper corner, lit at night (the light series White lamps; their material ClubLamp). Its front: +z.",
+			"materials": "own",
+			"size": [25.14, 5.88, 8.98],
+			"top": 26.3,
+			"triangles": 350,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"solids": [
+				[[-6.2, -1, -4], [0, 2.9, 4]],
+				[[-12.2, -1, -4], [-6.2, 2.9, -3.8]],
+				[[-12.2, -1, 3.7], [-11.9, 2.9, 4]],
+				[[-12.2, 2.9, -4], [0, 5.88, 4]],
+				[[0, -1, -3.4], [12.4, 3.1, 3.6]]
+			],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-9, 2.7, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-3.6, 2.45, 4.3],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [4.8, 2.35, 3.95],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [10.8, 2.35, 3.95],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-6.2, 5.3, 4.3],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "bank_step",
+			"file": "bank_step.glb",
+			"kind": "statics",
+			"label": "Step up a bank",
+			"description": "A step of red brick, 1.1 m wide, 0.36 m deep: laid along a curve up a bank, a flight of them.",
+			"materials": "own",
+			"size": [0.36, 0.1, 1.1],
+			"top": 1.2,
+			"triangles": 10,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "club_office",
+			"file": "club_office.glb",
+			"kind": "sheds",
+			"label": "Club office",
+			"description": "A club's office, two storeys, 13 by 8 m: white over a foot of grey blocks, a red band between its storeys and round its flat roof, its windows framed blue, two of them lit at night. Its front (+z): its door under a dark awning, a plate beside it. Four lamps, over its door, at its front's other end and on each end's wall, lit at night (the light series White lamps; their material ClubLamp, the windows' ClubWindowLit).",
+			"materials": "own",
+			"size": [13.4, 6.36, 9.3],
+			"top": 14,
+			"triangles": 150,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [[[-6.5, -0.6, -4], [6.5, 6.35, 4]]],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-3.2, 2.55, 4.5],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [4.3, 2.55, 4.5],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-6.8, 3.2, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [6.8, 3.2, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "club_tower",
+			"file": "club_tower.glb",
+			"kind": "sheds",
+			"label": "Paddock tower, small",
+			"description": "A small tower in a paddock, two storeys, 6 by 5.4 m: white plaster gone grey, a ledge between its storeys, a flat slab over it; its upper room's two curtained windows to its front (+z), four small ones under the ledge, its door on its left side (+x). A lamp at its front's top corner and one over its door, two windows lit, at night (the light series White lamps; the materials ClubLamp and ClubWindowLit).",
+			"materials": "own",
+			"size": [6.44, 5.68, 6],
+			"top": 6.7,
+			"triangles": 76,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [[[-3, -0.6, -2.7], [3, 5.68, 2.7]]],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [2.8, 5.05, 3],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [3.2, 2.4, 0.9],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "club_block",
+			"file": "club_block.glb",
+			"kind": "sheds",
+			"label": "White block, small",
+			"description": "A small white block under a flat roof, 5.4 by 7.6 m, 3 m high: a blue foot, a red band round its top, a blue door and a window to its front (+z), a window in each side. A lamp over each door, lit at night (the light series White lamps; their material ClubLamp).",
+			"materials": "own",
+			"size": [5.6, 3.45, 7.85],
+			"top": 8.3,
+			"triangles": 48,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [[[-2.7, -0.6, -3.8], [2.7, 3.45, 3.8]]],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-1.2, 2.3, 4.1],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "club_hall",
+			"file": "club_hall.glb",
+			"kind": "sheds",
+			"label": "White hall, flat roofed",
+			"description": "A white one-storey hall under a flat roof, 12 by 8 m, 3.4 m high: a blue foot, a red band round its top, two blue doors and four windows to its front (+z), a window in each side. A lamp over each door, lit at night (the light series White lamps; their material ClubLamp).",
+			"materials": "own",
+			"size": [12.2, 3.85, 8.25],
+			"top": 12.7,
+			"triangles": 68,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [[[-6, -0.6, -4], [6, 3.85, 4]]],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-4.2, 2.3, 4.3],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [1.5, 2.3, 4.3],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "judges_cabin",
+			"file": "judges_cabin.glb",
+			"kind": "sheds",
+			"label": "Judges' cabin",
+			"description": "A judges' cabin: a red box, 3.9 by 2.8 m, 3.1 m high, dark windows along its front (+z) and round its sides, a red roof slab standing well out, a blue door on its left side (+x).",
+			"materials": "own",
+			"size": [5.3, 3.38, 3.65],
+			"top": 5.6,
+			"triangles": 30,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"solids": [[[-1.95, -1.2, -1.4], [1.95, 3.38, 1.4]]],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "paddock_shelter",
+			"file": "paddock_shelter.glb",
+			"kind": "sheds",
+			"label": "Paddock shelter, open",
+			"description": "An open shelter in a paddock: a flat roof of light grey sheets on six dark steel posts, 11 by 7 m, 3.2 m high, open all round.",
+			"materials": "own",
+			"size": [11, 3.26, 7],
+			"top": 11.5,
+			"triangles": 132,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wood_light_pole",
+			"file": "wood_light_pole.glb",
+			"kind": "poles",
+			"label": "Light pole, wooden, two lamps",
+			"description": "A round wooden pole, 10.6 m high, grey with weather, two street lamps on thin arms in a V near its top (along x), lit at night (the light series Street lamps, pair; their heads a reflector, a bulb and a bowl of clear glass: the materials ClubStreetLens, ClubLamp and ClubStreetGlass). Its foot painted white under an orange ring.",
+			"materials": "own",
+			"size": [3.589, 10.6, 0.406],
+			"top": 3.8,
+			"triangles": 560,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps, pair",
+					"at": [-1.45, 10.35, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Street lamps, pair",
+					"at": [1.45, 10.35, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wood_light_pole_board",
+			"file": "wood_light_pole_board.glb",
+			"kind": "poles",
+			"label": "Light pole, wooden, with a lap board",
+			"description": "The wooden light pole with two lamps, a dark lap board strapped low on it, 0.6 by 2.2 m, its face to the front (+z).",
+			"materials": "own",
+			"size": [3.589, 10.6, 0.596],
+			"top": 3.8,
+			"triangles": 574,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps, pair",
+					"at": [-1.45, 10.35, 0],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "Street lamps, pair",
+					"at": [1.45, 10.35, 0],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wood_light_pole_edge",
+			"file": "wood_light_pole_edge.glb",
+			"kind": "poles",
+			"label": "Light pole, wooden, one lamp",
+			"description": "A round wooden pole, 8.6 m high, grey with weather, one street lamp on a short arm near its top, over its front (+z), lit at night (the light series Street lamps; its head a reflector, a bulb and a bowl of clear glass: the materials ClubStreetLens, ClubLamp and ClubStreetGlass). Its foot painted white.",
+			"materials": "own",
+			"size": [0.32, 8.6, 1.26],
+			"top": 2.3,
+			"triangles": 298,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps",
+					"at": [0, 8.25, 0.75],
+					"facing": [0, -1, 0.7]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wood_light_pole_banded",
+			"file": "wood_light_pole_banded.glb",
+			"kind": "poles",
+			"label": "Light pole, wooden, one lamp, banded foot",
+			"description": "A round wooden pole, 8.6 m high, grey with weather, one street lamp on a short arm near its top, over its front (+z), lit at night (the light series Street lamps; its head a reflector, a bulb and a bowl of clear glass: the materials ClubStreetLens, ClubLamp and ClubStreetGlass). Its foot painted in red and white bands.",
+			"materials": "own",
+			"size": [0.32, 8.6, 1.26],
+			"top": 2.3,
+			"triangles": 458,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps",
+					"at": [0, 8.25, 0.75],
+					"facing": [0, -1, 0.7]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wood_light_pole_orange",
+			"file": "wood_light_pole_orange.glb",
+			"kind": "poles",
+			"label": "Light pole, wooden, an orange lamp",
+			"description": "A round wooden pole, 8.6 m high, grey with weather: an orange street lamp on a long arm at its top and a white one lower, both over its front (+z), lit at night (the light series Street lamps, orange and Street lamps; their heads a reflector, a bulb and a bowl of clear glass: the materials ClubStreetLens, ClubLamp and ClubStreetGlass, and those ending in Orange). Its foot painted white.",
+			"materials": "own",
+			"size": [0.32, 8.94, 2.11],
+			"top": 4.1,
+			"triangles": 528,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps, orange",
+					"at": [0, 8.7, 1.6],
+					"facing": [0, -1, 0.7]
+				},
+				{
+					"series": "Street lamps",
+					"at": [0, 6.8, 0.7],
+					"facing": [0, -1, 0.7]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "tent_lamps",
+			"file": "tent_lamps.glb",
+			"kind": "poles",
+			"label": "Tent's lamps",
+			"description": "Four white bulbs on two wires, 3 m up, to hang under a tent's roof: place it at the tent's own point. Lit at night (the light series White lamps; their material ClubLamp).",
+			"materials": "own",
+			"size": [4.15, 3.458, 8.8],
+			"top": 9.2,
+			"triangles": 192,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [
+				{
+					"series": "White lamps",
+					"at": [-2, 2.95, -2],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [-2, 2.95, 2],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [2, 2.95, -2],
+					"facing": [0, -1, 0]
+				},
+				{
+					"series": "White lamps",
+					"at": [2, 2.95, 2],
+					"facing": [0, -1, 0]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "flood_post",
+			"file": "flood_post.glb",
+			"kind": "poles",
+			"label": "Floodlight on a post",
+			"description": "A floodlight at the head of a blue steel post, 3.6 m high, its light over its front (+z), lit at night (the light series Street lamps; its material ClubStreetLens).",
+			"materials": "own",
+			"size": [0.4, 3.65, 0.175],
+			"top": 0.5,
+			"triangles": 30,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Street lamps",
+					"at": [0, 3.5, 0.16],
+					"facing": [0, -0.6, 0.8]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "fence_chain",
+			"file": "fence_chain.glb",
+			"kind": "fences",
+			"label": "Fence, chain link",
+			"description": "A chain link fence on blue round posts, 2 m high: a panel 2.5 m long, bent along a curve.",
+			"materials": "own",
+			"size": [2.526, 2.05, 0.06],
+			"top": 2.7,
+			"triangles": 28,
+			"fits": ["bend", "place"],
+			"collision": ["none", "wall"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "fence_wood",
+			"file": "fence_wood.glb",
+			"kind": "fences",
+			"label": "Fence, wooden posts",
+			"description": "A wire fence on dark wooden posts, as round a field, five wires, 1.5 m high: a panel 2.5 m long, bent along a curve.",
+			"materials": "own",
+			"size": [2.552, 1.5, 0.12],
+			"top": 2.8,
+			"triangles": 42,
+			"fits": ["bend", "place"],
+			"collision": ["none", "wall"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wall_lattice",
+			"file": "wall_lattice.glb",
+			"kind": "fences",
+			"label": "Wall, lattice blocks",
+			"description": "A screen of grey lattice blocks, seen through its holes, 1.6 m high: a panel 2 m long, bent along a curve.",
+			"materials": "own",
+			"size": [2, 1.62, 0.14],
+			"top": 2.1,
+			"triangles": 12,
+			"fits": ["bend", "place"],
+			"collision": ["none", "wall"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "wall_low_white",
+			"file": "wall_low_white.glb",
+			"kind": "fences",
+			"label": "Low wall, white",
+			"description": "A low wall painted white, 1.6 m high: a panel 3 m long, bent along a curve.",
+			"materials": "own",
+			"size": [3, 1.58, 0.28],
+			"top": 3.2,
+			"triangles": 12,
+			"fits": ["bend", "place"],
+			"collision": ["none", "wall"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "club_wall",
+			"file": "club_wall.glb",
+			"kind": "fences",
+			"label": "Wall, retaining",
+			"description": "A white plastered wall over a foot of grey blocks on its front, a grey coping, 1.6 m over the ground at its front and 8 m down from there, so it holds up whichever side is higher: a panel 3 m long, bent along a curve with the higher ground to its right (its front, +z), level across on the ground there.",
+			"materials": "own",
+			"size": [3, 1.62, 0.32],
+			"top": 3.2,
+			"triangles": 16,
+			"fits": ["bend"],
+			"collision": ["wall", "none"],
+			"footing": "front",
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "rock_face",
+			"file": "rock_face.glb",
+			"kind": "statics",
+			"label": "Rock of a cut",
+			"description": "The rock of a cut into a hill, laid over the ground's own cut (the terrain makes the cut; this dresses it): a lumpy skin 4 m long, from its foot (its front, +z) 3.6 m back into the hill, each point on the ground under it. Layered grey rock, a little red earth washed between, green where something grows. Bent along the cut's foot, the paddock to its right.",
+			"materials": "own",
+			"size": [4, 0.427, 3.6],
+			"top": 6.9,
+			"triangles": 576,
+			"fits": ["bend"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_house_cream",
+			"file": "town_house_cream.glb",
+			"kind": "sheds",
+			"label": "Town house, cream",
+			"description": "A town house made of few triangles, for hundreds of them: one storey, 8.4 by 10.6 m, cream plaster, a gable roof of grey fibre cement sheets, its ridge front to back, a low room behind with a blue water tank on it. Its feet 2.2 m deep, for a hillside; a window or two lit at night (the material ClubWindowLit). It carries no lights.",
+			"materials": "own",
+			"size": [9.3, 4.45, 15.15],
+			"top": 19.6,
+			"triangles": 56,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_house_ochre",
+			"file": "town_house_ochre.glb",
+			"kind": "sheds",
+			"label": "Town house, ochre",
+			"description": "A town house made of few triangles, for hundreds of them: one storey, 9 by 11.4 m, ochre plaster, a garage door at its front, a roof of dark sheets, a low room behind. Its feet 2.2 m deep, for a hillside; a window or two lit at night (the material ClubWindowLit). It carries no lights.",
+			"materials": "own",
+			"size": [9.9, 4.65, 15.95],
+			"top": 20.4,
+			"triangles": 38,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_house_tiled",
+			"file": "town_house_tiled.glb",
+			"kind": "sheds",
+			"label": "Town house, tiled",
+			"description": "A town house made of few triangles, for hundreds of them: one storey, 8.8 by 11 m, salmon plaster, a roof of red clay tiles, a low room behind. Its feet 2.2 m deep, for a hillside; a window or two lit at night (the material ClubWindowLit). It carries no lights.",
+			"materials": "own",
+			"size": [9.7, 4.85, 15.55],
+			"top": 20,
+			"triangles": 38,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_house_white",
+			"file": "town_house_white.glb",
+			"kind": "sheds",
+			"label": "Town house, white",
+			"description": "A town house made of few triangles, for hundreds of them: one storey, 9 by 11.4 m, old white plaster, a garage door at its front, a low roof of white sheets, a low room behind with a blue water tank on it. Its feet 2.2 m deep, for a hillside; a window or two lit at night (the material ClubWindowLit). It carries no lights.",
+			"materials": "own",
+			"size": [9.9, 3.85, 15.95],
+			"top": 20.4,
+			"triangles": 56,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_house_two",
+			"file": "town_house_two.glb",
+			"kind": "sheds",
+			"label": "Town house, two storeys",
+			"description": "A town house made of few triangles, for hundreds of them: two storeys, 8.6 by 10.8 m, pale blue plaster, a roof of grey sheets, a low room behind. Its feet 2.2 m deep, for a hillside; a window or two lit at night (the material ClubWindowLit). It carries no lights.",
+			"materials": "own",
+			"size": [9.5, 7.4, 15.35],
+			"top": 19.8,
+			"triangles": 52,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_flats",
+			"file": "town_flats.glb",
+			"kind": "sheds",
+			"label": "Block of flats",
+			"description": "A block of flats, three storeys, 15 by 16 m, cream, a white band at each floor, four windows a side on each, some lit at night (the material ClubWindowLit), a low roof of grey sheets. Its feet 2.2 m deep, for a hillside. It carries no lights.",
+			"materials": "own",
+			"size": [16, 10.8, 17],
+			"top": 17.7,
+			"triangles": 128,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_works",
+			"file": "town_works.glb",
+			"kind": "sheds",
+			"label": "Works' hall",
+			"description": "A small works' hall, 20 by 36 m, 7.7 m high: pale sheets over a plastered foot, a wide door at its front, rows of windows high on its sides, a low roof of grey sheets. A lamp over its small door at night (the material ClubLamp). Scale it to the hall it stands for.",
+			"materials": "own",
+			"size": [20.6, 7.7, 36.6],
+			"top": 38.1,
+			"triangles": 56,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_lamp",
+			"file": "town_lamp.glb",
+			"kind": "poles",
+			"label": "Street lamp, town",
+			"description": "A town's street lamp: a concrete pole, 8.4 m, its arm over the street (+z), its lamp orange at night (the light series Town lamps; its material ClubLampOrange).",
+			"materials": "own",
+			"size": [0.28, 8.8, 2.15],
+			"top": 4.2,
+			"triangles": 40,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [
+				{
+					"series": "Town lamps",
+					"at": [0, 8.4, 1.7],
+					"facing": [0, -1, 0.2]
+				}
+			],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "town_lamp_white",
+			"file": "town_lamp_white.glb",
+			"kind": "poles",
+			"label": "Street lamp, town, white, far",
+			"description": "The town's street lamp with a white lamp that glows at night and lights nothing (its material ClubLamp): for streets seen from afar, many of them.",
+			"materials": "own",
+			"size": [0.28, 8.8, 2.15],
+			"top": 4.2,
+			"triangles": 40,
+			"fits": ["place"],
+			"collision": ["none", "static"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "soccer_goal",
+			"file": "soccer_goal.glb",
+			"kind": "statics",
+			"label": "Soccer goal",
+			"description": "A soccer goal, 7.32 by 2.44 m, round white posts, its net behind it on two stays. Its front (+z) to the pitch.",
+			"materials": "own",
+			"size": [7.44, 2.5, 2.085],
+			"top": 7.8,
+			"triangles": 96,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "soccer_pitch",
+			"file": "soccer_pitch.glb",
+			"kind": "statics",
+			"label": "Soccer pitch's lines",
+			"description": "A soccer pitch's lines, painted white on level grass: 68 by 100 m, its length along z, its areas, its middle line and circle, its spots. Flat: level the ground under it first (a flat edit of the terrain).",
+			"materials": "own",
+			"size": [68, 0.05, 100],
+			"top": 104,
+			"triangles": 148,
+			"fits": ["place"],
+			"collision": ["none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "stadium_stand",
+			"file": "stadium_stand.glb",
+			"kind": "sheds",
+			"label": "Stadium's stand, 10 m",
+			"description": "10 m of a stadium's stand: ten steps of concrete, 5.6 m high, white walls round them. Its front (+z) to the pitch; stand them side by side.",
+			"materials": "own",
+			"size": [10, 6.4, 11.15],
+			"top": 12.5,
+			"triangles": 96,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
+		},
+		{
+			"id": "stadium_stand_roofed",
+			"file": "stadium_stand_roofed.glb",
+			"kind": "sheds",
+			"label": "Stadium's stand, 10 m, roofed",
+			"description": "10 m of a stadium's stand under a roof of white sheets on steel posts, a wall at its back, 10.2 m high. Its front (+z) to the pitch; stand them side by side, or in line with the open one.",
+			"materials": "own",
+			"size": [10, 10.25, 11.95],
+			"top": 12.5,
+			"triangles": 158,
+			"fits": ["place"],
+			"collision": ["static", "none"],
+			"lights": [],
+			"source": "scripts/club.ts"
 		}
 	]
 }

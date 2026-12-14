@@ -5,6 +5,7 @@
 // gantries.ts); the trees; the layouts' places and the objects' lights (places.json). Every model written to the track's made models (track/models), nothing
 // else left there; each layout's model list in the track file, made here: the shared models, its own and its gantries' (each working or still).
 
+import { ClipType } from "clipper2-js";
 import type { AiSettings, RubberMark, SurfaceRoughness, TrackWear } from "../domain/types";
 import { loadBumps } from "./bumpsfile";
 import { readPicture } from "./dds";
@@ -17,7 +18,7 @@ import { generatedFar, generatedGround, matteGround } from "./groundpicture";
 import type { Kn5 } from "./kn5tree";
 import { type LaidObject, layObject, type PlacedObject } from "./laying";
 import { libraryOf } from "./materials";
-import type { Filler, MergeOptions } from "./merge";
+import { type Filler, type MergeOptions, type Pt, polysOf, toPaths } from "./merge";
 import { byCodePoint } from "./order";
 import { layPaint, type Mark, type Roads, startLinePaint } from "./paint";
 import type { TerrainDoc } from "./place";
@@ -76,28 +77,63 @@ interface PavedAreaIn {
 	points: [number, number][];
 }
 
-/** A paved area's flat mesh (its heights the floor's, laid by it): its shape cut into triangles facing up, mapped every metres metres; null where it has no
- * area. */
-function areaMesh(points: [number, number][], metres: number): { P: Float64Array; UV: Float64Array; F: Int32Array } | null {
-	const idx = earClip(points);
-	if (idx.length < 3) return null;
-	const P = new Float64Array(points.length * 3);
-	const UV = new Float64Array(points.length * 2);
-	points.forEach(([x, z], i) => {
-		P.set([x, 0, z], i * 3);
-		UV.set([x / metres, z / metres], i * 2);
-	});
-	const F = Int32Array.from(idx);
-	// (facing up: (b - a) x (c - a) its y over 0)
-	for (let f = 0; f < F.length; f += 3) {
-		const [a, b, c] = [F[f] as number, F[f + 1] as number, F[f + 2] as number];
-		const pa = points[a] as [number, number];
-		const pb = points[b] as [number, number];
-		const pc = points[c] as [number, number];
-		const y = (pb[1] - pa[1]) * (pc[0] - pa[0]) - (pb[0] - pa[0]) * (pc[1] - pa[1]);
-		if (y < 0) [F[f + 1], F[f + 2]] = [c, b];
+/** metres: a paved area's cells (its mesh's points at most this far apart, so it lies on the ground as the ground lies, not flat between its corners) */
+export const AREA_CELL = 2;
+/** a paved area's points on the clipping's grid: so many to the metre */
+const AREA_UNITS = 1000;
+
+/** A paved area's mesh (its heights the floor's, laid by it at each of its points): its shape cut by a grid of AREA_CELL squares, each piece cut into
+ * triangles facing up, mapped every metres metres; null where it has no area. (Its corners alone, a large area lay flat over the ground between them, its
+ * edges a step up or down from the ground beside them.) */
+export function areaMesh(points: [number, number][], metres: number): { P: Float64Array; UV: Float64Array; F: Int32Array } | null {
+	if (points.length < 3) return null;
+	const U = AREA_UNITS;
+	const shape = toPaths([{ outer: points.map(([x, z]) => [Math.round(x * U), Math.round(z * U)] as Pt), holes: [] }]);
+	const xs = points.map((p) => p[0]);
+	const zs = points.map((p) => p[1]);
+	const x0 = Math.floor(Math.min(...xs) / AREA_CELL);
+	const x1 = Math.ceil(Math.max(...xs) / AREA_CELL);
+	const z0 = Math.floor(Math.min(...zs) / AREA_CELL);
+	const z1 = Math.ceil(Math.max(...zs) / AREA_CELL);
+	const P: number[] = [];
+	const UV: number[] = [];
+	const F: number[] = [];
+	const C = AREA_CELL * U;
+	for (let i = x0; i < x1; i++) {
+		for (let j = z0; j < z1; j++) {
+			const cell = toPaths([
+				{
+					outer: [
+						[i * C, j * C],
+						[(i + 1) * C, j * C],
+						[(i + 1) * C, (j + 1) * C],
+						[i * C, (j + 1) * C],
+					],
+					holes: [],
+				},
+			]);
+			for (const piece of polysOf(ClipType.Intersection, shape, cell)) {
+				const ring = piece.outer.map(([x, z]) => [x / U, z / U] as [number, number]);
+				const idx = earClip(ring);
+				const base = P.length / 3;
+				for (const [x, z] of ring) {
+					P.push(x, 0, z);
+					UV.push(x / metres, z / metres);
+				}
+				// (facing up: (b - a) x (c - a) its y over 0)
+				for (let f = 0; f + 2 < idx.length; f += 3) {
+					const [a, b, c] = [idx[f] as number, idx[f + 1] as number, idx[f + 2] as number];
+					const pa = ring[a] as [number, number];
+					const pb = ring[b] as [number, number];
+					const pc = ring[c] as [number, number];
+					const y = (pb[1] - pa[1]) * (pc[0] - pa[0]) - (pb[0] - pa[0]) * (pc[1] - pa[1]);
+					F.push(base + a, ...(y < 0 ? [base + c, base + b] : [base + b, base + c]));
+				}
+			}
+		}
 	}
-	return { P, UV, F };
+	if (!F.length) return null;
+	return { P: Float64Array.from(P), UV: Float64Array.from(UV), F: Int32Array.from(F) };
 }
 
 type Log = (line: string) => void;
@@ -142,7 +178,7 @@ const blank = (): Kn5 => ({
  * the track does not ask it. */
 async function groundPicture(host: PlaceHost, project: string, s: TrackSettings, log: Log): Promise<string | null> {
 	const files = host.files;
-	const asked = plain(((await readPart(files, s, "objects")) ?? {}) as PyJson) as { ground?: { picture?: string } };
+	const asked = plain(((await readPart(files, s, "objects")) ?? {}) as PyJson) as { ground?: { picture?: string; covers?: string } };
 	if (asked.ground?.picture !== "generated") return null;
 	const p0 = settingsPaths(s);
 	const libDoc = JSON.parse(text(await files.read(`${project}/source/materials.json`))) as {
@@ -153,7 +189,9 @@ async function groundPicture(host: PlaceHost, project: string, s: TrackSettings,
 	if (!photoMaterial) throw new Error(`the material library (source/materials.json) has no material of the track's picture (${photoName})`);
 	const place = (await readPart(files, s, "terrain")) === null ? null : await placeOf(host, project);
 	const heights = place ? { height: (x: number, z: number) => place.ground.y(x, z), key: place.key } : null;
-	return await generatedGround(files, project, p0.satellite, photoMaterial, p0.span, log, heights);
+	// (what covers the ground where read from a picture of the track's own where it has one: a photo corrected by hand, its shadows and trees painted out)
+	const covers = asked.ground.covers ? `${project}/${asked.ground.covers}` : p0.satellite;
+	return await generatedGround(files, project, covers, photoMaterial, p0.span, log, heights);
 }
 
 /** how much farther apart the far ground's points are, for each metre farther out (FarOptions' grow) */
@@ -309,10 +347,10 @@ async function paintRoads(
 	const paintModel = models[paintFile] as Kn5;
 	const wear = objects?.wear ?? {};
 	const paintWear = wear.paint ?? "new";
-	for (const c of ["white", "yellow", "concrete", "black"] as const) {
-		// (the concrete's and the black's only where some is laid, dark as the road is)
+	for (const c of ["white", "yellow", "red", "concrete", "black"] as const) {
+		// (the red's, the concrete's and the black's only where some is laid; the concrete and the black dark as the road is)
 		const asRoad = c === "concrete" || c === "black";
-		if (asRoad && !lines.some((l) => l.colour === c)) continue;
+		if ((asRoad || c === "red") && !lines.some((l) => l.colour === c)) continue;
 		await giveMaterial(
 			paintModel,
 			PAINT_WORN[c].material,
@@ -321,8 +359,14 @@ async function paintRoads(
 			asRoad ? CONCRETE_DIFFUSE : PAINT_DIFFUSE,
 		);
 	}
-	const { white, yellow, concrete, black } = PAINT_WORN;
-	writeLines(paintModel, lines, models, { white: white.material, yellow: yellow.material, concrete: concrete.material, black: black.material });
+	const { white, yellow, red, concrete, black } = PAINT_WORN;
+	writeLines(paintModel, lines, models, {
+		white: white.material,
+		yellow: yellow.material,
+		red: red.material,
+		concrete: concrete.material,
+		black: black.material,
+	});
 	log(`the paint: ${lines.length} lines into ${paintFile}, ${paintWear.replace("_", " ")}`);
 	return lines;
 }

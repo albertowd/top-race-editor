@@ -164,10 +164,15 @@ export function modelBox(kn5: Kn5): [V3, V3] | null {
 	return lo[0] <= hi[0] ? [lo, hi] : null;
 }
 
-/** The gantries' models among a track's (a gantry the build stands still where a layout has it so, <model>_still: it and the one working of its name). */
-export function gantryModels(files: Iterable<string>): string[] {
+/** a gantry's own mesh: a start lamp of it, working or still, or its board */
+const GANTRY_MESH = /^((KS|NO)_START_LIGHT_\d+|GANTRY_BOARD)$/;
+
+/** The gantries' models among a track's: those with a gantry's own mesh among theirs (the models given: a gantry working in every layout has no still twin),
+ * and those the build stands still where a layout has it so (<model>_still: it and the one working of its name). */
+export function gantryModels(files: Iterable<string>, models: Record<string, Kn5> = {}): string[] {
 	const all = new Set(files);
 	const out = new Set<string>();
+	for (const [f, k] of Object.entries(models)) if (all.has(f) && [...walk(k.root)].some(([n]) => GANTRY_MESH.test(n.name))) out.add(f);
 	for (const f of all) {
 		const still = /^(.*)_still\.kn5$/i.exec(f);
 		if (!still) continue;
@@ -272,7 +277,7 @@ export function layoutViews(
 	size: [number, number],
 	north?: [number, number],
 ): Map<string, View> {
-	const gantries = gantryModels(Object.keys(scene.models));
+	const gantries = gantryModels(Object.keys(scene.models), scene.models);
 	const boxes = new Map<string, [V3, V3] | null>();
 	const boxOf = (f: string) => {
 		if (!boxes.has(f)) boxes.set(f, scene.models[f] ? modelBox(scene.models[f] as Kn5) : null);

@@ -1,5 +1,5 @@
 // The models the editor places (models/catalogue.json, each model's .glb beside it): what each is, and its pictures (public/models, made by
-// scripts/model-pictures.mjs: its icon, and the map's picture of it from above, at scale).
+// scripts/model-pictures.mjs: its icon, the same big on light and on dark grey, and the map's picture of it from above, at scale).
 
 import catalogue from "../../models/catalogue.json";
 import type { ObjectKind } from "./types";
@@ -84,6 +84,40 @@ const KIND_MODEL_ICONS: Partial<Record<ObjectKind, string>> = { statics: "chair"
 export const kindIcon = (kind: ObjectKind): string => {
 	const model = KIND_MODEL_ICONS[kind];
 	return model ? `${BASE}models/${model}.png` : `${BASE}models/kind-${kind}.webp`;
+};
+
+/** The model that shows a kind big (a kind with no model of its own, a grid slot say: none). */
+const KIND_SHOWN: Partial<Record<ObjectKind, string>> = {
+	boards: "board",
+	cones: "cone",
+	fences: "fence_concrete",
+	gantries: "gantry",
+	karts: "kart",
+	poles: "light_pole",
+	sheds: "house_gable",
+	statics: "chair",
+	trees: "broad_0",
+	tyres: "tyre_stack",
+};
+
+/** A picture's addresses, big: on light grey for a light window, on dark grey for a dark one. */
+export interface BigPictures {
+	light: string;
+	dark: string;
+}
+
+const bigOf = (model: string): BigPictures => ({ light: `${BASE}models/${model}.light.png`, dark: `${BASE}models/${model}.dark.png` });
+
+/** A kind's picture, big (none: its icon is all there is). */
+export const kindBig = (kind: ObjectKind): BigPictures | undefined => {
+	const model = KIND_SHOWN[kind];
+	return model ? bigOf(model) : undefined;
+};
+
+/** A model's icon, big (one the catalogue has not: its kind's). */
+export const modelBig = (id: string): BigPictures | undefined => {
+	const t = TRACK_MODELS.get(id);
+	return t ? kindBig(t.kind as ObjectKind) : bigOf(id);
 };
 
 /** A light of a model (the track's catalogue's): where its lamp is and the way it faces, in the model's own frame (right, up, forward: forward along its

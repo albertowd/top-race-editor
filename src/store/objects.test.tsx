@@ -414,11 +414,17 @@ describe("the objects panel", () => {
 		await userEvent.clear(x);
 		await userEvent.type(x, "71{Enter}");
 		expect(ed.get().objects?.objects[3]?.curve[0]?.p[0]).toBe(71);
-		// (its layouts: every one, then vp_a alone, then every one again)
+		// (its layouts: every one, then vp_a alone, then every one again, then vp_b alone (vp_a ticked off), then every one again)
 		await userEvent.click(screen.getByLabelText("every layout"));
 		expect(ed.get().objects?.objects[3]?.layouts).toEqual(["vp_a"]);
 		expect(screen.getByLabelText("vp_a")).toBeDisabled();
 		await userEvent.click(screen.getByLabelText("vp_b"));
+		expect(ed.get().objects?.objects[3]?.layouts).toBeUndefined();
+		expect(screen.getByLabelText("vp_a")).toBeEnabled();
+		await userEvent.click(screen.getByLabelText("vp_a"));
+		expect(ed.get().objects?.objects[3]?.layouts).toEqual(["vp_b"]);
+		expect(screen.getByLabelText("vp_b")).toBeDisabled();
+		await userEvent.click(screen.getByLabelText("every layout"));
 		expect(ed.get().objects?.objects[3]?.layouts).toBeUndefined();
 		await userEvent.selectOptions(screen.getByLabelText("Collision"), "static");
 		expect(ed.get().objects?.objects[3]?.collision).toBe("static");

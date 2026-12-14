@@ -240,7 +240,8 @@ picked has its nodes, handles and corners drawn again over everything of its pas
 standing on a fence or a paved area hides none of them.
 
 Each kind has a picture: in the kinds' table, in the list of what is placed, and in the drop-downs that choose a
-kind or a model.
+kind or a model. Each is a [Thumb](src/components/Thumb.tsx): the mouse resting on it shows the model big, 512 pixels on
+the theme's grey (`<id>.light.png`, `<id>.dark.png`), with its name.
 
 Things are shown by what they are and their number (Road 3, Grid slot 2). Their names are the game's and matter only
 to the export: each form keeps them under Export name.
@@ -351,7 +352,8 @@ build makes, and keeps its previews in its own cache, never the build's.
   goes to the backups. The terrain's pictures and points are made again, and the track's next build starts from
   them.
 - **Ground picture:** the objects' `ground.picture` (`photo`, the default, or `generated`) chooses what the games
-  show on the ground. Generated, the build ([src/engine/groundpicture.ts](src/engine/groundpicture.ts)) shrinks the
+  show on the ground; `ground.covers`, a picture's path from the track's root, has the generator read that in the
+  photo's place (the photo with its shadows and trees painted out, say). Generated, the build ([src/engine/groundpicture.ts](src/engine/groundpicture.ts)) shrinks the
   photo to 4096 px, sorts each pixel into grass, earth or paving (shadows and blue-green canopies are unknown and take
   the nearest known cover), keeps the cover most of each 7 x 7 has (twice), and takes each cover's mean colour in 32 px
   blocks, leaving out dark pixels. It paints each cover in its block colour, blended between blocks, with value noise
@@ -411,12 +413,17 @@ build makes, and keeps its previews in its own cache, never the build's.
 ## The rumbles' grain (AC)
 
 A rumble's picture is stretched along its length, so up close it was coarser than the road beside it. In AC the
-rumbles' materials (`KerbRamp`, `KerbConcrete`, `KerbFloor`, `KerbRound`, in each track's `source/materials.json`) are
+rumbles' materials (`KerbRamp`, `KerbConcrete`, `KerbFloor`, `KerbRound`, in each track's `source/materials.json`; `KerbPavers`, in the library) are
 `ksMultilayer_fresnel_nm`: its picture and normal map by the UV as before (`detailNMMult` 1), times a grain by the
 world's metres (`KerbGrain`, from Poly Haven's painted concrete floor: its lightness only, softer than the ground's,
 `scripts/ground-details.ts`; `KerbMask` gives it all to the first detail; `multR` and the `multA` float2 in the kn5's
 rest bytes 0.5: one picture two metres). Its reflection (`fresnel*`, `tarmacSpecularMultiplier`) is left at none, as the
 rumbles' `ksPerPixel` was. BeamNG's rumbles keep their picture as it was.
+
+The pavers behind a ramp (`ramp_pavers`) are painted by `npm run model:kerb-pavers`,
+[scripts/kerb-pavers.ts](scripts/kerb-pavers.ts): 2.4 m of them, their colour and normal map, in the editor's library; with them
+`KerbRibs`, the ribbed concrete there may be between the ramp and them (its `ribs`, in metres): the floor rumble's
+barred blocks, unpainted.
 
 ## Rain on the rumbles (AC)
 
@@ -597,14 +604,14 @@ The wizard (the globe in the toolbar, or `/wizard.html`) makes a new track's fol
 - **where its heights come from:** AWS Terrain Tiles (no key), Mapbox Terrain or Google Elevation; and how far
   apart;
 - **whether to take OpenStreetMap's buildings** (their roofs are not the ground);
-- **its name, its folder** (next to this track's project unless a whole path) and how wide the editor's map picture
+- **its name, its folder** (next to the track open, or in the user's documents with none open, unless a whole path) and how wide the editor's map picture
   is.
 
 Keys are kept on this computer (the editor's own `build/editor/keys.json`; installed, `%APPDATA%/top-race-editor`; or
 `TOP_RACE_KEYS`), never in a project, and the page never gets them back. Before making it, the wizard says how many
 tiles and requests it will take. Making it fetches the picture and the heights, then the engine makes its terrain
-(`terrain.json` and its layers) in the new folder. It ends with the command that opens the track:
-`npm run desktop -- --project <folder>` (or open its folder from the track menu).
+(`terrain.json` and its layers) in the new folder. It ends with **Open It**, and the command that opens
+it later: `npm run desktop -- --project <folder>` (or open its folder from the track menu).
 
-A track the wizard made names the tools of the project the editor had open (its `track.json`'s `tools`). Its terrain
+A track the wizard made names the tools of the project the editor had open (its `track.json`'s `tools`; none open: none). Its terrain
 opens in the Terrain category; its roads start empty.

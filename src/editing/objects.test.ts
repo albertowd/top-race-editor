@@ -204,6 +204,10 @@ describe("the edits", () => {
 		expect(o.objects[9]).toMatchObject({ collision: "wall", closed: false, rows: 1, fit: "place" });
 		expect(o.objects[9]?.heading).toBeUndefined();
 		expect(add("tyres", { within: TYRES })).toEqual({ kind: "tyres", i: TYRES, j: 2 });
+		// (a fence given a second node: bent along its curve, its panels end to end, not upright copies across it)
+		expect(add("fences", { model: "fence_chain" })).toEqual({ kind: "fences", i: 11, j: -1 });
+		expect(add("fences", { within: 11 })).toEqual({ kind: "fences", i: 11, j: 1 });
+		expect(o.objects[11]).toMatchObject({ model: "fence_chain", closed: false, fit: "bend" });
 	});
 
 	it("removes, reorders, names, finds the layouts sharing a set and sets an object’s layouts", () => {

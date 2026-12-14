@@ -126,6 +126,11 @@ export class WizardApi {
 	cancel(id: string): Promise<JobInfo> {
 		return this.call("/api/wizard/cancel", { id });
 	}
+
+	/** A track opened: the engine's from now on, the editor's page loaded after on it. */
+	async open(folder: string): Promise<void> {
+		await this.call("/api/open", { folder });
+	}
 }
 
 export const wizardApi = new WizardApi(new EngineClient(engineChannel));

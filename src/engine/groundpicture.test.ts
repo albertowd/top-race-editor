@@ -285,6 +285,11 @@ describe("the generated ground in a track", () => {
 	it("is asked for in the objects' ground, the photo when not said", () => {
 		const base = { version: 3, layouts: {}, objects: [], marks: [] };
 		expect(cleanObjects({ ...base, ground: { picture: "generated" } }).ground).toEqual({ picture: "generated" });
+		// (a picture of the track's own its covers are read from: kept with a generated ground alone)
+		const covers = "source/textures/ground_covers.png";
+		expect(cleanObjects({ ...base, ground: { picture: "generated", covers } }).ground).toEqual({ picture: "generated", covers });
+		expect(cleanObjects({ ...base, ground: { picture: "photo", covers } }).ground).toBeUndefined();
+		expect(() => cleanObjects({ ...base, ground: { picture: "generated", covers: 3 } })).toThrow("ground.covers");
 		expect(cleanObjects({ ...base, ground: { picture: "photo" } }).ground).toBeUndefined();
 		expect(() => cleanObjects({ ...base, ground: { picture: "drawn" } })).toThrow(ObjectsError);
 	});

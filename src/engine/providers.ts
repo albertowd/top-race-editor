@@ -433,9 +433,9 @@ export async function picture(
 	{ progress, stop }: Running = {},
 ): Promise<[Picture, number]> {
 	const z = zoomFor(place.lat, mpp, p.top);
+	// (sampled from the mosaic's own bytes: numpy's float32 of them holds the same values, every byte exactly, and a copy would be four times the mosaic, 2.9 GB
+	// at zoom 20 over 2 km, more than one buffer may be outside a window)
 	const m = await mosaic(p, key, tilesOver(place, area, z), z, host, { progress, stop });
-	// (sampled as float32, as numpy has the mosaic)
-	const f = { ...m, data: Float32Array.from(m.data) };
 	const [[xa, xb], [za, zb]] = area;
 	const w = roundEven((xb - xa) / mpp);
 	const h = roundEven((zb - za) / mpp);
@@ -446,7 +446,7 @@ export async function picture(
 		for (let c = 0; c < w; c++) {
 			const [lat, lon] = place.latlon(xb - (c + 0.5) * mpp, zz);
 			const [px, py] = worldPx(lat, lon, z);
-			sampleAt(f, px, py, v);
+			sampleAt(m, px, py, v);
 			for (let k = 0; k < 3; k++) data[(r * w + c) * 3 + k] = Math.min(255, Math.max(0, roundEven(Math.fround(v[k] as number))));
 		}
 	}

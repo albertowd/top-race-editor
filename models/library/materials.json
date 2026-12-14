@@ -326,6 +326,106 @@
 				}
 			}
 		},
+		"KerbPavers": {
+			"colour": "KerbPavers.png",
+			"normal": "KerbPavers_nm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksMultilayer_fresnel_nm",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [
+						["ksAmbient", 0.20000000298023224],
+						["ksDiffuse", 0.20000000298023224],
+						["ksSpecular", 0.10000000149011612],
+						["ksSpecularEXP", 6.0],
+						["ksEmissive", 0.0],
+						["ksAlphaRef", 0.5],
+						["multR", 0.5],
+						["multG", 0.5],
+						["multB", 0.5],
+						["multA", 0.5],
+						["magicMult", 2],
+						["fresnelC", 0],
+						["fresnelEXP", 5],
+						["fresnelMaxLevel", 0],
+						["tarmacSpecularMultiplier", 0],
+						["detailNMMult", 1]
+					],
+					"textures": [
+						["txDiffuse", 0, "KerbPavers.dds"],
+						["txMask", 1, "KerbMask.png"],
+						["txDetailR", 2, "KerbGrain.dds"],
+						["txDetailG", 3, "KerbGrain.dds"],
+						["txDetailB", 4, "KerbGrain.dds"],
+						["txDetailA", 5, "KerbGrain.dds"],
+						["txDetailNM", 21, "KerbPavers_nm.dds"]
+					],
+					"night": {
+						"ksDiffuse": [0.45, 0.2],
+						"ksAmbient": [0.3, 0.2]
+					},
+					"rest": {
+						"multA": "0000003f0000003f00000000000000000000000000000000000000000000000000000000",
+						"detailNMMult": "0000803f0000803f00000000000000000000000000000000000000000000000000000000"
+					}
+				}
+			},
+			"surface": "kerb",
+			"covers_grass": true
+		},
+		"KerbRibs": {
+			"colour": "KerbRibs.png",
+			"normal": "KerbRibs_nm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksMultilayer_fresnel_nm",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [
+						["ksAmbient", 0.20000000298023224],
+						["ksDiffuse", 0.20000000298023224],
+						["ksSpecular", 0.10000000149011612],
+						["ksSpecularEXP", 6.0],
+						["ksEmissive", 0.0],
+						["ksAlphaRef", 0.5],
+						["multR", 0.5],
+						["multG", 0.5],
+						["multB", 0.5],
+						["multA", 0.5],
+						["magicMult", 2],
+						["fresnelC", 0],
+						["fresnelEXP", 5],
+						["fresnelMaxLevel", 0],
+						["tarmacSpecularMultiplier", 0],
+						["detailNMMult", 1]
+					],
+					"textures": [
+						["txDiffuse", 0, "KerbRibs.dds"],
+						["txMask", 1, "KerbMask.png"],
+						["txDetailR", 2, "KerbGrain.dds"],
+						["txDetailG", 3, "KerbGrain.dds"],
+						["txDetailB", 4, "KerbGrain.dds"],
+						["txDetailA", 5, "KerbGrain.dds"],
+						["txDetailNM", 21, "KerbRibs_nm.dds"]
+					],
+					"night": {
+						"ksDiffuse": [0.45, 0.2],
+						"ksAmbient": [0.3, 0.2]
+					},
+					"rest": {
+						"multA": "0000003f0000003f00000000000000000000000000000000000000000000000000000000",
+						"detailNMMult": "0000803f0000803f00000000000000000000000000000000000000000000000000000000"
+					}
+				}
+			},
+			"surface": "kerb",
+			"covers_grass": true
+		},
 		"MarkerBoards": {
 			"colour": "MarkerBoards.png",
 			"alpha": "opaque",
@@ -493,6 +593,154 @@
 				}
 			},
 			"surface": "wall"
+		},
+		"ClubLamp": {
+			"colour": "OUT_lamp.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.5], ["ksDiffuse", 0.6], ["ksSpecular", 0.08], ["ksSpecularEXP", 12], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_lamp.dds"]]
+				}
+			},
+			"glow": [0.9, 0.95, 1],
+			"glow_strength": 4,
+			"night_only": true
+		},
+		"ClubLampOrange": {
+			"colour": "OUT_lamp.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.5], ["ksDiffuse", 0.6], ["ksSpecular", 0.08], ["ksSpecularEXP", 12], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_lamp.dds"]]
+				}
+			},
+			"glow": [1, 0.6, 0.25],
+			"glow_strength": 4,
+			"night_only": true
+		},
+		"ClubStreetLens": {
+			"colour": "OUT_street_lens.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [
+						["ksAmbient", 0.20000000298023224],
+						["ksDiffuse", 0.20000000298023224],
+						["ksSpecular", 0.6000000238418579],
+						["ksSpecularEXP", 60],
+						["ksEmissive", 0],
+						["ksAlphaRef", 1]
+					],
+					"textures": [["txDiffuse", 0, "OUT_street_lens.dds"]]
+				}
+			},
+			"glow": [0.9, 0.95, 1],
+			"glow_strength": 4,
+			"night_only": true
+		},
+		"ClubStreetGlass": {
+			"colour": "OUT_street_glass.png",
+			"alpha": "blend",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 1,
+					"alpha_tested": 0,
+					"depth_mode": 1,
+					"props": [["ksAmbient", 0.3], ["ksDiffuse", 0.6], ["ksSpecular", 0.9], ["ksSpecularEXP", 90], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_street_glass.dds"]]
+				}
+			},
+			"glow": [0.9, 0.95, 1],
+			"glow_strength": 1.3,
+			"night_only": true
+		},
+		"ClubStreetLensOrange": {
+			"colour": "OUT_street_lens_orange.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [
+						["ksAmbient", 0.20000000298023224],
+						["ksDiffuse", 0.20000000298023224],
+						["ksSpecular", 0.6000000238418579],
+						["ksSpecularEXP", 60],
+						["ksEmissive", 0],
+						["ksAlphaRef", 1]
+					],
+					"textures": [["txDiffuse", 0, "OUT_street_lens_orange.dds"]]
+				}
+			},
+			"glow": [1, 0.6, 0.25],
+			"glow_strength": 4,
+			"night_only": true
+		},
+		"ClubStreetGlassOrange": {
+			"colour": "OUT_street_glass_orange.png",
+			"alpha": "blend",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 1,
+					"alpha_tested": 0,
+					"depth_mode": 1,
+					"props": [["ksAmbient", 0.3], ["ksDiffuse", 0.6], ["ksSpecular", 0.9], ["ksSpecularEXP", 90], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_street_glass_orange.dds"]]
+				}
+			},
+			"glow": [1, 0.6, 0.25],
+			"glow_strength": 1.3,
+			"night_only": true
+		},
+		"TownLine": {
+			"colour": "OUT_pitch_line.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.3], ["ksDiffuse", 0.35], ["ksSpecular", 0.02], ["ksSpecularEXP", 6], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_pitch_line.dds"]]
+				}
+			},
+			"covers_grass": true
+		},
+		"ClubWindowLit": {
+			"colour": "OUT_window_lit.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixel",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.5], ["ksDiffuse", 0.6], ["ksSpecular", 0.08], ["ksSpecularEXP", 12], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "OUT_window_lit.dds"]]
+				}
+			},
+			"glow": [1, 0.82, 0.55],
+			"glow_strength": 1.1,
+			"night_only": true
 		},
 		"OutLamp": {
 			"colour": "OUT_lamp.png",
@@ -888,6 +1136,40 @@
 			},
 			"surface": "wall",
 			"covers_grass": true
+		},
+		"TyreBarrierWhite": {
+			"colour": "TyreBarrierWhite.png",
+			"normal": "TyreBarrier_norm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixelNM",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.35], ["ksDiffuse", 0.55], ["ksSpecular", 0.05999999865889549], ["ksSpecularEXP", 14], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "TyreBarrierWhite.dds"], ["txNormal", 1, "TyreBarrier_norm.dds"]]
+				}
+			},
+			"surface": "wall",
+			"covers_grass": true
+		},
+		"TyreBarrierRed": {
+			"colour": "TyreBarrierRed.png",
+			"normal": "TyreBarrier_norm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixelNM",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.35], ["ksDiffuse", 0.55], ["ksSpecular", 0.05999999865889549], ["ksSpecularEXP", 14], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "TyreBarrierRed.dds"], ["txNormal", 1, "TyreBarrier_norm.dds"]]
+				}
+			},
+			"surface": "wall",
+			"covers_grass": true
 		}
 	},
 	"textures": {
@@ -925,6 +1207,22 @@
 		},
 		"Cone_norm.png": {
 			"ac": "RGBA",
+			"normal": true
+		},
+		"KerbPavers.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"KerbPavers_nm.png": {
+			"ac": "DXT5",
+			"normal": true
+		},
+		"KerbRibs.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"KerbRibs_nm.png": {
+			"ac": "DXT5",
 			"normal": true
 		},
 		"MarkerBoards.png": {
@@ -968,6 +1266,30 @@
 			"normal": false
 		},
 		"OUT_lamp.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"OUT_pitch_line.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"OUT_street_lens.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"OUT_street_glass.png": {
+			"ac": "DXT5",
+			"normal": false
+		},
+		"OUT_street_lens_orange.png": {
+			"ac": "DXT1",
+			"normal": false
+		},
+		"OUT_street_glass_orange.png": {
+			"ac": "DXT5",
+			"normal": false
+		},
+		"OUT_window_lit.png": {
 			"ac": "DXT1",
 			"normal": false
 		},
@@ -1032,6 +1354,14 @@
 			"normal": false
 		},
 		"TyreBarrier.png": {
+			"ac": "RGBA",
+			"normal": false
+		},
+		"TyreBarrierWhite.png": {
+			"ac": "RGBA",
+			"normal": false
+		},
+		"TyreBarrierRed.png": {
 			"ac": "RGBA",
 			"normal": false
 		},

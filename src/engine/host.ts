@@ -2,7 +2,7 @@
 // answers the editor's windows so (one port each); the tests, with Node's own ports.
 
 import { buildAc } from "./acbuild";
-import { type ApiCall, type ApiHost, answerApi } from "./api";
+import { type ApiCall, type ApiHost, answerApi, needsNoTrack } from "./api";
 import type { Filler, MergeOptions } from "./merge";
 import { type PlaceHost, placeOf } from "./placehost";
 import { mergeRoads } from "./roadshost";
@@ -90,10 +90,10 @@ const METHODS: Record<string, Method> = {
 	api: async (env, p: ApiCall) => {
 		const folder = p.folder || env.project?.get();
 		if (!env.place) throw new Error("the engine has no disk here: the desktop app’s engine window has");
-		if (!folder) throw new Error("no track is open");
+		if (!folder && !needsNoTrack(p.path)) throw new Error("no track is open");
 		return answerApi(
 			env.place.files,
-			{ ...p, folder },
+			{ ...p, folder: folder ?? "" },
 			{
 				filler: env.filler,
 				outliner: env.outliner,

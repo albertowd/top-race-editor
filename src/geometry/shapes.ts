@@ -1,4 +1,4 @@
-import { BACK_RAMP_COLOUR, DASH, GAP, KERB_COLOURS, kindOf } from "../domain/constants";
+import { BACK_RAMP_COLOUR, BEHIND_COLOURS, DASH, GAP, KERB_COLOURS, kindOf } from "../domain/constants";
 import type { Kerb, PaintLine, Road, Vec2 } from "../domain/types";
 import { backRampOf, band, kerbPieces, lineOffsets, pieceOffsets } from "./paint";
 import { geo, type Lookup } from "./roads";
@@ -77,7 +77,7 @@ function lineBands(o: Samples, ln: PaintLine): Vec2[][] {
 	return out;
 }
 
-/** A rumble's pieces, each with its colour: its stripes (a concrete one, one piece), a ramp's concrete, and its back ramp down to the road. */
+/** A rumble's pieces, each with its colour: its stripes (a concrete one, one piece), a ramp's concrete or pavers, and its back ramp down to the road. */
 function kerbBands(road: Road, k: Kerb, find: Lookup): [string, Vec2[]][] {
 	const kind = kindOf(k.kind);
 	const cols = KERB_COLOURS[kind];
@@ -86,7 +86,8 @@ function kerbBands(road: Road, k: Kerb, find: Lookup): [string, Vec2[]][] {
 		const off = pieceOffsets(k, pc);
 		const step = kind === "concrete" ? pc.s1 - pc.s0 : 1;
 		for (let s = pc.s0, j = 0; s < pc.s1 - 1e-6; s += step, j++) out.push([cols[j % 2], band(pc.o, s, Math.min(s + step, pc.s1), off.a, off.m, 0.25)]);
-		if (kind === "ramp_concrete") out.push([KERB_COLOURS.concrete[0], band(pc.o, pc.s0, pc.s1, off.m, off.b, 0.25)]);
+		const behind = BEHIND_COLOURS[kind];
+		if (behind) out.push([behind, band(pc.o, pc.s0, pc.s1, off.m, off.b, 0.25)]);
 		if (backRampOf(k) > 0) out.push([BACK_RAMP_COLOUR, band(pc.o, pc.s0, pc.s1, off.b, off.c, 0.25)]);
 	}
 	return out;
