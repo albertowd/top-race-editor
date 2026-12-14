@@ -26,6 +26,7 @@
 - Fixed: a large paved area lay flat between its corners, so the ground round it rose through it in spikes.
 - Fixed: an object's layouts couldn't be ticked off while it was in every layout, so it couldn't be moved from one layout to another.
 - Fixed: a fence drawn with a second point stood its panels across its line, a few centimetres apart, instead of end to end along it.
+- Fixed: a long road too detailed for Assetto Corsa was cut along a ragged line; now into equal lengths, straight across, as where roads join.
 
 ## 0.3.1
 

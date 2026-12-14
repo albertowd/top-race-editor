@@ -26,6 +26,7 @@ import { type HostFiles, type PlaceHost, placeOf, placeSource } from "./placehos
 import { layoutPlaces, type ObjectsIn, type PlacesDoc, SPOT_LIFT } from "./places";
 import { earClip } from "./polygon";
 import { dumpPyJson, type PyJson, plain, readPyJson } from "./pyjson";
+import { cutRoads } from "./roadcut";
 import type { RoadDesc } from "./roads";
 import { floorOf, surfaceOf } from "./roadshost";
 import { layRubber } from "./rubber";
@@ -670,6 +671,8 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const places: PlacesDoc = objects
 		? { ...layoutPlaces(objects as ObjectsIn, top, known, null, SPOT_LIFT, (m) => cat[m]?.stack?.pitch), lights }
 		: { version: 1, layouts: {}, lights };
+	// (a road of more faces than AC's physics finds: in equal lengths, cut straight across as where roads join)
+	for (const [road, n] of Object.entries(cutRoads(models[main] as Kn5, byName))) log(`${road}: cut into ${n} equal lengths`);
 	// (written: every model, the places, what the merge made; the layouts' model lists with the shared model)
 	const written = await writeModels(files, project, out, models, library);
 	await files.write(`${out}/places.json`, new TextEncoder().encode(dumpPyJson(places, 1)));
