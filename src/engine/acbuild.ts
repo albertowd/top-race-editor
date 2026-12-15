@@ -602,6 +602,17 @@ const dipMeshes = (k: Kn5) => {
 	return names.length ? names : undefined;
 };
 
+/** how much farther a near mesh is drawn than where its far one starts (of that distance): AC goes over its meshes' distances a few at a time, so with both
+ * at the very same one, a wall passing it was for a frame neither near nor far, and blinked */
+const NEAR_OVER = 0.1;
+
+/** A model's near meshes drawn a little past where the far ones that take over from them start. */
+export function overlapNear(k: Kn5): void {
+	const all = meshes(k).map(([n]) => n);
+	const starts = new Set(all.map((n) => n.lod_in).filter((d) => d > 0));
+	for (const n of all) if (starts.has(n.lod_out)) n.lod_out *= 1 + NEAR_OVER;
+}
+
 /** Each model made where it changed since it was last made, what was made of a model no longer there left out of state: the models made. */
 async function makeModels(m: AcMaking, stems: string[], loaded: Map<string, Kn5>, state: Record<string, string>): Promise<string[]> {
 	const made: string[] = [];
@@ -619,12 +630,13 @@ async function makeModel(m: AcMaking, stem: string, k: Kn5, state: Record<string
 		m.libBytes,
 		m.surfBytes,
 		new TextEncoder().encode(JSON.stringify(m.placed[stem] ?? null)),
-		new TextEncoder().encode(JSON.stringify({ pool: POOL, dips: dipMeshes(k), slots: k.materials.map((x) => x.textures.map((s) => s.name)) })),
+		new TextEncoder().encode(JSON.stringify({ pool: POOL, near: NEAR_OVER, dips: dipMeshes(k), slots: k.materials.map((x) => x.textures.map((s) => s.name)) })),
 		...k.textures.flatMap((t) => [new TextEncoder().encode(t.name), t.data]),
 	]);
 	if (state[stem] === sig && (await m.files.exists(kn5File))) return false;
 	const t = performance.now();
 	for (const tex of k.textures) await ddsPicture(m, tex);
+	overlapNear(k);
 	await m.files.write(kn5File, dump(k));
 	state[stem] = sig;
 	const file = `${stem}.kn5`;

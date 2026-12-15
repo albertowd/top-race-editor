@@ -2,7 +2,7 @@ import { produce } from "immer";
 import { describe, expect, it } from "vitest";
 import type { PaintMark, TrackObjects, Vec2 } from "../domain/types";
 import { someObjects } from "../test/fixtures";
-import { chainPieces, legacyCurve, markLength, markMiddle, markThrough, moveMarkNode, offMark, paintChains } from "./marks";
+import { chainPieces, legacyCurve, markLength, markMiddle, markThrough, moveMarkNode, offMark, paintChains, taperedChain } from "./marks";
 import { addObject, countOf, moveObject, moveObjectEnd, objectAt, positionOf, removeObject, turnAll } from "./objects";
 import { smoothObject } from "./strands";
 
@@ -242,6 +242,104 @@ describe("the lines the marks are painted as", () => {
 		expect(second).toContainEqual([3, 0]);
 		expect(second.at(-1)).toEqual([3, 0.5]);
 		expect(pieces[2]?.map((q) => r(q)).at(-1)).toEqual([3, 3]);
+	});
+});
+
+describe("a line's pointed ends", () => {
+	it("narrow where the line ends on its own, the way its marks run; square where it is joined or meets another paint", () => {
+		// (A from (0, 0) to (4, 0), B the other way, from (8, 0) back to it: the line starts at A's start, ends at B's start)
+		const [c] = paintChains([
+			mark(
+				[
+					[0, 0],
+					[4, 0],
+				],
+				{ taper_start: 1, taper_end: 5 },
+			),
+			mark(
+				[
+					[8, 0],
+					[4, 0],
+				],
+				{ taper_start: 1.5, taper_end: 5 },
+			),
+		]);
+		expect(c?.tapers).toEqual([1, 1.5]);
+		// (a white pointed at both ends meeting a yellow: the end at the seam square)
+		const [w] = paintChains([
+			mark(
+				[
+					[0, 0],
+					[4, 0],
+				],
+				{ taper_start: 1, taper_end: 1 },
+			),
+			mark(
+				[
+					[4, 0],
+					[4, 3],
+				],
+				{ colour: "yellow" },
+			),
+		]);
+		expect(w?.tapers).toEqual([1, 0]);
+		// (dotted, or a ring: none)
+		expect(
+			paintChains([
+				mark(
+					[
+						[0, 0],
+						[4, 0],
+					],
+					{ taper_end: 1, style: "dotted" },
+				),
+			])[0]?.tapers,
+		).toBeUndefined();
+	});
+
+	it("are triangles: from the tip to the line's full width, square across it where the rest begins", () => {
+		const { line, tips } = taperedChain({
+			points: [
+				[0, 0],
+				[10, 0],
+			],
+			closed: false,
+			width: 0.4,
+			tapers: [2, 0],
+		});
+		expect(line?.map((q) => r(q))).toEqual([
+			[2, 0],
+			[10, 0],
+		]);
+		expect(tips).toHaveLength(1);
+		expect(tips[0]?.map((q) => r(q))).toEqual([
+			[0, 0],
+			[2, 0.2],
+			[2, -0.2],
+		]);
+		// (longer together than the line: shortened alike, no full width left)
+		const both = taperedChain({
+			points: [
+				[0, 0],
+				[4, 0],
+			],
+			closed: false,
+			width: 0.4,
+			tapers: [3, 3],
+		});
+		expect(both.line).toBeNull();
+		expect(both.tips.map((t) => t.map((q) => r(q)))).toEqual([
+			[
+				[0, 0],
+				[2, 0.2],
+				[2, -0.2],
+			],
+			[
+				[2, 0.2],
+				[4, 0],
+				[2, -0.2],
+			],
+		]);
 	});
 });
 

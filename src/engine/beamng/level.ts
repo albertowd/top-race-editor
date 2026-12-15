@@ -1888,7 +1888,7 @@ export function levelModels(lists: Record<string, string[]>, first: string): { s
 }
 
 /** The track's lights (source/lights.json, then the places' and the buildings'), as BeamNG spot lights: each where it stands, pointing its own way or its
- * series', reaching as far as its range, its colour, strength and range its own where its object's options give them (else its series'); lit at night only.
+ * series', reaching as far as its range, its colour, strength and range its own where its object's options give them (else its series', its strength for BeamNG where the series has one); lit at night only.
  * Where lights.json says when night comes (its night.lights: the sun's height they start to come on at, and the height they are all on at, as AC's config
  * has it) the level's script lights them so (night: their names); else BeamNG's own night lights them, all at once at sunset. */
 async function lightObjects(
@@ -1904,6 +1904,7 @@ async function lightObjects(
 		sharpness?: number;
 		facing?: number[];
 		range?: number;
+		targets?: { beamng?: { strength?: number } };
 	};
 	// (a light's own colour, strength and range, where its object's options change them from its series')
 	type Light = {
@@ -1942,7 +1943,7 @@ async function lightObjects(
 				x = [x[0] / lx, x[1] / lx, x[2] / lx];
 				const z: V3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
 				const at = toBeamng(l.at[0] as number, l.at[1] as number, l.at[2] as number);
-				const colour = [...(l.colour ?? s.colour), l.strength ?? s.strength ?? 1];
+				const colour = [...(l.colour ?? s.colour), l.strength ?? s.targets?.beamng?.strength ?? s.strength ?? 1];
 				const brightness = (colour[3] as number) * LIGHT_GAIN;
 				names.push(`light_${n}_${k}`);
 				out.push(

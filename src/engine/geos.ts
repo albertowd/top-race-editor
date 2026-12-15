@@ -195,6 +195,8 @@ export interface PaintStroke {
 	colour: string;
 	half: number;
 	lines: { points: Pt[]; closed: boolean }[];
+	/** paint of its own shape (a tapered end's triangle: a ring) */
+	shapes?: Pt[][];
 	/** seams with paint of another kind: what each cuts off (a ring) */
 	cuts?: Pt[][];
 }
@@ -233,11 +235,11 @@ function collectionOf(g: Geos, parts: number[]): number {
 	return out;
 }
 
-/** A stroke's box: its points', grown by half its width. */
+/** A stroke's box: its lines' and shapes' points', grown by half its width. */
 function strokeBox(st: PaintStroke): Box4 {
 	const b: Box4 = [Infinity, Infinity, -Infinity, -Infinity];
-	for (const l of st.lines)
-		for (const [x, z] of l.points) {
+	for (const points of [...st.lines.map((l) => l.points), ...(st.shapes ?? [])])
+		for (const [x, z] of points) {
 			b[0] = Math.min(b[0], x - st.half);
 			b[1] = Math.min(b[1], z - st.half);
 			b[2] = Math.max(b[2], x + st.half);
@@ -260,6 +262,14 @@ function strokePaint(g: Geos, st: PaintStroke, keep: Keep): number | null {
 		const wide = g.GEOSBufferWithStyle(line, st.half, 8, 2, 2, MITRE_LIMIT);
 		g.GEOSGeom_destroy(line);
 		if (wide) parts.push(wide);
+	}
+	for (const ring of st.shapes ?? []) {
+		if (ring.length < 3) continue;
+		// (made valid: a taper round a tight bend may cross itself)
+		const poly = g.GEOSGeom_createPolygon(ringOf(g, ring), 0, 0);
+		const valid = g.GEOSMakeValid(poly);
+		g.GEOSGeom_destroy(poly);
+		if (valid) parts.push(valid);
 	}
 	let one = parts.length ? keep(g.GEOSUnaryUnion(keep(collectionOf(g, parts), "collection")), "union") : null;
 	for (const cut of st.cuts ?? []) {
@@ -420,7 +430,7 @@ function shapePieces(g: Geos, shape: number, box: Box4, cell: number): Pt[][] {
 	return c.pieces;
 }
 
-/** The paint laid along lines: each stroke's lines widened (flat ends, corners mitred), a stroke's paint under any later stroke of another colour over it cut
+/** The paint laid along lines: each stroke's lines widened (flat ends, corners mitred) with its shapes, a stroke's paint under any later stroke of another colour over it cut
  * away (the later on top), then each colour's strokes that meet made one shape (where they overlap, one paint); each shape cut on a grid of cells cell metres
  * square (its pieces each on the ground under it), a piece with a hole cut smaller. The shapes in the order of their first stroke. */
 export function geosPaint(strokes: PaintStroke[], cell: number): PaintShape[] {

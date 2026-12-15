@@ -100,6 +100,50 @@ describe("the marks and the start lines painted", () => {
 		expect(areaOf(d)).toBeCloseTo(5 * 1 * LINE_W, 6);
 	});
 
+	it("narrows a mark's tapered ends to a point, a triangle each, only where the line ends on its own", async () => {
+		// (10 m along x, 0.4 m wide, narrowing over 2 m at its start and 3 m at its end: 5 m of it full width, then the two triangles)
+		const [m] = await markPaint([{ name: "T", curve: straight([10, 1], [20, 1]), width: 0.4, taper_start: 2, taper_end: 3 }], onRoad, floor);
+		expect(areaOf(m)).toBeCloseTo(5 * 0.4 + (2 * 0.4) / 2 + (3 * 0.4) / 2, 6);
+		const xs = [...(m?.P ?? [])].filter((_, i) => i % 3 === 0);
+		expect(Math.min(...xs)).toBeCloseTo(10, 9);
+		expect(Math.max(...xs)).toBeCloseTo(20, 9);
+		// (at the tips, no width: the paint at x 10 and 20 only on its middle)
+		const P = m?.P as Float64Array;
+		for (let i = 0; i < P.length; i += 3)
+			if (Math.abs((P[i] as number) - 10) < 1e-9 || Math.abs((P[i] as number) - 20) < 1e-9) expect(P[i + 2] as number).toBeCloseTo(1, 9);
+		// (tapers longer than the line: shortened alike, two triangles base to base)
+		const [d] = await markPaint([{ name: "D", curve: straight([0, -2], [4, -2]), width: 0.4, taper_start: 3, taper_end: 3 }], onRoad, floor);
+		expect(areaOf(d)).toBeCloseTo((4 * 0.4) / 2, 6);
+		// (two marks of one paint joined at (10, -3): the ends that meet square, only the line's own last end pointed)
+		const [j] = await markPaint(
+			[
+				{ name: "A", curve: straight([6, -3], [10, -3]), width: 0.2, taper_end: 2 },
+				{ name: "B", curve: straight([10, -3], [14, -3]), width: 0.2, taper_start: 2, taper_end: 2 },
+			],
+			onRoad,
+			floor,
+		);
+		expect(areaOf(j)).toBeCloseTo(8 * 0.2 - (2 * 0.2) / 2, 6);
+	});
+
+	it("paints a filled ring's inside too: an area of paint, its line round its edge", async () => {
+		const ring = straightThrough(
+			[
+				[10, -1],
+				[12, -1],
+				[12, 0],
+				[10, 0],
+			],
+			true,
+		);
+		const [f] = await markPaint([{ name: "F", curve: ring, closed: true, fill: true, width: 0.1, colour: "green" }], onRoad, floor);
+		expect(f?.colour).toBe("green");
+		expect(areaOf(f)).toBeCloseTo(2.1 * 1.1, 6);
+		// (not filled: its line alone)
+		const [o] = await markPaint([{ name: "O", curve: ring, closed: true, width: 0.1, colour: "green" }], onRoad, floor);
+		expect(areaOf(o)).toBeCloseTo(2.1 * 1.1 - 1.9 * 0.9, 6);
+	});
+
 	it("paints marks of one paint that meet as one, their corners mitred, painted once where they overlap", async () => {
 		// (an L of two marks meeting at (10, 0), 0.2 m wide: the corner's square whole, once)
 		const L = await markPaint(

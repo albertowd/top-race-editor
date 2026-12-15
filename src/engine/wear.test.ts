@@ -45,6 +45,11 @@ describe("the paint as it wears", () => {
 		// (yellow: yellow)
 		const y = paintPicture("yellow", "used", SIZE);
 		expect(mean(y, 2)).toBeLessThan(mean(y, 1) / 2);
+		// (green: green, and rubbed thinner than a line as used)
+		const g = paintPicture("green", "used", SIZE);
+		expect(mean(g, 1)).toBeGreaterThan(mean(g, 0) * 1.2);
+		expect(mean(g, 1)).toBeGreaterThan(mean(g, 2));
+		expect(mean(g, 3)).toBeLessThan(mean(y, 3));
 	});
 });
 

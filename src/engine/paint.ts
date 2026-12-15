@@ -4,7 +4,7 @@
 // them, numpy's ways and all, so they come out point for point.
 
 import type { Vec2, WallNode } from "../domain/types";
-import { chainPieces, legacyCurve, type Paintable, paintChains, pastSeam } from "../editing/marks";
+import { chainPieces, legacyCurve, type Paintable, type PaintChain, paintChains, pastSeam, taperedChain } from "../editing/marks";
 import { upright } from "./layer";
 import { byCodePoint } from "./order";
 import { earClip, inside } from "./polygon";
@@ -1216,6 +1216,9 @@ export interface Mark {
 	gap?: number;
 	number?: number;
 	size?: number;
+	taper_start?: number;
+	taper_end?: number;
+	fill?: boolean;
 }
 
 /** np.arange(start, stop, step) */
@@ -1229,7 +1232,7 @@ function lifted(name: string, colour: string, P: number[], F: number[], floor: (
 	return { name, colour, P: Float64Array.from(P), F: Int32Array.from(F) };
 }
 
-/** A mark as painted: its curve (an older one's straight from p), its paint (unless it says: LINE_W wide, white, solid). */
+/** A mark as painted: its curve (an older one's straight from p), its paint (unless it says: LINE_W wide, white, solid), its tapered ends, a ring's inside filled. */
 export function paintable(mk: Mark): Paintable {
 	const curve = mk.curve ?? (mk.p ? legacyCurve({ p: mk.p, heading: mk.heading ?? 0, length: mk.length ?? 0 }) : []);
 	return {
@@ -1241,6 +1244,9 @@ export function paintable(mk: Mark): Paintable {
 		dash: mk.dash,
 		gap: mk.gap,
 		...(mk.number === undefined ? {} : { number: mk.number, size: mk.size }),
+		...(mk.taper_start ? { taper_start: mk.taper_start } : {}),
+		...(mk.taper_end ? { taper_end: mk.taper_end } : {}),
+		...(mk.fill ? { fill: true } : {}),
 	};
 }
 
@@ -1341,7 +1347,7 @@ async function paintLines(
 		chains.map((c) => ({
 			colour: c.colour,
 			half: c.width / 2,
-			lines: c.style === "dotted" ? chainPieces(c).map((points) => ({ points, closed: false })) : [c],
+			...strokeOf(c),
 			...(c.cuts ? { cuts: c.cuts.map(pastSeam) } : {}),
 		})),
 		MARK_STEP,
@@ -1386,6 +1392,15 @@ async function paintLines(
 		out.push({ name: k === 1 ? name : `${name}_${k}`, colour, P: Float64Array.from(t.P), F: Int32Array.from(t.F) });
 	}
 	return out;
+}
+
+/** A line's paint to widen: a dotted one's dashes; a solid one whole, but the ends it tapers, painted as their triangles; a filled ring's inside, a shape. */
+function strokeOf(c: PaintChain): { lines: { points: Vec2[]; closed: boolean }[]; shapes?: Vec2[][] } {
+	const inside = c.fill && c.closed && c.points.length > 2 ? [c.points] : [];
+	if (c.style === "dotted") return { lines: chainPieces(c).map((points) => ({ points, closed: false })), ...(inside.length ? { shapes: inside } : {}) };
+	const { line, tips } = taperedChain(c);
+	const shapes = [...tips, ...inside];
+	return { lines: line ? [{ points: line, closed: c.closed }] : [], ...(shapes.length ? { shapes } : {}) };
 }
 
 /** The marks painted (paintLines), a piece only where there is road under it (onRoad: paint never on the grass); LINE_LIFT over the floor. */

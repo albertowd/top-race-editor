@@ -24,6 +24,8 @@ export const PAINT_WORN = {
 	yellow: { material: "PaintYellow", picture: "PaintYellow_worn.png", rgb: [212, 168, 40] },
 	// (a pit lane's edge)
 	red: { material: "PaintRed", picture: "PaintRed_worn.png", rgb: [186, 52, 44] },
+	// (a strip beside the track painted green, the karts over it: rubbed (RUBBED) however new the lines are)
+	green: { material: "PaintGreen", picture: "PaintGreen_worn.png", rgb: [62, 102, 80] },
 	// (a repair strip: old concrete, flush with the road)
 	concrete: { material: "PaintConcrete", picture: "PaintConcrete_worn.png", rgb: [150, 132, 118] },
 	// (a number on a white square: about the road's own grey)
@@ -50,6 +52,9 @@ const PAINT_WEAR: Record<Wear, { grain: number; patches: number; dirt: number; a
 	used: { grain: 0.18, patches: 0.2, dirt: 0.24, alpha: 0.8 },
 	very_used: { grain: 0.28, patches: 0.34, dirt: 0.34, alpha: 0.72 },
 };
+
+/** The green's rubbing: how much of it is left where it is rubbed the most, over soft patches about a metre wide (a share). */
+const RUBBED = 0.15;
 
 /** Each wear's rubber: how dark it is at its darkest (its opacity). New: none. */
 const RUBBER_WEAR: Record<Wear, { alpha: number } | null> = {
@@ -116,6 +121,7 @@ export function paintPicture(
 	const fine = lattice(128 * metres, colour === "white" ? 21 : 22);
 	const mid = lattice(16 * metres, 31);
 	const big = lattice(4 * metres, 41);
+	const wide = colour === "green" ? lattice(2 * metres, 51) : null;
 	const out = new Uint8Array(size * size * 4);
 	// (the grain's level a share of the picture lies under: its pits)
 	// (of the asphalt's own grain, its gaps between the stones only: the paint over the stones' tops)
@@ -136,6 +142,7 @@ export function paintPicture(
 			// (the grain's pits: the asphalt there; worn patches: the paint thin there)
 			a *= 0.25 + 0.75 * smoothstep(pits - 0.08, pits + 0.04, g);
 			if (w.patches > 0) a *= 1 - 0.85 * smoothstep(1 - w.patches - 0.1, 1 - w.patches + 0.1, 1 - p);
+			if (wide) a *= RUBBED + (1 - RUBBED) * smoothstep(0.34, 0.84, 0.75 * noiseAt(wide, 2 * metres, u, v) + 0.25 * m);
 			out.set([mix(r0), mix(g0), mix(b0), Math.round(255 * Math.min(1, Math.max(0, a)))], (y * size + x) * 4);
 		}
 	return out;

@@ -117,7 +117,8 @@ other, its number and height in its form. **Paint a Start Line Across a Road** p
 
 A paint mark is a curve, like a tyre wall: drag its nodes and handles, `A` adds a node, `S` smooths it. To paint one,
 **Place** and drag from its start to its end, then click on to carry it on; drag again for a new one. A node dragged
-near another mark's end snaps onto it (hold `Ctrl` not to).
+near another mark's end snaps onto it (hold `Ctrl` not to). **Pointed ends**, in a solid mark's form, narrow its start
+or its end to a point: a triangle so many metres long (0 keeps it square). An end joined to another mark stays square.
 
 The paint merges where it meets, on the map and in the game. Lines of the same paint whose ends meet, whether
 marks or roads' edge lines, are painted as one line with mitred corners. A road's edge line joins the next road's,

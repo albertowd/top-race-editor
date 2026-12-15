@@ -20,7 +20,7 @@ const MARK_WIDTH = 0.1;
 const NUMBER_MAX = 999;
 const DASH = 0.5;
 const GAP = 0.5;
-const COLOURS = ["white", "yellow", "red", "concrete", "black"];
+const COLOURS = ["white", "yellow", "red", "green", "concrete", "black"];
 const STYLES = ["solid", "dotted"];
 /** tyres a stack is high at most */
 const TYRES_MAX = 10;
@@ -222,6 +222,7 @@ function markCurve(m: J, w: string): J[] {
 	return _curve(legacyCurve({ p: [x, z], heading: _num(m.heading ?? 0, `${w}.heading`), length }), w);
 }
 
+/** A paint mark: {name, curve, closed, width (m, more than 0), colour, style; a dotted one's dash and gap; number and size; taper_start, taper_end (m); a ring's fill}. */
 function _mark(m: unknown, w: string): J {
 	if (!isObj(m) || !m.name) throw new ObjectsError(`${w}: {name, curve, width, colour, style}`);
 	const curve = markCurve(m, w);
@@ -233,6 +234,7 @@ function _mark(m: unknown, w: string): J {
 	if (!STYLES.includes(style as string)) throw new ObjectsError(`${w}.style: ${STYLES.join(" or ")}`);
 	const out: J = { name: nameText(m.name), curve };
 	if (curve.length > 2 && (num(m.closed) ?? m.closed)) out.closed = true;
+	const fill = out.closed && (num(m.fill) ?? m.fill);
 	Object.assign(out, { width: f(pyRound(width, ROUND)), colour, style });
 	if (style === "dotted")
 		for (const [k, d] of [
@@ -250,6 +252,13 @@ function _mark(m: unknown, w: string): J {
 		if (size <= 0) throw new ObjectsError(`${w}.size: more than 0, please`);
 		Object.assign(out, { number: n, size: f(pyRound(size, ROUND)) });
 	}
+	for (const k of ["taper_start", "taper_end"] as const) {
+		if (m[k] === undefined || m[k] === null) continue;
+		const v = _num(m[k], `${w}.${k}`);
+		if (v < 0) throw new ObjectsError(`${w}.${k}: 0 or more, please`);
+		if (v > 0) out[k] = f(pyRound(v, ROUND));
+	}
+	if (fill) out.fill = true;
 	return out;
 }
 

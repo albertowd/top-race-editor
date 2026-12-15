@@ -26,7 +26,7 @@ export interface CurveNode {
 }
 
 /** a line's colour; red (a paint mark's only); concrete (a paint mark's only): a repair strip of it, worn flush with the road; black (a paint mark's only): a number on a white square */
-export type LineColour = "white" | "yellow" | "red" | "concrete" | "black";
+export type LineColour = "white" | "yellow" | "red" | "green" | "concrete" | "black";
 export type LineStyle = "solid" | "dotted";
 
 /** A painted line along a road's edge, from / to metres along the road (to: null for its end). */
@@ -263,8 +263,8 @@ export interface PlacedObject {
 }
 
 /** Paint laid on the roads (every layout's): a line along a curve of Bezier pieces (as a tyre wall's: two nodes at least; closed: a last piece back to its
- * first node), width wide; dotted: dash metres painted, gap not. Marks of one paint whose ends meet are painted as one line, their corners mitred; where they
- * overlap, painted once. */
+ * first node), width wide; dotted: dash metres painted, gap not; tapered: its end a triangle; filled: a ring's inside painted. Marks of one paint whose ends meet are painted as one line, their
+ * corners mitred; where they overlap, painted once. */
 export interface PaintMark {
 	name: string;
 	curve: WallNode[];
@@ -278,6 +278,11 @@ export interface PaintMark {
 	 * to its last, its width their strokes' */
 	number?: number;
 	size?: number;
+	/** metres its line narrows over to a point at its first node, at its last (a solid line's free end only; none or 0: square) */
+	taper_start?: number;
+	taper_end?: number;
+	/** a ring's: the inside of it painted too (an area of paint, its line round its edge) */
+	fill?: boolean;
 }
 
 /** A layout's models (the track file's `layouts`): their names in the order a game loads them, and the layout it was made from (its AC files and its own model

@@ -125,6 +125,19 @@ describe("a road’s banking", () => {
 		expect(bankAt(undefined, 5)).toBe(0);
 	});
 
+	it("goes on turning through a point on the way, and stays at one it turns back from", () => {
+		const b = [
+			[0, 0],
+			[10, 3],
+			[20, 6],
+			[30, 0],
+		];
+		expect(bankAt(b, 10)).toBe(3);
+		expect(bankAt(b, 10.5) - bankAt(b, 9.5)).toBeGreaterThan(0.28);
+		for (let s = 0; s <= 30; s += 0.5) expect(bankAt(b, s)).toBeLessThanOrEqual(6);
+		expect(bankAt(b, 20.5)).toBeGreaterThan(5.9);
+	});
+
 	it("lowers it from its high edge, at the ground’s height, to its low one, its rumble with it; the ground beside easing back", () => {
 		const r = roughnessOf([banked], undefined) as (x: number, z: number) => number;
 		expect(r(20, -4)).toBeCloseTo(0, 6);
@@ -141,6 +154,19 @@ describe("a road’s banking", () => {
 		expect(r(20, 4)).toBeCloseTo(0, 6);
 		expect(r(20, -4)).toBeCloseTo(drop(8), 6);
 		expect(roughnessOf([{ ...banked, banks: [[0, 0]] }], undefined)).toBeNull();
+	});
+
+	it("turns smoothly along the road, with no steps", () => {
+		const turning: RoadDesc = {
+			...banked,
+			banks: [
+				[0, 0],
+				[40, 8],
+			],
+		};
+		const r = roughnessOf([turning], undefined) as (x: number, z: number) => number;
+		// (8 m across turning 0.3° a metre at most: 2.1 mm every 5 cm)
+		for (let x = 2; x < 38; x += 0.05) expect(Math.abs(r(x + 0.05, 4) - r(x, 4))).toBeLessThan(0.003);
 	});
 
 	it("takes a road with no banking of its own beside it with it", () => {

@@ -76,7 +76,7 @@ export function legacyCurve(m: { p: Vec2; heading: number; length: number }): Wa
 
 /** What a line of paint is painted of: a mark's curve, or the points of one (a road's edge line), and its paint. */
 export type Paintable = Partial<Pick<PaintMark, "curve">> &
-	Pick<PaintMark, "closed" | "width" | "dash" | "gap" | "number" | "size"> & {
+	Pick<PaintMark, "closed" | "width" | "dash" | "gap" | "number" | "size" | "taper_start" | "taper_end" | "fill"> & {
 		points?: readonly Vec2[];
 		colour: string;
 		style: string;
@@ -158,6 +158,10 @@ export interface PaintChain {
 	gap: number;
 	/** a stroke of a mark's number */
 	number?: boolean;
+	/** metres it narrows over to a point at its first point, at its last (a solid open line's ends that are its marks' own: not joined, nor at a seam) */
+	tapers?: [number, number];
+	/** a ring's inside painted too */
+	fill?: boolean;
 	/** where it meets a line of another paint end to end: its end carried on past the seam (in its points), and the side of each seam it keeps (the line through
 	 * a and b; keep, a point on its side) */
 	cuts?: Seam[];
@@ -238,7 +242,7 @@ export function paintChains(marks: readonly Paintable[]): PaintChain[] {
 		if (P.length < 2) return;
 		if (m.points ? !!m.closed && P.length > 2 : m.curve && isRing({ curve: m.curve, closed: m.closed })) {
 			if (samePoint(P[0] as Vec2, P.at(-1) as Vec2)) P.pop();
-			out.push(chainOf(m, [i], P, true));
+			out.push({ ...chainOf(m, [i], P, true), ...(m.fill ? { fill: true } : {}) });
 		} else open.push(i);
 	});
 	const link = endLinks(marks, pts, open);
@@ -254,12 +258,22 @@ export function paintChains(marks: readonly Paintable[]): PaintChain[] {
 	for (const r of runs) {
 		const m = marks[r.idx[0] as number] as Paintable;
 		if (r.closed && r.points.length < 3) r.closed = false;
-		out.push(chainOf(m, r.idx, r.points, r.closed));
+		const c = chainOf(m, r.idx, r.points, r.closed);
+		const tapers: [number, number] = [taperAt(marks, r.first), taperAt(marks, r.last)];
+		if (!r.closed && c.style === "solid" && (tapers[0] > 0 || tapers[1] > 0)) c.tapers = tapers;
+		out.push(c);
 	}
 	const byMark = (a: PaintChain, b: PaintChain) => Math.min(...a.marks) - Math.min(...b.marks);
 	out.sort(byMark);
 	seams(out);
 	return numbers.length ? [...out, ...numbers].sort(byMark) : out;
+}
+
+/** metres a mark narrows over to a point at an end of it (0: square). */
+function taperAt(marks: readonly Paintable[], { i, e }: MarkEnd): number {
+	const m = marks[i] as Paintable;
+	const t = e ? m.taper_end : m.taper_start;
+	return t && t > 0 ? t : 0;
 }
 
 /** A line painted as the mark m is: the marks it is made of (idx), its points, closed or not. */
@@ -285,6 +299,9 @@ interface Run {
 	idx: number[];
 	points: Vec2[];
 	closed: boolean;
+	/** the marks' ends it starts and ends at */
+	first: MarkEnd;
+	last: MarkEnd;
 }
 
 /** A run of points' end (0 its first, 1 its last). */
@@ -357,12 +374,13 @@ function walkRun(pts: readonly Vec2[][], link: ReadonlyMap<number, number>, done
 	let i = start;
 	let enter: 0 | 1 = from;
 	let closed = false;
+	let leave: 0 | 1 = from === 0 ? 1 : 0;
 	for (;;) {
 		done.add(i);
 		idx.push(i);
 		const P = enter === 0 ? (pts[i] as Vec2[]) : [...(pts[i] as Vec2[])].reverse();
 		points = joinedOn(points, P);
-		const leave = (enter === 0 ? 1 : 0) as 0 | 1;
+		leave = enter === 0 ? 1 : 0;
 		const to = link.get(i * 2 + leave);
 		if (to === undefined) break;
 		const j = Math.floor(to / 2);
@@ -379,7 +397,7 @@ function walkRun(pts: readonly Vec2[][], link: ReadonlyMap<number, number>, done
 		i = j;
 		enter = (to % 2) as 0 | 1;
 	}
-	return { idx, points, closed };
+	return { idx, points, closed, first: { i: start, e: from }, last: { i, e: leave } };
 }
 
 /** A run's points with the next mark's (P) on after them, where they meet halfway between the two ends (none yet: a copy of P's). */
@@ -472,6 +490,7 @@ function cutSeam(ca: PaintChain, ea: 0 | 1, cb: PaintChain, eb: 0 | 1, pa: Vec2,
 	] as const) {
 		// (its end at J, then on past it as far as the corner reaches; its side: back along it from J)
 		const P = c.points;
+		if (c.tapers) c.tapers[e] = 0;
 		const tip: Vec2 = [J[0] + u[0] * (far + c.width), J[1] + u[1] * (far + c.width)];
 		if (e) {
 			P[P.length - 1] = J;
@@ -505,6 +524,71 @@ export function chainPieces(c: Pick<PaintChain, "points" | "closed" | "style" | 
 		out.push(piece);
 	}
 	return out;
+}
+
+/** A line with its tapered ends: what of it is painted full width (its points; none: all of it tapers), and each end's triangle (a ring: from its tip down the
+ * line's left side to where it is full width, back up its right). Both ends' tapers shortened alike where together they are longer than the line; a taper's
+ * base square across the line where the rest of it begins, as a flat end of it is. No tapers: the line as it is. */
+export function taperedChain(c: Pick<PaintChain, "points" | "closed" | "width" | "tapers">): { line: Vec2[] | null; tips: Vec2[][] } {
+	const P = c.points;
+	if (!c.tapers || c.closed || P.length < 2) return { line: P, tips: [] };
+	const S = [0];
+	for (let k = 1; k < P.length; k++)
+		S.push((S[k - 1] as number) + Math.hypot((P[k] as Vec2)[0] - (P[k - 1] as Vec2)[0], (P[k] as Vec2)[1] - (P[k - 1] as Vec2)[1]));
+	const length = S.at(-1) as number;
+	if (length < 1e-9) return { line: P, tips: [] };
+	let [t0, t1] = c.tapers;
+	if (t0 + t1 > length) [t0, t1] = [(t0 * length) / (t0 + t1), (t1 * length) / (t0 + t1)];
+	const path = { P, s: S };
+	const a = t0;
+	const b = length - t1;
+	const line = b - a > 1e-6 ? [pointAlong(path, a), ...P.filter((_, k) => (S[k] as number) > a && (S[k] as number) < b), pointAlong(path, b)] : null;
+	const half = c.width / 2;
+	const tips: Vec2[][] = [];
+	if (t0 > 1e-6) tips.push(taperRing(P, S, 0, a, (s) => (half * s) / t0, 1, segmentAt(S, a, true)));
+	if (t1 > 1e-6) tips.push(taperRing(P, S, b, length, (s) => (half * (length - s)) / t1, segmentAt(S, b, false), P.length - 1));
+	return { line, tips };
+}
+
+/** The piece of a run of points (k: from point k - 1 to k) s is on: going on from s (ahead), or coming to it. */
+function segmentAt(S: readonly number[], s: number, ahead: boolean): number {
+	let k = 1;
+	if (ahead) while (k < S.length - 1 && (S[k] as number) <= s) k++;
+	else while (k < S.length - 1 && (S[k] as number) < s) k++;
+	return k;
+}
+
+/** The way a run of points goes along its piece k (from point k - 1 to k). */
+function wayAlong(P: readonly Vec2[], k: number): Vec2 {
+	const a = P[k - 1] as Vec2;
+	const b = P[k] as Vec2;
+	const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+	return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+}
+
+/** A taper's ring: the line from s0 to s1 widened half(s) either side, square across its piece k0 at s0 and k1 at s1 (at a point between pieces, across the
+ * way halfway between theirs, widened as much as the bend turns: the paint as wide across each piece); down its left side, back up its right, its tip (no
+ * width) once. */
+function taperRing(P: readonly Vec2[], S: readonly number[], s0: number, s1: number, half: (s: number) => number, k0: number, k1: number): Vec2[] {
+	const path = { P: P as Vec2[], s: S as number[] };
+	const across = (u: Vec2): Vec2 => [-u[1], u[0]];
+	const at: { q: Vec2; n: Vec2; w: number }[] = [{ q: pointAlong(path, s0), n: across(wayAlong(P, k0)), w: half(s0) }];
+	for (let k = 1; k < P.length - 1; k++) {
+		const s = S[k] as number;
+		if (s <= s0 + 1e-9 || s >= s1 - 1e-9) continue;
+		const u = wayAlong(P, k);
+		const v = wayAlong(P, k + 1);
+		const m: Vec2 = [u[0] + v[0], u[1] + v[1]];
+		const ml = Math.hypot(m[0], m[1]);
+		const n = ml > 1e-9 ? across([m[0] / ml, m[1] / ml]) : across(u);
+		at.push({ q: P[k] as Vec2, n, w: half(s) * Math.min(2, 2 / Math.max(ml, 1)) });
+	}
+	at.push({ q: pointAlong(path, s1), n: across(wayAlong(P, k1)), w: half(s1) });
+	const side = (sg: number) => at.map(({ q, n, w }): Vec2 => [q[0] + n[0] * w * sg, q[1] + n[1] * w * sg]);
+	const ring: Vec2[] = [];
+	for (const q of [...side(1), ...side(-1).reverse()]) if (!ring.length || !samePoint(ring.at(-1) as Vec2, q)) ring.push(q);
+	if (ring.length > 1 && samePoint(ring[0] as Vec2, ring.at(-1) as Vec2)) ring.pop();
+	return ring;
 }
 
 // ---------------------------------------------------------------- edits (on drafts)

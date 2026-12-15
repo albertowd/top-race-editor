@@ -3,7 +3,7 @@
 // seam). The roads draw the lines with an edge line in them; the objects, those of marks alone.
 
 import type { Box, PaintMark, Road } from "../domain/types";
-import { type PaintChain, paintChains, pastSeam } from "../editing/marks";
+import { type PaintChain, paintChains, pastSeam, taperedChain } from "../editing/marks";
 import { edgeLinePoints } from "../geometry/paint";
 import { geo, type Lookup } from "../geometry/roads";
 import { boxesMeet, emptyBox, grow } from "../geometry/samples";
@@ -52,8 +52,8 @@ export function paintOf(roads: readonly Road[], marks: readonly PaintMark[] | nu
 /** metres: as far as the map's clip round a seam's cut reaches (all of the world) */
 const ALL = 1e6;
 
-/** A line of paint stroked in its colour (its corners mitred, dotted in its dashes; no thinner than least), but what each seam it has cuts off (its end carried
- * on past the seam: the line of the other paint's side of it). */
+/** A line of paint stroked in its colour (its corners mitred, dotted in its dashes; no thinner than least; a tapered end filled as its triangle, a filled ring's inside), but what each
+ * seam it has cuts off (its end carried on past the seam: the line of the other paint's side of it). */
 export function strokePaint(g: CanvasRenderingContext2D, c: PaintChain, colour: string, least: number) {
 	g.save();
 	for (const cut of c.cuts ?? []) {
@@ -72,13 +72,27 @@ export function strokePaint(g: CanvasRenderingContext2D, c: PaintChain, colour: 
 	g.lineJoin = "miter";
 	g.miterLimit = 5;
 	g.setLineDash(c.style === "dotted" ? [c.dash, c.gap] : []);
-	g.beginPath();
-	for (const [k, q] of c.points.entries()) {
-		if (k) g.lineTo(q[0], q[1]);
-		else g.moveTo(q[0], q[1]);
+	const { line, tips } = taperedChain(c);
+	if (line) {
+		g.beginPath();
+		for (const [k, q] of line.entries()) {
+			if (k) g.lineTo(q[0], q[1]);
+			else g.moveTo(q[0], q[1]);
+		}
+		if (c.closed) g.closePath();
+		g.stroke();
 	}
-	if (c.closed) g.closePath();
-	g.stroke();
+	const inside = c.fill && c.closed && c.points.length > 2 ? [c.points] : [];
+	if (tips.length || inside.length) {
+		g.fillStyle = colour;
+		g.beginPath();
+		for (const ring of [...tips, ...inside])
+			for (const [k, q] of ring.entries()) {
+				if (k) g.lineTo(q[0], q[1]);
+				else g.moveTo(q[0], q[1]);
+			}
+		g.fill("nonzero");
+	}
 	g.restore();
 }
 

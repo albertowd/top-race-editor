@@ -348,23 +348,24 @@ async function paintRoads(
 	const paintModel = models[paintFile] as Kn5;
 	const wear = objects?.wear ?? {};
 	const paintWear = wear.paint ?? "new";
-	for (const c of ["white", "yellow", "red", "concrete", "black"] as const) {
-		// (the red's, the concrete's and the black's only where some is laid; the concrete and the black dark as the road is)
-		const asRoad = c === "concrete" || c === "black";
+	for (const c of ["white", "yellow", "red", "green", "concrete", "black"] as const) {
+		// (the red's, the green's, the concrete's and the black's only where some is laid; the last three dark as the road is)
+		const asRoad = c === "green" || c === "concrete" || c === "black";
 		if ((asRoad || c === "red") && !lines.some((l) => l.colour === c)) continue;
 		await giveMaterial(
 			paintModel,
 			PAINT_WORN[c].material,
 			PAINT_WORN[c].picture,
-			() => paintPicture(c, asRoad ? "almost_new" : paintWear, undefined, grain),
+			() => paintPicture(c, asRoad && c !== "green" ? "almost_new" : paintWear, undefined, grain),
 			asRoad ? CONCRETE_DIFFUSE : PAINT_DIFFUSE,
 		);
 	}
-	const { white, yellow, red, concrete, black } = PAINT_WORN;
+	const { white, yellow, red, green, concrete, black } = PAINT_WORN;
 	writeLines(paintModel, lines, models, {
 		white: white.material,
 		yellow: yellow.material,
 		red: red.material,
+		green: green.material,
 		concrete: concrete.material,
 		black: black.material,
 	});

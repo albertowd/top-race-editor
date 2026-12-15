@@ -1351,6 +1351,7 @@ const COLOURS: Options<LineColour> = [
 	["white", "white"],
 	["yellow", "yellow"],
 	["red", "red"],
+	["green", "green (a worn painted strip)"],
 	["concrete", "concrete (a repair strip)"],
 	["black", "black (a number on a white square)"],
 ];
@@ -1533,11 +1534,50 @@ function MarkRows({ objects, pick, change }: Readonly<Omit<PartProps, "layout">>
 					<span>not</span>
 				</Row>
 			) : null}
+			{m.closed ? (
+				<Row label="">
+					<label title="The inside of the ring painted too: an area of paint, its line round its edge">
+						<input
+							type="checkbox"
+							checked={!!m.fill}
+							onChange={(e) =>
+								edit((k) => {
+									if (e.target.checked) k.fill = true;
+									else delete k.fill;
+								})
+							}
+						/>{" "}
+						filled (its inside painted)
+					</label>
+				</Row>
+			) : null}
+			{m.style === "solid" && m.number === undefined && !m.closed ? (
+				<Row label="Pointed ends">
+					<NumberField
+						label="Start's point (m)"
+						value={m.taper_start ?? 0}
+						onCommit={num((k, v) => {
+							if (v > 0) k.taper_start = v;
+							else delete k.taper_start;
+						}, -1)}
+					/>
+					<span>at its start,</span>
+					<NumberField
+						label="End's point (m)"
+						value={m.taper_end ?? 0}
+						onCommit={num((k, v) => {
+							if (v > 0) k.taper_end = v;
+							else delete k.taper_end;
+						}, -1)}
+					/>
+					<span>at its end (m long, 0: square)</span>
+				</Row>
+			) : null}
 			<p className="note">
 				As a tyre wall: drag a node (square) to move it, a handle (circle) to bend the line (Alt: a corner), the line to move the whole of it. A node dragged
 				near another mark&apos;s end snaps onto it (Ctrl: not; Shift: its way by 15° instead). Add Node (A) and a click, or a double click on it, adds a node.
 				Placing: drag from its start to its end, then click on for more nodes. Marks of the same paint whose ends meet are painted as one line, their corners
-				mitred; where they overlap, painted once.
+				mitred; where they overlap, painted once. A pointed end narrows to a triangle over the metres it says, where the line ends on its own.
 			</p>
 			<ExportName
 				value={m.name}

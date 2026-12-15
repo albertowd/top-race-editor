@@ -278,7 +278,7 @@ the library's `lights.json`), in the world's metres and coordinates:
 - A series: how its lights shine. `colour` and `strength`; `range` in metres; `spot`, the beam's whole width in
   degrees (180 or more: every way), and `sharpness`, from 0 (a soft edge) to 1; `facing`, where its lights face unless
   one says otherwise; `night_only`, lit only at night. Its `targets` hold what a game needs beyond that (AC's: the
-  Custom Shaders Patch's own keys, as written).
+  Custom Shaders Patch's own keys, as written; BeamNG's: its `strength` there, where the same one is too bright).
 - A light: its `series`, where it is (`at`), and `facing` if it faces its own way.
 - `night`: when the lights come on, by the sun's height in degrees: `"lights": [18, 12]` (the lights and the glowing
   materials start to come on at 18 and are all on at 12) and `"materials": [12, 2]` (the materials' night response).

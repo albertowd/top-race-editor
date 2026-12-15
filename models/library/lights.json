@@ -149,7 +149,8 @@
 					"DIFFUSE_CONCENTRATION": 0.35,
 					"SINGLE_FREQUENCY": 0,
 					"SHADOWS": 0
-				}
+				},
+				"beamng": { "strength": 0.8 }
 			}
 		},
 		"Eave floods": {

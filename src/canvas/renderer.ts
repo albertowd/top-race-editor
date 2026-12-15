@@ -315,7 +315,7 @@ function drawWrongFaces({ g, s, find, ppm }: Layer) {
 }
 
 /** the paint's colours, on the map (white: none said) */
-const PAINT_SHOWN: Record<string, string> = { yellow: "#ffd21f", red: "#d8402f", concrete: "#a08c7d", black: "#2c2c2c" };
+const PAINT_SHOWN: Record<string, string> = { yellow: "#ffd21f", red: "#d8402f", green: "#3f8a63", concrete: "#a08c7d", black: "#2c2c2c" };
 
 /** Every road's rumbles in view, over all the roads; then the edge lines as painted, over them. */
 function drawPaint({ g, s, find, b, ppm }: Layer, kerbsAlpha = 1, linesAlpha = 1) {

@@ -108,9 +108,26 @@ interface Row {
 	/** its slope across (the tangent of its bank: + lower on its left); whether its road is banked at all */
 	bank: number;
 	banked: boolean;
+	/** its road's rows before and after it (none at its ends) */
+	before?: Row;
+	after?: Row;
 }
 
-/** A road's bank (degrees, + lower on its left) how far along it: its points', eased from one to the next; as its first before it, as its last after. */
+/** How fast a road's bank turns at the i-th of its points (degrees a metre): not at all at its ends, nor where it turns back; between the rates either side of
+ * it where it goes on the same way (the nearer side's counting the more), so a turn drawn with many points is one turn, not a stair. */
+function bankRate(p: readonly [number, number][], i: number): number {
+	const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
+	if (!a || !b || !c) return 0;
+	const h = Math.max(b[0] - a[0], 1e-9);
+	const g = Math.max(c[0] - b[0], 1e-9);
+	const u = (b[1] - a[1]) / h;
+	const v = (c[1] - b[1]) / g;
+	if (u * v <= 0) return 0;
+	return (3 * (h + g)) / ((2 * g + h) / u + (g + 2 * h) / v);
+}
+
+/** A road's bank (degrees, + lower on its left) how far along it: its points', eased from one to the next and never past either; as its first before it, as its
+ * last after. */
 export function bankAt(banks: readonly (readonly number[])[] | undefined, s: number): number {
 	const p = [...(banks ?? [])].sort((a, b) => (a[0] as number) - (b[0] as number)) as [number, number][];
 	const i = p.findIndex((q) => q[0] > s);
@@ -118,8 +135,10 @@ export function bankAt(banks: readonly (readonly number[])[] | undefined, s: num
 	const b = p[i] as [number, number];
 	const a = p[i - 1];
 	if (!a) return b[1];
-	const t = (s - a[0]) / Math.max(b[0] - a[0], 1e-9);
-	return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t);
+	const h = Math.max(b[0] - a[0], 1e-9);
+	const t = (s - a[0]) / h;
+	const turn = t * (1 - t) * h * ((1 - t) * bankRate(p, i - 1) - t * bankRate(p, i));
+	return a[1] + (b[1] - a[1]) * t * t * (3 - 2 * t) + turn;
 }
 
 /** Which open end of its road the k-th of its rows is at (last: the last row's k): -1 its first, unless joined there; 1 its last, unless joined there; else 0. */
@@ -149,7 +168,7 @@ function rowsOf(road: RoadDesc, place: number): Row[] {
 	};
 	const joins = (road as { joins?: (string | null)[] }).joins ?? [];
 	const banked = !!road.banks?.length;
-	return pick.map((i, k) => {
+	const rows = pick.map((i, k): Row => {
 		const a = along(i, -BEND);
 		const b = along(i, BEND);
 		const ta = way(a);
@@ -171,13 +190,18 @@ function rowsOf(road: RoadDesc, place: number): Row[] {
 			end: endOf(k, pick.length - 1, joins),
 			bank: banked ? Math.tan((bankAt(road.banks, f.at[i] as number) * Math.PI) / 180) : 0,
 			banked,
-		} satisfies Row;
+		};
 	});
+	rows.forEach((r, k) => {
+		r.before = rows[k - 1];
+		r.after = rows[k + 1];
+	});
+	return rows;
 }
 
 /** Where (x, z) is to a row: across it (+ to its left), its road's width on that side, how far out of its road (by its edge, its free end or the row: the
- * rows beyond it cut away under another road, or the road going on into another; less than 0 inside it), how far past it (0 inside it). */
-function placed(r: Row, x: number, z: number): { o: number; w: number; out: number; past: number } {
+ * rows beyond it cut away under another road, or the road going on into another; less than 0 inside it), how far past it (0 inside it); and along it (a). */
+function placed(r: Row, x: number, z: number): { o: number; a: number; w: number; out: number; past: number } {
 	const dx = x - r.x;
 	const dz = z - r.z;
 	const o = dx * r.lx + dz * r.lz;
@@ -185,7 +209,7 @@ function placed(r: Row, x: number, z: number): { o: number; w: number; out: numb
 	const w = o >= 0 ? r.wl : r.wr;
 	const reach = r.end !== 0 && Math.sign(a) === r.end ? ROW : 2 * ROW;
 	const out = Math.max(Math.abs(o) - w, Math.abs(a) - reach);
-	return { o, w, out, past: Math.max(0, out) };
+	return { o, a, w, out, past: Math.max(0, out) };
 }
 
 /** The rows in each cell, by its key. */
@@ -223,19 +247,32 @@ function onEarlier(rows: Row[], cells: Map<string, number[]>, row: Row): boolean
 	return nearestByRoad(rows, cells, row.x, row.z, row.road).some((i) => placed(rows[i] as Row, row.x, row.z).past === 0);
 }
 
+/** A banked road's slope across and its widths at a point by its nearest row: between that row's and the next one's on the point's side, by how far along it is
+ * (a: past the row along the road's way; o: across it), so the bank turns from one row's to the next's with no step between. */
+function bankBy(r: Row, o: number, a: number): { bank: number; wl: number; wr: number } {
+	const other = a > 0 ? r.after : r.before;
+	if (!other) return r;
+	const apart = Math.max(Math.hypot(other.x - r.x, other.z - r.z), 1e-6);
+	// (round a bend the rows are nearer one another on its inside)
+	const t = Math.min(0.5, Math.abs(a) / (apart * Math.max(1 - r.k * o, 0.1)));
+	const mix = (p: number, q: number) => p + (q - p) * t;
+	return { bank: mix(r.bank, other.bank), wl: mix(r.wl, other.wl), wr: mix(r.wr, other.wr) };
+}
+
 /** How far the banked roads near (x, z) lower the floor there: each from its high edge down to its low one, on past it under its rumble, easing back to the
  * ground's own height. A road not banked has no say: one running into a banked road, or a strip beside it, goes with it. */
-function bankedDown(near: { r: Row; o: number; out: number; past: number }[]): number {
+function bankedDown(near: { r: Row; o: number; a: number; out: number; past: number }[]): number {
 	let sum = 0;
 	let weights = 0;
 	const on = near.filter((p) => p.r.banked && p.past < BANK_ON + BANK_EASE);
 	const least = Math.min(...on.map((p) => p.out));
-	for (const { r, o, out, past } of on) {
+	for (const { r, o, a, out, past } of on) {
 		const t = Math.min(1, Math.max(0, (past - BANK_ON) / BANK_EASE));
 		const mask = 1 - t * t * (3 - 2 * t);
 		// (from its high edge: none there nor past it)
-		const from = r.bank > 0 ? o + r.wr : r.wl - o;
-		const down = Math.abs(r.bank) * Math.min(r.wl + r.wr + BANK_ON, Math.max(0, from));
+		const { bank, wl, wr } = bankBy(r, o, a);
+		const from = bank > 0 ? o + wr : wl - o;
+		const down = Math.abs(bank) * Math.min(wl + wr + BANK_ON, Math.max(0, from));
 		const weight = Math.exp(-(out - least) / SOFT);
 		sum += weight * mask * down;
 		weights += weight;
