@@ -16,6 +16,7 @@
 - A new rumble: Ramp + pavers, concrete blocks with grass growing through them behind the painted ramp, with or without ribbed concrete between.
 - Painted lines can be red, or green: a strip of painted asphalt, rubbed by the karts.
 - A paint mark can end in a point: its start or its end narrows to a triangle as long as you set.
+- A closed paint mark can be filled: all of its inside painted, as a painted area.
 - New light poles: round wooden ones with street lamps, white or orange, a lit bulb in clear glass, with or without a lap board, and a floodlight on a post.
 - New lamps to hang under a tent, and the stepped pit building is lit at night.
 - The street lamps light the track from pole to pole, as real ones do; the club's office, tower, halls and paddock house have lamps and lit windows.

@@ -267,7 +267,8 @@ stand. Paint is every layout's: laying it out again replaces what was laid out b
 A paint mark is a curve of Bezier pieces, as a tyre wall's (`curve`, two nodes at least, `closed` for a ring); an
 older file's marks (`p`, `heading`, `length`) are read as straight ones and saved as curves. `taper_start` and
 `taper_end` (metres) narrow a solid line's own ends to a point: the line short of them widened as any other, each end a
-triangle of its own (`taperedChain`; an end joined to another mark, or at a seam, stays square). The build paints the
+triangle of its own (`taperedChain`; an end joined to another mark, or at a seam, stays square). A ring's `fill` paints
+its inside too (a ring that runs round an island and back, along a cut, leaves the island out: GEOS makes it valid). The build paints the
 roads' edge lines and the marks together. Lines of one paint (colour, style, width, dashes) whose ends meet are
 painted as one line, its corners mitred, closed into a ring where they come round to the first
 ([src/editing/marks.ts](src/editing/marks.ts) `paintChains`; an edge line's points: `edgeLine` in
