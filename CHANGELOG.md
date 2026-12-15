@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - The new-track wizard needs far less memory to make a sharp picture of a large area.
 - Rest the mouse on a model's small picture to see it big, with its size.
@@ -14,7 +14,8 @@
 - New models for a track on a slope: a pit building stepping down in three runs, its garages open to drive into, a paddock house and steps up a bank.
 - New models for race day: a parasol, and a blue and a white awning.
 - A new rumble: Ramp + pavers, concrete blocks with grass growing through them behind the painted ramp, with or without ribbed concrete between.
-- Painted lines can be red.
+- Painted lines can be red, or green: a strip of painted asphalt, rubbed by the karts.
+- A paint mark can end in a point: its start or its end narrows to a triangle as long as you set.
 - New light poles: round wooden ones with street lamps, white or orange, a lit bulb in clear glass, with or without a lap board, and a floodlight on a post.
 - New lamps to hang under a tent, and the stepped pit building is lit at night.
 - The street lamps light the track from pole to pole, as real ones do; the club's office, tower, halls and paddock house have lamps and lit windows.
@@ -27,6 +28,9 @@
 - Fixed: an object's layouts couldn't be ticked off while it was in every layout, so it couldn't be moved from one layout to another.
 - Fixed: a fence drawn with a second point stood its panels across its line, a few centimetres apart, instead of end to end along it.
 - Fixed: a long road too detailed for Assetto Corsa was cut along a ragged line; now into equal lengths, straight across, as where roads join.
+- Fixed: a banked road's tilt changed in small steps along it, and paused at each of its points; it now turns smoothly.
+- Fixed: tyre walls blinked in Assetto Corsa as they changed between near and far.
+- BeamNG.drive: the lamps under roofs and tents no longer burn the walls out to white at night.
 
 ## 0.3.1
 

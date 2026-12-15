@@ -83,8 +83,10 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
 - Per road: rumbles (kind, width, colour; ramp, concrete, round, floor) and lines along it (side, from/to, colour,
   width, dashes). Drag along the road; drag the orange end triangle to move an end.
 - **Paint Marks**: free paint as curves (lines across or beside a road, strips, pit lane lines). **Place** and drag
-  start to end; nodes snap to other marks' ends. The grid's, pit boxes' and start lines' marks (named `MARK_GRID_`,
-  `MARK_PIT_<n>`, `MARK_PIT_NO_<n>`, `MARK_START_`) are not here but in Grid, timing & lines.
+  start to end; nodes snap to other marks' ends; a solid mark's **Pointed ends** (`taper_start`, `taper_end`, metres)
+  narrow its start or end to a point, an end joined to another mark staying square. The grid's, pit boxes' and start
+  lines' marks (named `MARK_GRID_`, `MARK_PIT_<n>`, `MARK_PIT_NO_<n>`, `MARK_START_`) are not here but in Grid, timing &
+  lines.
 - Paint of one kind whose ends meet is painted as one line with mitred corners, closed into rings; overlaps are
   painted once; ends within 10 cm merge.
 - **Wear**: New, Almost new, Used, Very used for all the paint.
