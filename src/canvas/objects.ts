@@ -1,5 +1,5 @@
 import { MARK_PX } from "../domain/constants";
-import { modelInfo, type TrackCatalogue } from "../domain/models";
+import { modelInfo, type TrackCatalogue, TYRE_TINTS } from "../domain/models";
 import type {
 	Box,
 	LineColour,
@@ -33,14 +33,14 @@ import {
 	poseOf,
 	spacingOf,
 } from "../editing/objects";
-import { handleAt, TYRE_R, wallPath, wallStacks } from "../editing/walls";
+import { handleAt, isMixedWall, TYRE_R, wallPath, wallSays, wallStackNodes, wallStacks } from "../editing/walls";
 import { objectLit } from "../engine/lightoptions";
 import { RUBBER, rubberAlpha } from "../engine/wear";
 import { boxesMeet, emptyBox, grow, inBox } from "../geometry/samples";
 import type { Lining } from "../store/state";
 import { drawCameraLabels, drawCameras } from "./cameras";
 import { type PaintDrawn, paintInView, paintOf, strokePaint } from "./paint";
-import { topPicture } from "./pictures";
+import { ownPicture, topPicture } from "./pictures";
 
 /** What each kind is drawn in. */
 export const OBJECT_COLOURS: Record<ObjectKind, string> = {
@@ -69,7 +69,7 @@ export const OBJECT_COLOURS: Record<ObjectKind, string> = {
 };
 
 /** A mark's paint. */
-const PAINT = { white: "#f2f2f2", yellow: "#ffd400", red: "#d8402f", green: "#3f8a63", concrete: "#a08c7d", black: "#2c2c2c" } as const;
+const PAINT = { white: "#f2f2f2", yellow: "#ffd400", red: "#d8402f", green: "#3f8a63", concrete: "#a08c7d", grey: "#86867f", black: "#2c2c2c" } as const;
 
 const PICKED = "#4fa3ff";
 /** a picked curve's handles and their arms, as a road's (renderer.ts) */
@@ -132,8 +132,9 @@ interface ObjectsFrame {
 
 const drawn = (f: ObjectsFrame, kind: ObjectKind) => !f.kinds || f.kinds.has(kind);
 
-/** An object as it is drawn: its curve's points, where its copies stand (and the way each looks), its box; kept while the object is the same. */
-const shapes = new WeakMap<PlacedObject, { path: Vec2[]; at: [number, number, number][]; box: Box }>();
+/** An object as it is drawn: its curve's points, where its copies stand (and the way each looks), its box; models: each copy's model, for a wall of
+ * several (its nodes say them); kept while the object is the same. */
+const shapes = new WeakMap<PlacedObject, { path: Vec2[]; at: [number, number, number][]; box: Box; models?: string[] }>();
 
 /** Where an object's copies stand, and the way each looks. */
 export const placesOf = (it: PlacedObject): readonly (readonly [number, number, number])[] => shapeOf(it).at;
@@ -163,9 +164,14 @@ function shapeOf(it: PlacedObject) {
 		const box = emptyBox();
 		let path: Vec2[] = [];
 		let at: [number, number, number][];
+		let models: string[] | undefined;
 		if (isCurve(it)) {
 			const w = { ...it, spacing: spacingOf(it) };
 			path = wallPath(w, 0.25).P;
+			if (it.fit !== "bend" && isMixedWall(it)) {
+				const says = wallSays(it);
+				models = wallStackNodes(w).map((n) => says[n]?.model ?? it.model);
+			}
 			at =
 				it.fit === "bend"
 					? bentAt(it)
@@ -184,7 +190,7 @@ function shapeOf(it: PlacedObject) {
 		}
 		const reach = ((modelInfo(it.model)?.top ?? 2) / 2) * Math.max(1, ...(it.scale ?? [1]));
 		for (const q of [...path, ...at]) grow(box, q[0], q[1], reach + 1);
-		d = { path, at, box };
+		d = { path, at, box, ...(models ? { models } : {}) };
 		shapes.set(it, d);
 	}
 	return d;
@@ -201,7 +207,7 @@ interface Stand {
 /** One copy of an object's model where it stands, turned its way, as its kind is drawn (scenery: its picture from above, at scale; a dot
  * until it has loaded). */
 function drawOne(f: ObjectsFrame, kind: ModelKind, it: Pick<PlacedObject, "model" | "scale">, at: Stand) {
-	if (kind === "tyres") drawTyre(f, at);
+	if (kind === "tyres") drawTyre(f, it.model, at);
 	else if (kind === "cones") drawCone(f, at);
 	else if (kind === "boards") drawBoard(f, at);
 	else if (kind === "poles") drawPole(f, at);
@@ -209,12 +215,12 @@ function drawOne(f: ObjectsFrame, kind: ModelKind, it: Pick<PlacedObject, "model
 	else drawModel(f, kind, it.model, it.scale ?? [1, 1, 1], at);
 }
 
-/** A tyre: a dark disc edged in its colour. */
-function drawTyre(f: ObjectsFrame, { x, z, me }: Stand) {
+/** A tyre: a disc edged in its kind's colour, dark, or in its paint's colour (a painted stack's). */
+function drawTyre(f: ObjectsFrame, model: string, { x, z, me }: Stand) {
 	const { g, ppm } = f;
 	const px = 1 / ppm;
 	circle(g, x, z, Math.max(TYRE_R, 1.5 * px));
-	g.fillStyle = "rgba(30,33,40,0.7)";
+	g.fillStyle = TYRE_TINTS[model] ?? "rgba(30,33,40,0.7)";
 	g.fill();
 	g.strokeStyle = me ? PICKED : OBJECT_COLOURS.tyres;
 	g.lineWidth = px;
@@ -283,9 +289,21 @@ function drawModel(f: ObjectsFrame, kind: ModelKind, model: string, scale: reado
 	const px = 1 / ppm;
 	const info = modelInfo(model);
 	const across = info?.top ?? 2;
-	// (a tree the catalogue has not: no picture of it)
-	const im = info?.track ? null : topPicture(model);
 	const [sx, , sz] = scale as [number, number, number];
+	// (a flat one the track has its own picture of (paint on a road): that, as big as it is, its top at the model's back and its start at its right (the
+	// picture from above turned half round))
+	const shows = f.catalogue?.[model]?.picture;
+	const own = shows ? ownPicture(shows) : null;
+	if (own && info) {
+		const [w, , d] = info.size as [number, number, number];
+		g.save();
+		g.translate(x, z);
+		g.rotate(-heading);
+		g.drawImage(own, (-w * sx) / 2, (-d * sz) / 2, w * sx, d * sz);
+		g.restore();
+	}
+	// (a tree the catalogue has not: no picture of it)
+	const im = info?.track || own ? null : topPicture(model);
 	// (a building: its outline round its picture, its edges sharp on the map (filled while its picture loads))
 	const outline = f.catalogue?.[model]?.outline;
 	if (im) {
@@ -480,9 +498,11 @@ function drawCopies(
 	const px = 1 / ppm;
 	const copyMe = me && !(kind === "fences" && isCurve(it));
 	const ringed = away && (kind === "cones" || kind === "poles");
-	for (const [x, z, h] of at) {
+	// (a wall of several models: each copy as its own)
+	const models = shapeOf(it).models;
+	for (const [k, [x, z, h]] of at.entries()) {
 		if (!inBox(b, x, z, 3)) continue;
-		drawOne(f, kind, it, { x, z, heading: h, me: copyMe });
+		drawOne(f, kind, models ? { model: models[k] ?? it.model, scale: it.scale } : it, { x, z, heading: h, me: copyMe });
 		if (!ringed) continue;
 		const r = Math.max(kind === "cones" ? OBJECT_SIZES.cone : OBJECT_SIZES.pole, 3 * px) + 2 * px;
 		circle(g, x, z, r);

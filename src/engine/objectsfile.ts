@@ -20,7 +20,7 @@ const MARK_WIDTH = 0.1;
 const NUMBER_MAX = 999;
 const DASH = 0.5;
 const GAP = 0.5;
-const COLOURS = ["white", "yellow", "red", "green", "concrete", "black"];
+const COLOURS = ["white", "yellow", "red", "green", "concrete", "grey", "black"];
 const STYLES = ["solid", "dotted"];
 /** tyres a stack is high at most */
 const TYRES_MAX = 10;
@@ -105,6 +105,7 @@ function _object(o: unknown, w: string): J {
 	const curve = _curve(o.curve, w);
 	const out: J = { name: nameText(o.name), model, curve };
 	const single = curve.length === 1;
+	if (!single) _stacksFrom(curve, _list(o.curve, `${w}.curve`), w);
 	if (single) out.heading = heading(o.heading, `${w}.heading`);
 	else out.closed = Boolean(num(o.closed) ?? o.closed ?? false);
 	if (o.spacing !== undefined && o.spacing !== null) out.spacing = _spacing(o.spacing, w);
@@ -127,6 +128,20 @@ function _object(o: unknown, w: string): J {
 	const lights = _lights(o.lights, w);
 	if (lights) out.lights = lights;
 	return out;
+}
+
+/** A wall's nodes' own: the model its stacks are from each on along its curve, and how many tyres high (none: as before it). */
+function _stacksFrom(curve: J[], given: unknown[], w: string) {
+	given.forEach((n, j) => {
+		const node = curve[j];
+		if (!isObj(n) || !node) return;
+		const at = `${w}.curve[${j}]`;
+		if (n.model !== undefined && n.model !== null) {
+			if (typeof n.model !== "string" || !n.model) throw new ObjectsError(`${at}.model: a model of the catalogue`);
+			node.model = n.model;
+		}
+		if (n.tyres !== undefined && n.tyres !== null) node.tyres = _tyres(n.tyres, at);
+	});
 }
 
 /** An object's spacing: metres between its models along its curve, more than 0. */

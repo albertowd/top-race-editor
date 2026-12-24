@@ -189,7 +189,13 @@ export function roadLines(road: RoadDesc & { lines?: Line[] }) {
 
 // ---- the rumbles -----------------------------------------------------------------------------------------------
 
-type Profile = { pts: [number, number][]; v: [number, number]; uPerM: number; material: string };
+type Profile = {
+	pts: [number, number][];
+	v: [number, number];
+	uPerM: number;
+	material: string /** v at each point, where not even across it */;
+	vs?: number[];
+};
 
 /** A kind: its top's rise over its base across it ((across 0-1, metres up), ...), its texture across it (v at its inner side, at its outer), along it (u a
  * metre), its material. */
@@ -231,6 +237,8 @@ export const PROFILES: Record<string, Profile> = {
 			[1, 0.03],
 		],
 		v: [0, 0.97],
+		// (its paint on its rising face alone: its flat top, its outer edge the picture's bare concrete)
+		vs: [0, 0.155, 0.29, 0.89, 0.97],
 		uPerM: 0.2,
 		material: "KerbConcrete",
 	},
@@ -248,6 +256,8 @@ export const PROFILES: Record<string, Profile> = {
 		material: "KerbRound",
 	},
 };
+/** The bare concrete of the pictures with paint on a part of them (their v from, to), by material: what a rumble's back ramp shows, never its stripes. */
+const BARE: Record<string, [number, number]> = { KerbRamp: [0.64, 0.98], KerbRound: [0.64, 0.98], KerbConcrete: [0.33, 0.97] };
 /** the ribbed concrete's picture a metre along: the floor rumble's */
 const RIBS_A_METRE = (PROFILES.floor as Profile).uPerM;
 /** metres of concrete behind a ramp + concrete rumble's ramp, unless it says */
@@ -664,7 +674,7 @@ function kindPoints(kind: string, k: Kerb, wRamp: number): { pts: [number, numbe
 		};
 	}
 	const p = PROFILES[kind === "ramp_pavers" ? "ramp" : kind] as Profile;
-	return { pts: p.pts.map(([a, y]) => [a * wRamp, y, p.v[0] + a * (p.v[1] - p.v[0])]), uM: p.uPerM, mat: p.material };
+	return { pts: p.pts.map(([a, y], i) => [a * wRamp, y, p.vs?.[i] ?? p.v[0] + a * (p.v[1] - p.v[0])]), uM: p.uPerM, mat: p.material };
 }
 
 /** A rumble's u a metre with its picture along it as it is across, its proportions kept (pic: its picture's height over its width): the stripes as long as the
@@ -676,14 +686,14 @@ function uAlong(pts: [number, number, number][], uM: number, pic: number | undef
 	return uM;
 }
 
-/** A rumble's points across it with its back ramp behind them (backRamp metres down to its road's height, its texture carried on at its scale across), where
- * it rises over its road. */
-function withBackRamp(pts: [number, number, number][], backRamp: number): void {
+/** A rumble's points across it with its back ramp behind them (backRamp metres down to its road's height), where it rises over its road: bare concrete, its
+ * picture's (BARE) at its scale across (stretched past its end), from a point of its own at the rumble's outer edge: the stripes end there. */
+function withBackRamp(pts: [number, number, number][], backRamp: number, mat: string): void {
 	const last = pts.at(-1) as [number, number, number];
-	if (last[1] > RAISED && backRamp > 0) {
-		const perM = Math.abs(last[2] - (pts[0] as [number, number, number])[2]) / Math.max(last[0], 1e-9);
-		pts.push([last[0] + backRamp, 0, Math.max(last[2] - backRamp * perM, 0)]);
-	}
+	if (last[1] <= RAISED || backRamp <= 0) return;
+	const perM = Math.abs(last[2] - (pts[0] as [number, number, number])[2]) / Math.max(last[0], 1e-9);
+	const [from, to] = BARE[mat] ?? [last[2], last[2]];
+	pts.push([last[0], last[1], from], [last[0] + backRamp, 0, Math.min(from + Math.hypot(backRamp, last[1]) * perM, to)]);
 }
 
 /** A rumble's shape across it as its rows are laid: its whole width, each point's share of it (ts) and rise (ys), how many (nc); its road's top's height, the
@@ -943,7 +953,8 @@ export function kerbGeometry(
 	const kind = kindOf(k);
 	const profile = kindPoints(kind, k, k.width ?? KERB_W);
 	const { pts, mat } = profile;
-	const uM = uAlong(pts, profile.uM, aspectOf?.(mat));
+	// (a ramp + concrete's stripes go by its ramp: as long as with the usual concrete behind it, however much there is)
+	const uM = uAlong(kind === "ramp_concrete" ? kindPoints(kind, { ...k, back: BACK }, k.width ?? KERB_W).pts : pts, profile.uM, aspectOf?.(mat));
 	// (its ribs and its pavers, behind its ramp: columns of the same rows, a mesh each)
 	const ramp = pts.length;
 	let pavers = ramp;
@@ -955,7 +966,7 @@ export function kerbGeometry(
 		pavers = pts.length;
 		pts.push(...paverPoints(wide + ribs, back - ribs));
 	}
-	if (kind !== "ramp_pavers") withBackRamp(pts, k.back_ramp ?? BACK_RAMP);
+	if (kind !== "ramp_pavers") withBackRamp(pts, k.back_ramp ?? BACK_RAMP, mat);
 	const total = (pts.at(-1) as [number, number, number])[0];
 	const ts = pts.map(([a]) => a / total);
 	const ys = pts.map(([, y]) => y);

@@ -16,11 +16,11 @@ import { GANTRIES, gantryFeet, gantryModel, startLine, stillMaterials, workingGa
 import { GENERATOR, type MaterialLibrary, toGltf, writeGlb } from "./gltf";
 import { generatedFar, generatedGround, matteGround } from "./groundpicture";
 import type { Kn5 } from "./kn5tree";
-import { type LaidObject, layObject, type PlacedObject } from "./laying";
+import { type LaidObject, layObject, otherModels, type PlacedObject } from "./laying";
 import { libraryOf } from "./materials";
 import { type Filler, type MergeOptions, type Pt, polysOf, toPaths } from "./merge";
 import { byCodePoint } from "./order";
-import { layPaint, type Mark, type Roads, startLinePaint } from "./paint";
+import { LINE_LIFT, layPaint, type Mark, type Roads, startLinePaint } from "./paint";
 import type { TerrainDoc } from "./place";
 import { type HostFiles, type PlaceHost, placeOf, placeSource } from "./placehost";
 import { layoutPlaces, type ObjectsIn, type PlacesDoc, SPOT_LIFT } from "./places";
@@ -39,7 +39,23 @@ import { type ModelLight, writeLines, writeObjects } from "./trackobjects";
 import { TREE_KINDS, type TreesWritten, writeTrees } from "./tracktrees";
 import { loadTrees, type TreePlacement } from "./treesfile";
 import type { Triangle } from "./triangle";
-import { CONCRETE_DIFFUSE, giveMaterial, PAINT_DIFFUSE, PAINT_WORN, paintGrain, paintPicture, RUBBER_DIFFUSE, RUBBER_SHEEN, rubberPage } from "./wear";
+import {
+	CONCRETE_DIFFUSE,
+	giveMaterial,
+	ownPaintPictures,
+	PAINT_DIFFUSE,
+	PAINT_NORMAL,
+	PAINT_PICTURE,
+	PAINT_WORN,
+	paintGrain,
+	paintNormal,
+	paintNormalName,
+	paintOwn,
+	paintPicture,
+	RUBBER_DIFFUSE,
+	RUBBER_SHEEN,
+	rubberPage,
+} from "./wear";
 
 export interface TrackBuildOptions {
 	project: string;
@@ -153,7 +169,7 @@ interface ObjectsDoc {
 }
 
 /** The material library's materials as the build reads them: each one's picture, and the metres its picture is mapped every. */
-type LibraryDoc = Record<string, { colour?: string; metres?: number }>;
+type LibraryDoc = Record<string, { colour?: string; normal?: string; metres?: number }>;
 
 /** The track file's layouts: each one's model list, and the layout it is made from. */
 type TrackLayouts = Record<string, { models?: string[]; from?: string }>;
@@ -248,12 +264,38 @@ async function farFloor(host: PlaceHost, project: string, s: TrackSettings, tria
 	return { area: doc.far.area_x_z, triangle, height: land.height, pictures, grow: FAR_GROW };
 }
 
+/** The asphalt the paint lies on: the grain of the asphalt most of the roads are of, as the paint's picture takes it (paintGrain), and its relief, as the
+ * paint's normal map (paintNormal): its pictures as the library has them, PAINT_METRES of each; none where the library gives it no picture or metres (the
+ * paint's own noise then, and no relief). */
+interface PaintGround {
+	grain: Float32Array | null;
+	normal: Uint8Array | null;
+}
+
+/** The paint's ground: asphaltGrain's grain and the asphalt's relief of the same metres (its normal map's, where the library gives one). */
+async function paintGround(files: HostFiles, project: string, roads: RoadDesc[], lib: LibraryDoc, log: Log): Promise<PaintGround> {
+	const grain = await asphaltGrain(files, project, roads, lib, log);
+	const most = mostAsphalt(roads, lib);
+	const nm = most ? lib[most]?.normal : undefined;
+	const path = nm ? `${project}/source/textures/${nm}` : "";
+	if (!grain || !most || !nm || !(await files.exists(path))) return { grain, normal: null };
+	const pic = await readPicture(await files.read(path));
+	const channels = pic.data.length / (pic.width * pic.height);
+	log(`the paint's relief: ${most}'s (${nm})`);
+	return { grain, normal: paintNormal(pic.data as Uint8Array, pic.width, pic.height, channels, lib[most]?.metres as number) };
+}
+
+/** The material most of the roads are of that the library gives a picture and metres. */
+function mostAsphalt(roads: RoadDesc[], lib: LibraryDoc): string | undefined {
+	const count = new Map<string, number>();
+	for (const r of roads) if (r.material && lib[r.material]?.colour && lib[r.material]?.metres) count.set(r.material, (count.get(r.material) ?? 0) + 1);
+	return [...count.entries()].sort((a, b) => b[1] - a[1] || byCodePoint(a[0], b[0]))[0]?.[0];
+}
+
 /** The grain of the asphalt most of the roads are of, as the paint's picture takes it (paintGrain): its picture as the library has it, PAINT_METRES of it; none
  * where the library gives it no picture or metres (the paint's own noise then). */
 async function asphaltGrain(files: HostFiles, project: string, roads: RoadDesc[], lib: LibraryDoc, log: Log): Promise<Float32Array | null> {
-	const count = new Map<string, number>();
-	for (const r of roads) if (r.material && lib[r.material]?.colour && lib[r.material]?.metres) count.set(r.material, (count.get(r.material) ?? 0) + 1);
-	const most = [...count.entries()].sort((a, b) => b[1] - a[1] || byCodePoint(a[0], b[0]))[0]?.[0];
+	const most = mostAsphalt(roads, lib);
 	if (!most) return null;
 	const { colour, metres } = lib[most] as { colour: string; metres: number };
 	const path = `${project}/source/textures/${colour}`;
@@ -341,16 +383,17 @@ async function paintRoads(
 	top: Height,
 	models: Record<string, Kn5>,
 	log: Log,
-	grain: Float32Array | null = null,
+	ground: PaintGround = { grain: null, normal: null },
 ) {
+	const { grain } = ground;
 	const lines = await layPaint(byName, roadsOnly, objects?.marks ?? []);
 	if (objects) lines.push(...startLinePaint(objects.layouts ?? {}, byName, top));
 	const paintModel = models[paintFile] as Kn5;
 	const wear = objects?.wear ?? {};
 	const paintWear = wear.paint ?? "new";
-	for (const c of ["white", "yellow", "red", "green", "concrete", "black"] as const) {
-		// (the red's, the green's, the concrete's and the black's only where some is laid; the last three dark as the road is)
-		const asRoad = c === "green" || c === "concrete" || c === "black";
+	for (const c of ["white", "yellow", "red", "green", "concrete", "grey", "black"] as const) {
+		// (the red's, the green's, the concrete's, the grey's and the black's only where some is laid; the last four dark as the road is)
+		const asRoad = c === "green" || c === "concrete" || c === "grey" || c === "black";
 		if ((asRoad || c === "red") && !lines.some((l) => l.colour === c)) continue;
 		await giveMaterial(
 			paintModel,
@@ -358,19 +401,120 @@ async function paintRoads(
 			PAINT_WORN[c].picture,
 			() => paintPicture(c, asRoad && c !== "green" ? "almost_new" : paintWear, undefined, grain),
 			asRoad ? CONCRETE_DIFFUSE : PAINT_DIFFUSE,
+			undefined,
+			// (its picture PAINT_PICTURE wide: taken WEAR_PICTURE wide, each row of it came out as four, the picture four times as tall, stretched and cut)
+			PAINT_PICTURE,
+			paintRelief(ground, PAINT_WORN[c].picture),
 		);
 	}
-	const { white, yellow, red, green, concrete, black } = PAINT_WORN;
+	const { white, yellow, red, green, concrete, grey, black } = PAINT_WORN;
 	writeLines(paintModel, lines, models, {
 		white: white.material,
 		yellow: yellow.material,
 		red: red.material,
 		green: green.material,
 		concrete: concrete.material,
+		grey: grey.material,
 		black: black.material,
 	});
 	log(`the paint: ${lines.length} lines into ${paintFile}, ${paintWear.replace("_", " ")}`);
 	return lines;
+}
+
+/** A paint picture's normal map as giveMaterial takes it (none where the asphalt has no relief). */
+const paintRelief = (ground: PaintGround, picture: string) =>
+	ground.normal ? { picture: paintNormalName(picture), rgba: () => ground.normal, width: PAINT_NORMAL.size } : undefined;
+
+/** millimetres a pixel of a track's own picture painted on a road (paintOwn's): about the paint's normal map's */
+const OWN_PAINT_MM = 2;
+
+/** The objects that are paint on a road (their catalogue's shows: a track's own picture, a sponsor's name or logo), painted as the lines are: into the paint's
+ * model (paintFile) before the rubber, so the rubber lies over them; their pictures worn as the paint is (paintOwn), LINE_LIFT over the roads (the floor where
+ * no road is), the paint's relief under them. How many. */
+async function paintObjects(
+	paintFile: string,
+	objects: ObjectsDoc | null,
+	cat: Record<string, CatalogueModel>,
+	partsOf: (model: string) => Promise<TemplatePart[]>,
+	roadsOnly: Surface,
+	top: Height,
+	models: Record<string, Kn5>,
+	ground: PaintGround,
+	log: Log,
+): Promise<number> {
+	const paintModel = models[paintFile] as Kn5;
+	const wear = objects?.wear?.paint ?? "new";
+	let n = 0;
+	for (const ob of objects?.objects ?? []) {
+		const meta = cat[ob.model];
+		if (!meta?.shows || !ob.curve?.length) continue;
+		const parts = await partsOf(ob.model);
+		const laid = layObject(ob, meta, parts, top);
+		const names = ownPaintPictures(meta.shows);
+		const material = names.colour.slice(0, -4);
+		const [wide, , deep] = meta.size as number[];
+		const sw = (ob.scale?.[0] ?? 1) * (wide as number);
+		const sd = (ob.scale?.[2] ?? 1) * (deep as number);
+		let made = paintModel.materials.some((m) => m.name === material);
+		for (const p of laid.parts) {
+			const src = parts.find((q) => q.part === p.part);
+			if (!made && src?.from) {
+				const own = ownPictureOf(src.from, src.material);
+				if (!own) continue;
+				const pic = await readPicture(own);
+				const ch = pic.data.length / (pic.width * pic.height);
+				const rgba = ch === 4 ? (pic.data as Uint8Array) : withAlpha(pic.data as Uint8Array, ch);
+				const width = 2 ** Math.round(Math.log2(Math.min(4096, (sw * 1000) / OWN_PAINT_MM)));
+				const height = 2 ** Math.round(Math.log2(Math.min(4096, (sd * 1000) / OWN_PAINT_MM)));
+				const worn = paintOwn(rgba, pic.width, pic.height, sw, sd, wear, ground.grain, ground.normal, width, height);
+				made = await giveMaterial(
+					paintModel,
+					material,
+					names.colour,
+					() => worn.colour,
+					PAINT_DIFFUSE,
+					undefined,
+					width,
+					worn.normal ? { picture: names.normal, rgba: () => worn.normal, width } : undefined,
+				);
+			}
+			if (!made) continue;
+			const nv = p.V.length / 11;
+			const P = new Float64Array(nv * 3);
+			const UV = new Float64Array(nv * 2);
+			for (let i = 0; i < nv; i++) {
+				const x = p.V[i * 11] as number;
+				const z = p.V[i * 11 + 2] as number;
+				const y = roadsOnly.y(x, z);
+				P.set([x, (Number.isNaN(y) ? top(x, z) : y) + LINE_LIFT, z], i * 3);
+				UV.set([p.V[i * 11 + 6] as number, p.V[i * 11 + 7] as number], i * 2);
+			}
+			const node = meshNode(paintModel, `PAINT_${ob.name}_${p.part}`.toUpperCase(), { P, UV, F: p.F }, material, null, models);
+			node.cast_shadows = 0;
+			paintModel.root.children.push(node);
+		}
+		n++;
+	}
+	if (n) log(`the paint on the roads: ${n} pictures of the track's own, ${wear.replace("_", " ")}`);
+	return n;
+}
+
+/** A model's material's picture (its colour's: txDiffuse), as it holds it. */
+function ownPictureOf(k: Kn5, material: string): Uint8Array | null {
+	const m = k.materials.find((x) => x.name === material);
+	const name = m?.textures.find((t) => t.sampler === "txDiffuse")?.name;
+	return k.textures.find((t) => t.name === name)?.data ?? null;
+}
+
+/** RGB (or grey) pixels made RGBA, whole. */
+function withAlpha(px: Uint8Array, ch: number): Uint8Array {
+	const n = px.length / ch;
+	const out = new Uint8Array(n * 4);
+	for (let i = 0; i < n; i++) {
+		for (let c = 0; c < 3; c++) out[i * 4 + c] = px[i * ch + Math.min(c, ch - 1)] as number;
+		out[i * 4 + 3] = 255;
+	}
+	return out;
 }
 
 /** The rubber the cars have laid on the roads, each mark a band over the road, its paint and its rumbles, its pictures its own all along; in the paint's
@@ -461,8 +605,10 @@ async function layObjects(b: Laying, objects: ObjectsDoc | null): Promise<Object
 	const isGantry = (l: LaidObject) => cat[l.model]?.kind === GANTRIES && l.parts.length > 0;
 	for (const ob of objects.objects) {
 		const meta = cat[ob.model];
-		if (!meta || !ob.curve?.length) continue;
-		const l = layObject(ob, meta, await b.partsOf(ob.model), b.top, ob.protector ? await b.sheetOf() : undefined);
+		// (paint on a road: with the lines, paintObjects)
+		if (!meta || meta.shows || !ob.curve?.length) continue;
+		const others = await otherModels(ob, cat, b.partsOf);
+		const l = layObject(ob, meta, await b.partsOf(ob.model), b.top, ob.protector ? await b.sheetOf() : undefined, others);
 		// (a static gantry's collision round its feet, the way under it left free)
 		if (isGantry(l) && l.collision === "static") l.boxes = gantryFeet(l);
 		out.laid.push(l);
@@ -648,7 +794,10 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 			ground: { material: groundMaterial, uv: (x, z) => [0.5 - x / paths.span, 0.5 - z / paths.span] },
 			bumps: await loadBumps(files, project),
 			surface: objects?.surface,
-			far,
+			far: far && {
+				...far,
+				paved: (objects?.areas ?? []).map((a) => ({ name: a.name, points: a.points, metres: lib[a.material]?.metres ?? 4, material: a.material })),
+			},
 		},
 		o.more,
 	);
@@ -657,12 +806,13 @@ export async function buildTrack(host: PlaceHost, filler: Filler, o: TrackBuildO
 	const roadsOnly = floorOf(Object.fromEntries(Object.entries(floor.meshes).filter(([n]) => n !== GROUND)));
 	const all = wholeFloor(floor);
 	const top = heightOn(all);
-	const grain = await asphaltGrain(files, project, roads, lib, log);
-	const lines = await paintRoads(linesFile, byName, roadsOnly, objects, top, models, log, grain);
+	const ground = await paintGround(files, project, roads, lib, log);
+	const lines = await paintRoads(linesFile, byName, roadsOnly, objects, top, models, log, ground);
+	// (the objects, of the editor's catalogue; those that are paint on a road painted with the lines, under the rubber)
+	const { cat, partsOf, sheetOf } = await catalogueOf(files, project, o.editorModels, library);
+	await paintObjects(linesFile, objects, cat, partsOf, roadsOnly, top, models, ground, log);
 	const rubber = objects?.rubber ?? [];
 	if (rubber.length) await layRubberMarks(rubber, roadsOnly, models[linesFile] as Kn5, models, log);
-	// (the objects, of the editor's catalogue)
-	const { cat, partsOf, sheetOf } = await catalogueOf(files, project, o.editorModels, library);
 	const known = (m: string): boolean => m in cat;
 	const laying: Laying = { models, layoutNames, cat, partsOf, sheetOf, library, top, log };
 	const laid = await layObjects(laying, objects);

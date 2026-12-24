@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { MapCanvas } from "./canvas/MapCanvas";
 import { Activity } from "./components/Activity";
 import { BuildDialog } from "./components/BuildDialog";
+import { Controlled } from "./components/Controlled";
 import { HelpDialog } from "./components/HelpDialog";
 import { Inspector } from "./components/Inspector";
 import { Sidebar } from "./components/Sidebar";
@@ -42,6 +43,7 @@ export function App({ editor, terrain = null }: Readonly<{ editor: Editor; terra
 				<BuildDialog />
 				<HelpDialog />
 				<Activity />
+				<Controlled />
 			</TerrainProvider>
 		</EditorProvider>
 	);

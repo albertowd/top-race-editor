@@ -51,7 +51,7 @@ precision highp sampler2DShadow;
 in vec3 vWorld, vNormal, vTint;
 in vec2 vUv;
 in vec4 vLight;
-uniform bool uTinted;
+uniform bool uTinted, uBacks;
 uniform sampler2D tDiffuse, tMask, tDetail0, tDetail1, tDetail2, tDetail3;
 uniform sampler2DShadow tShadow;
 uniform int uDetail; // 0 none, 1 one detail, 2 four by a mask
@@ -108,6 +108,8 @@ void main() {
   float far = length(uEye - vWorld);
   c = mix(c, uSkyLow, 1.0 - exp(-far * uHaze));
   colour = vec4(pow(aces(c), vec3(1.0 / 2.2)), uBlend > 0.0 ? d.a : 1.0);
+  // (a check's shot: what is seen from behind, where the games draw nothing; not the leaves and blades cut out of a picture, nor glass)
+  if (uBacks && !gl_FrontFacing && uCut <= 0.0 && uBlend <= 0.0 && !uTinted) colour = vec4(1.0, 0.0, 1.0, 1.0);
 }`;
 
 const SHADOW_VS = `#version 300 es
@@ -730,6 +732,7 @@ function readyMain(d: Drawing, shot: Shot, view: M4, light: M4, r: number): void
 	gl.uniform3fv(loc(d, main, "uSkyLow"), SKY_LOW);
 	gl.uniform1f(loc(d, main, "uHaze"), 1 / 9000);
 	gl.uniform1f(loc(d, main, "uTexel"), 1 / SHADOW);
+	gl.uniform1i(loc(d, main, "uBacks"), 0);
 	// (a texel and a half of the sun's map, in its depth's range)
 	gl.uniform1f(loc(d, main, "uBias"), (((2 * r) / SHADOW) * 1.5) / (r * 6 - 1));
 	["tDiffuse", "tMask", "tDetail0", "tDetail1", "tDetail2", "tDetail3"].forEach((n, i) => {
@@ -832,7 +835,21 @@ export async function render(scene: TrackScene, shots: Shot[]): Promise<Uint8Arr
 			drawSky(d, view);
 			readyMain(d, shot, view, light, r);
 			gl.disable(gl.BLEND);
-			for (const p of seen) if (!p.look.blend) drawPart(d, p);
+			if (shot.backs) {
+				// (a check's shot: the faces seen from the front first, then those seen from behind that are nearer than any of them, painted: a
+				// sheet made of a face each way is no hole)
+				gl.enable(gl.CULL_FACE);
+				for (const [cull, backs] of [
+					[gl.BACK, 0],
+					[gl.FRONT, 1],
+				] as const) {
+					gl.cullFace(cull);
+					gl.uniform1i(loc(d, d.main, "uBacks"), backs);
+					for (const p of seen) if (!p.look.blend) drawPart(d, p);
+				}
+				gl.disable(gl.CULL_FACE);
+				gl.uniform1i(loc(d, d.main, "uBacks"), 0);
+			} else for (const p of seen) if (!p.look.blend) drawPart(d, p);
 			await drawGrass(d, scene, seen, shot, blades, grounds);
 			drawBlended(d, seen, shot.eye);
 			// (the drawn corner of the canvas made the picture's size)

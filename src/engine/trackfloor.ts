@@ -4,20 +4,23 @@
 // mesh written back into the model its region came from, in its material, one normal at each point across the seams. The hand-made ground (the near ground, its
 // old strips) gives way to the place's.
 
+import { ClipType } from "clipper2-js";
 import type { SurfaceRoughness } from "../domain/types";
 import { type Bumps, bumpAt } from "../editing/bumps";
 import { bumped } from "./bumpsfile";
 import { type Kn5Model, meshNode } from "./floorwrite";
 import { type Kn5, type Kn5Mesh, type Mat4, VERT } from "./kn5tree";
 import { above } from "./layer";
-import { type Filler, type MergeOptions, type Mesh, merge, type Region } from "./merge";
+import { type Filler, type MergeOptions, type Mesh, merge, type Pt, polysOf, type Region, toPaths } from "./merge";
 import { meshes, triangles } from "./mesh";
 import { byCodePoint } from "./order";
 import { KERB_MATERIALS, kerbGeometry, pictureAspects, type Roads } from "./paint";
 import { type PlaceHost, placeOf } from "./placehost";
+import { inside, edgeDistance as toEdge } from "./polygon";
 import { asBuilt, fine, mesh, priority, type RoadDesc, type RoadMesh } from "./roads";
 import { crop, roadsTop } from "./roadshost";
 import { roughnessOf } from "./roughness";
+import { levelWithRumbles } from "./rumblelevel";
 import { Surface } from "./surface";
 import type { Box } from "./tiles";
 import type { Triangle } from "./triangle";
@@ -304,6 +307,14 @@ export interface Owner {
 	grass?: boolean;
 }
 
+/** What is paved on the far ground: an area's outline, its picture's metres and its material, by its name. */
+export interface FarPaving {
+	name: string;
+	points: [number, number][];
+	metres: number;
+	material: string;
+}
+
 /** The far ground's: how far out, its triangulator; its heights, its pictures and how its points spread, where given. */
 export interface FarOptions {
 	area: [[number, number], [number, number]];
@@ -315,6 +326,8 @@ export interface FarOptions {
 	pictures?: { area: [[number, number], [number, number]]; material: string }[];
 	/** its points FAR_STEP apart near, as far apart as grow times how far out they are past that (none: FAR_STEP all over) */
 	grow?: number;
+	/** the paved areas: what of them is past the window is cut out of the far ground, in their own material */
+	paved?: FarPaving[];
 }
 
 export interface FloorOptions {
@@ -382,6 +395,8 @@ interface Gathering {
 	owners: Record<string, Owner>;
 	window: Box;
 	roads: Record<string, RoadDesc>;
+	/** the hand-made floors are the editor's own (its paved areas) only */
+	own?: boolean;
 }
 
 /** The names of the roads described and of the meshes they say they are made in. */
@@ -540,7 +555,11 @@ function addFloors(cx: Gathering, groups: LaidFloors, models: Record<string, Kn5
 		});
 		for (const g of sorted) {
 			const c = cropTris(g.T, g.UV, cx.window);
-			if (!c.tris.length) continue;
+			if (!c.tris.length) {
+				// (all of it past the window: on the far ground, where there is one; not left flat where it was drawn)
+				if (cx.own) g.node.faces = new Uint16Array(0);
+				continue;
+			}
 			const rn = names.has(g.name) ? `${g.name}@${g.file}` : g.name;
 			names.add(rn);
 			cx.regions.push({ name: rn, ...c });
@@ -596,7 +615,18 @@ function writeFarGround(
 ): Mesh {
 	const { models, files, described } = run;
 	const fars = files.flatMap((f) => meshes(models[f] as Kn5).flatMap(([n]) => (floorKind(n.name, described) === "far" ? [[f, n] as const] : [])));
-	const g = farGround(result, window, far.area, far.height ?? run.ground, far.triangle, far.grow);
+	const paved = far.paved ?? [];
+	const whole = farGround(
+		result,
+		window,
+		far.area,
+		far.height ?? run.ground,
+		far.triangle,
+		far.grow,
+		paved.map((a) => a.points),
+	);
+	const g = { P: whole.P, UV: whole.UV, F: whole.F.filter((_, i) => (whole.on[Math.floor(i / 3)] as number) < 0) };
+	layFarPaving(run, whole, paved);
 	const [file, template] = fars[0] ?? [at.model, at.node];
 	for (const [, n] of fars) n.faces = new Uint16Array(0);
 	const k = models[file] as Kn5;
@@ -612,13 +642,52 @@ function writeFarGround(
 		run.log(
 			`the far ground: ${g.P.length / 3} points, ${g.F.length / 3} faces, out to the land round it; ${parts.map((m) => m.F.length / 3).join(" + ")} faces on its pictures`,
 		);
-		return g;
+		return whole;
 	}
 	const name = template?.name ?? "GRASS_1";
 	const material = template ? (k.materials[template.material]?.name ?? "") : at.material;
 	k.root.children.push(meshNode(k, name, g, material, template ?? null, models));
 	run.log(`the far ground: ${g.P.length / 3} points, ${g.F.length / 3} faces, out to the land round it`);
-	return g;
+	return whole;
+}
+
+/** The paved areas' faces of the far ground, each area's a mesh in the floor's model by its name (the rest of it is on the floor as merged, where it has any
+ * there). */
+function layFarPaving(run: FloorRun, g: { P: Float64Array; F: Int32Array; on: Int32Array }, paved: FarPaving[]) {
+	const faces: number[][] = paved.map(() => []);
+	g.on.forEach((a, f) => {
+		if (a >= 0) (faces[a] as number[]).push(g.F[f * 3] as number, g.F[f * 3 + 1] as number, g.F[f * 3 + 2] as number);
+	});
+	const k = run.models[run.files[0] as string] as Kn5;
+	paved.forEach((a, i) => {
+		if (!faces[i]?.length) return;
+		const m = facesOf(g.P, faces[i], (x, z) => [x / a.metres, z / a.metres]);
+		k.root.children.push(meshNode(k, `1ROAD_${a.name}`, m, a.material, null, run.models));
+	});
+	const n = faces.filter((f) => f.length).length;
+	if (n) run.log(`${n} paved areas on the far ground`);
+}
+
+/** Some of a mesh's faces (its points' indices, three each) as a mesh of their own, its points mapped by uv. */
+function facesOf(from: Float64Array, faces: number[], uv: (x: number, z: number) => [number, number]): Mesh {
+	const own = new Map<number, number>();
+	const F = Int32Array.from(faces, (v) => {
+		let n = own.get(v);
+		if (n === undefined) {
+			n = own.size;
+			own.set(v, n);
+		}
+		return n;
+	});
+	const P = new Float64Array(own.size * 3);
+	const UV = new Float64Array(own.size * 2);
+	for (const [v, n] of own) {
+		const x = from[v * 3] as number;
+		const z = from[v * 3 + 2] as number;
+		P.set([x, from[v * 3 + 1] as number, z], n * 3);
+		UV.set(uv(x, z), n * 2);
+	}
+	return { P, UV, F };
 }
 
 /** A far ground's faces on its pictures (finest first): each face in the finest whose area has all its corners (the last where none has), a mesh each, its
@@ -637,24 +706,7 @@ export function byPicture(g: { P: Float64Array; F: Int32Array }, pictures: { are
 	}
 	return pictures.map((p, i) => {
 		const [[xa, xb], [za, zb]] = p.area;
-		const own = new Map<number, number>();
-		const F = Int32Array.from(faces[i] as number[], (v) => {
-			let n = own.get(v);
-			if (n === undefined) {
-				n = own.size;
-				own.set(v, n);
-			}
-			return n;
-		});
-		const P = new Float64Array(own.size * 3);
-		const UV = new Float64Array(own.size * 2);
-		for (const [v, n] of own) {
-			const x = g.P[v * 3] as number;
-			const z = g.P[v * 3 + 2] as number;
-			P.set([x, g.P[v * 3 + 1] as number, z], n * 3);
-			UV.set([(xb - x) / (xb - xa), (zb - z) / (zb - za)], n * 2);
-		}
-		return { P, UV, F };
+		return facesOf(g.P, faces[i] as number[], (x, z) => [(xb - x) / (xb - xa), (zb - z) / (zb - za)]);
 	});
 }
 
@@ -702,7 +754,7 @@ export async function buildFloor(host: PlaceHost, filler: Filler, o: FloorOption
 	// (the window: round every road and floor)
 	const window: Box = o.window ?? windowRound(built, groups);
 	// (the regions, in merge_floor's order: the rumbles over all, the roads described, the old kerbs, the paved, the grass, the ground)
-	const cx: Gathering = { regions: [], owners: {}, window, roads };
+	const cx: Gathering = { regions: [], owners: {}, window, roads, own: !!o.own };
 	const { regions, owners } = cx;
 	const firstModel = files[0] as string;
 	const roadModel = (name: string) => files.find((f) => meshes(o.models[f] as Kn5).some(([n]) => n.name === name)) ?? firstModel;
@@ -712,6 +764,8 @@ export async function buildFloor(host: PlaceHost, filler: Filler, o: FloorOption
 	const aspects = await pictureAspects(host.files, o.project, KERB_MATERIALS);
 	addRumbles(cx, built, kerbModel, top, aspects, ground);
 	addRoads(cx, built, roadModel);
+	// (the roads that say so level with the rumbles beside them, laid as they are)
+	regions.splice(0, regions.length, ...levelWithRumbles(regions, roads));
 	addFloors(cx, groups, o.models);
 	const groundAt = addGround(cx, run, o.ground);
 	log(
@@ -890,7 +944,8 @@ function farGrid(area: [[number, number], [number, number]], window: Box, grow?:
 
 /** The far ground (far_terrain.py's build, on the place): from the merged floor's outer edge out to area (the land round the track's pictures: x and z,
  * metres), its points FAR_STEP apart (or, with grow, farther apart farther out: farGrid), at the heights given; along that edge the merged floor's own points at their own heights, so the two meet with no gap. Its
- * faces up, mapped onto the picture of the land round it as far_ground.py maps it ((x max - x, z max - z) over the area's size). */
+ * faces up, mapped onto the picture of the land round it as far_ground.py maps it ((x max - x, z max - z) over the area's size). paved: outlines cut into it,
+ * so each face is in one or out of all of them: which (on: a number a face, the first it is in, -1 in none). */
 export function farGround(
 	meshes: Record<string, Mesh>,
 	window: Box,
@@ -898,7 +953,8 @@ export function farGround(
 	height: (x: number, z: number) => number,
 	tri: Triangle,
 	grow?: number,
-): { P: Float64Array; UV: Float64Array; F: Int32Array } {
+	paved: [number, number][][] = [],
+): { P: Float64Array; UV: Float64Array; F: Int32Array; on: Int32Array } {
 	const [[xa, xb], [za, zb]] = area;
 	const { x0, z0, x1, z1 } = window;
 	// (the merged floor's points on the window's edge, round it the way the ring goes: by how far along its perimeter)
@@ -907,10 +963,12 @@ export function farGround(
 	const grid = farGrid(area, window, grow);
 	const ni = inner.length;
 	const no = outer.length;
-	const points = [...inner.map((p) => [p[0], p[2]]), ...outer, ...grid].flat();
+	const cuts = farOutlines(paved, inner, window, ni + no);
+	const points = [...inner.map((p) => [p[0], p[2]]), ...outer, ...cuts.points, ...grid.filter(([x, z]) => !cuts.near(x, z))].flat();
 	const segments: number[] = [];
 	for (let i = 0; i < ni; i++) segments.push(i, (i + 1) % ni);
 	for (let i = 0; i < no; i++) segments.push(ni + i, ni + ((i + 1) % no));
+	segments.push(...cuts.segments);
 	const out = tri.triangulate("pQ", { points, segments, holes: [(x0 + x1) / 2, (z0 + z1) / 2] });
 	const n = out.points.length / 2;
 	const P = new Float64Array(n * 3);
@@ -933,7 +991,76 @@ export function farGround(
 			((P[b * 3] as number) - (P[a * 3] as number)) * ((P[c * 3 + 2] as number) - (P[a * 3 + 2] as number));
 		if (ny < 0) [F[f + 1], F[f + 2]] = [c, b];
 	}
-	return { P, UV, F };
+	const on = new Int32Array(F.length / 3).fill(-1);
+	if (paved.length)
+		for (let f = 0; f < on.length; f++) {
+			const [a, b, c] = [F[f * 3] as number, F[f * 3 + 1] as number, F[f * 3 + 2] as number];
+			const mid = (k: number) => ((P[a * 3 + k] as number) + (P[b * 3 + k] as number) + (P[c * 3 + k] as number)) / 3;
+			on[f] = cuts.at(mid(0), mid(2));
+		}
+	return { P, UV, F, on };
+}
+
+/** metres: a paved outline's point this near one of the merged floor's on the window's edge is that one */
+const SAME_POINT = 0.005;
+/** metres: none of the far ground's own points is this near a paved outline (a sliver between them) */
+const CLEAR_OF_PAVING = 2;
+
+/** The paved outlines as the far ground's triangulation takes them: what of each is past the window, its points (numbered from first on; where it meets the
+ * window's edge the merged floor's own, inner) and its edges (none along the window's, which is there already); which outline a place is in (the first, -1 in
+ * none); whether a place is near one's edge. */
+function farOutlines(paved: [number, number][][], inner: [number, number, number][], window: Box, first: number) {
+	const U = 1000;
+	const { x0, z0, x1, z1 } = window;
+	const grid = (ring: [number, number][]) => toPaths([{ outer: ring.map(([x, z]) => [Math.round(x * U), Math.round(z * U)] as Pt), holes: [] }]);
+	const inside0 = grid([
+		[x0, z0],
+		[x1, z0],
+		[x1, z1],
+		[x0, z1],
+	]);
+	const points: [number, number][] = [];
+	const segments: number[] = [];
+	const number = new Map<string, number>();
+	const rings: { i: number; ring: [number, number][]; box: Box }[] = [];
+	const onEdge = (x: number, z: number) =>
+		[Math.abs(x - x0), Math.abs(x - x1), Math.abs(z - z0), Math.abs(z - z1)].map((d) => d < SAME_POINT && x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1);
+	const numbered = (x: number, z: number): number => {
+		const key = `${x},${z}`;
+		let n = number.get(key);
+		if (n === undefined) {
+			n = onEdge(x, z).some(Boolean) ? inner.findIndex((p) => Math.hypot(p[0] - x, p[2] - z) < SAME_POINT) : -1;
+			if (n < 0) {
+				n = first + points.length;
+				points.push([x, z]);
+			}
+			number.set(key, n);
+		}
+		return n;
+	};
+	paved.forEach((outline, i) => {
+		if (outline.length < 3) return;
+		for (const piece of polysOf(ClipType.Difference, grid(outline), inside0)) {
+			const ring = piece.outer.map(([x, z]) => [x / U, z / U] as [number, number]);
+			const xs = ring.map((p) => p[0]);
+			const zs = ring.map((p) => p[1]);
+			rings.push({ i, ring, box: { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) } });
+			ring.forEach(([x, z], j) => {
+				const [u, w] = ring[(j + 1) % ring.length] as [number, number];
+				const there = onEdge(u, w);
+				if (onEdge(x, z).some((e, side) => e && there[side])) return;
+				const [a, b] = [numbered(x, z), numbered(u, w)];
+				if (a !== b) segments.push(a, b);
+			});
+		}
+	});
+	const round = (x: number, z: number, m: number) => rings.filter(({ box }) => x > box.x0 - m && x < box.x1 + m && z > box.z0 - m && z < box.z1 + m);
+	return {
+		points,
+		segments,
+		at: (x: number, z: number) => round(x, z, 0).find(({ ring }) => inside(ring, x, z))?.i ?? -1,
+		near: (x: number, z: number) => round(x, z, CLEAR_OF_PAVING).some(({ ring }) => toEdge(ring, x, z) < CLEAR_OF_PAVING),
+	};
 }
 
 /** A mesh's mapping where it is flat over the ground (u and v each a plane over x and z, as a picture laid over the whole place is: the satellite's), as a

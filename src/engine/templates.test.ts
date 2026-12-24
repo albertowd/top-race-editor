@@ -164,6 +164,30 @@ describe("the catalogue", () => {
 		expect(page.pole?.lights).toHaveLength(1);
 	});
 
+	it("gives a flat one the track’s own picture of what it shows, a data URL; none where the track has none", async () => {
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+		const own: Record<string, Uint8Array> = {
+			[`${ED}/catalogue.json`]: enc({
+				models: [
+					{ id: "paint", file: "paint.glb", kind: "statics", materials: "own", size: [4.6, 0.015, 1.5], shows: "Paint" },
+					{ id: "other", file: "other.glb", kind: "statics", materials: "own", size: [2, 0.015, 2], shows: "Other" },
+				],
+			}),
+			[`${TRACK}/source/textures/models/Paint.png`]: png,
+		};
+		const bare: HostFiles = {
+			...files,
+			read: async (p) => own[p] ?? (await files.read(p)),
+			exists: async (p) => p in own,
+			size: async (p) => own[p]?.length ?? 0,
+		};
+		const page = await pageCatalogue(bare, ED, undefined, `${TRACK}/source/textures`);
+		expect(page.paint?.picture).toBe(`data:image/png;base64,${btoa("\x89PNG")}`);
+		expect(page.other?.picture).toBeUndefined();
+		// (without the track's textures: none)
+		expect((await pageCatalogue(bare, ED)).paint?.picture).toBeUndefined();
+	});
+
 	it("reads a library’s model’s parts as its file keeps them: each node’s name, its material’s, moved as it is", async () => {
 		const cat = await catalogue(src);
 		const parts = await loadTemplate(src, cat.board as NonNullable<(typeof cat)["board"]>);

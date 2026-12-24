@@ -16,6 +16,7 @@ import { dirname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, Menu, MessageChannelMain, net, protocol, shell } from "electron";
 import { buildArgs, engineCaller, runBuild, USAGE, UsageError } from "./buildcli.mjs";
+import control from "./control.cjs";
 import instances from "./instances.cjs";
 import opened from "./opened.cjs";
 
@@ -263,8 +264,38 @@ async function start() {
 	});
 	editorWindow = win;
 	win.once("ready-to-show", () => win.show());
+	// (driven from outside (desktop/control.cjs): the page told who drives it, and the window kept open until the driver lets go or its time runs out)
+	const driven = control.hold((by) => {
+		if (!win.isDestroyed()) win.webContents.send("controlled", by);
+	});
+	ipcMain.on("control", (e, data) => {
+		const message = e.sender === win.webContents && control.asked(data);
+		if (message) driven.ask(message);
+	});
+	// (one note at a time, however often closing is tried)
+	let noting = false;
+	win.on("close", (e) => {
+		if (driven.by === null || quitting) return;
+		e.preventDefault();
+		if (noting) return;
+		noting = true;
+		void dialog
+			.showMessageBox(win, {
+				type: "info",
+				buttons: ["Keep it open"],
+				title: "Driven from elsewhere",
+				message: "This window is being driven from elsewhere.",
+				detail: `${driven.by} is using it. Closing it now would stop that half way: it can be closed once it is done.`,
+			})
+			.finally(() => {
+				noting = false;
+			});
+	});
 	// (closing the editor's window ends the app, its engine window too)
-	win.on("closed", () => app.quit());
+	win.on("closed", () => {
+		driven.end();
+		app.quit();
+	});
 	// (the page holds the window while it has changes not saved (beforeunload): Electron asks no one, so asked here: saved first (the page saves, then closes
 	// itself), lost, or kept open)
 	win.webContents.on("will-prevent-unload", (e) => {
@@ -283,6 +314,8 @@ async function start() {
 	// (each time one of its pages loads, a port of its own to the engine window)
 	win.webContents.on("did-finish-load", () => {
 		if (win.webContents.getURL().startsWith(APP)) void connectEngine(win);
+		// (a page loaded again while driven: told so again)
+		if (driven.by !== null) win.webContents.send("controlled", driven.by);
 	});
 	// (the app's pages in the window; any other address in the browser)
 	win.webContents.setWindowOpenHandler(({ url }) => {

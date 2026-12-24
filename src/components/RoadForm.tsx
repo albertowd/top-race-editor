@@ -196,6 +196,23 @@ export function RoadForm() {
 				</>
 			)}
 			{road.along ? null : (
+				<Row label="Height">
+					<label title="A path beside another road's rumbles (concrete behind a kerb): laid as high as their backs, all its width, easing back to its own height past their ends; its own rumbles go up with it, and the grass eases down from its edge">
+						<input
+							type="checkbox"
+							checked={!!road.rumble_level}
+							onChange={(e) =>
+								set((x) => {
+									if (e.target.checked) x.rumble_level = true;
+									else delete x.rumble_level;
+								})
+							}
+						/>{" "}
+						level with the rumbles beside it
+					</label>
+				</Row>
+			)}
+			{road.along ? null : (
 				<BankRows
 					road={road}
 					length={o?.length ?? 0}

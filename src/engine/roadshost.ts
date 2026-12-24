@@ -3,7 +3,7 @@
 // only the faces it reaches filled again).
 
 import { trackPictureOf } from "./editorlibrary";
-import { type LaidObject, layObject, type PlacedObject } from "./laying";
+import { type LaidObject, layObject, otherModels, type PlacedObject } from "./laying";
 import { check, type Filler, MergeCache, type MergeOptions, type Mesh, merge, type Region } from "./merge";
 import { KERB_MATERIALS, kerbGeometry, layPaint, type Mark, type PaintMesh, pictureAspects, type Roads, startLinePaint } from "./paint";
 import type { PlaceHost } from "./placehost";
@@ -11,8 +11,9 @@ import { placeOf } from "./placehost";
 import { layoutPlaces, type ObjectsIn, type PlacesDoc, SPOT_LIFT } from "./places";
 import { type PyJson, plain } from "./pyjson";
 import { asBuilt, mesh, priority, type RoadDesc, type RoadMesh } from "./roads";
+import { levelWithRumbles } from "./rumblelevel";
 import { Surface } from "./surface";
-import { type CatalogueSource, catalogue, editorModelsOf, loadTemplate, PROTECTOR, type TemplatePart } from "./templates";
+import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, loadTemplate, PROTECTOR, type TemplatePart } from "./templates";
 import type { Box } from "./tiles";
 import { type PartName, readPart } from "./trackdoc";
 import { settingsOf, settingsPaths } from "./trackfiles";
@@ -222,7 +223,8 @@ export function roadRegions(
 		const c = crop(m, w);
 		if (c) regions.push({ name, ...c });
 	}
-	return regions;
+	// (the roads that say so level with the rumbles beside them, laid as they are)
+	return levelWithRumbles(regions, roads);
 }
 
 function areaOf(m: Mesh): number {
@@ -338,13 +340,17 @@ async function layObjects(
 		}
 		// (a knockable one standing alone: a layout's physics object, in its places, not laid; each game makes its own)
 		if (o.collision === "dynamic" && o.curve.length === 1) continue;
-		let t = parts.get(o.model);
-		if (!t) {
-			t = loadTemplate(src, meta);
-			parts.set(o.model, t);
-		}
+		const partsOf = (model: string) => {
+			let t = parts.get(model);
+			if (!t) {
+				t = loadTemplate(src, cat[model] as CatalogueModel);
+				parts.set(model, t);
+			}
+			return t;
+		};
 		if (o.protector) sheet ??= loadTemplate(src, PROTECTOR);
-		laid.push(layObject(o, meta, await t, top, o.protector ? await sheet : undefined));
+		const others = await otherModels(o, cat, partsOf);
+		laid.push(layObject(o, meta, await partsOf(o.model), top, o.protector ? await sheet : undefined, others));
 	}
 	return { known: (m) => m in cat, pitch: (m) => cat[m]?.stack?.pitch, laid, unknown };
 }

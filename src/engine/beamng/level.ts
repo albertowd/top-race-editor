@@ -784,6 +784,8 @@ export async function buildBeamng(files: HostFiles, host: BeamngHost, o: BeamngO
 			stage.baseColorMap = await ownTexture(own.colour, paint ? "over" : "colour");
 			if (own.alpha !== "opaque" && own.colour.name.toLowerCase().endsWith(".png")) stage.opacityMap = await ownTexture(own.colour, "opacity");
 		}
+		// (the paint's relief: the asphalt's under it, as the library's normal maps are)
+		if (own.normal) stage.normalMap = await ownTexture(own.normal);
 	};
 	/** A material's first stage (in place) of the library's: its colour, what shows through it, its normals and roughness. */
 	const libStage = async (stage: Record<string, unknown>, e: LibMaterial, stem: string) => {

@@ -30,6 +30,8 @@ export interface Shot {
 	format: "png" | "jpeg";
 	/** the grass grown round (x, z) so many metres (none: no grass) */
 	grass?: { at: [number, number]; radius: number };
+	/** a check's shot: every face seen from behind painted magenta (the games draw nothing there: a hole in a model, a face turned the wrong way) */
+	backs?: boolean;
 }
 
 /** A view of a shot (where it looks from and to, its sun and shadows, its grass). */

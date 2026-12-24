@@ -5,7 +5,20 @@ import type { Curved } from "./walls";
 /** A wall as the tests make one: a curve, named, hit or not. */
 type TyreWall = Curved & { name: string; collision: boolean };
 
-import { addWallNode, handleAt, moveWallHandle, nearestOnWall, smoothWall, splitWall, wallPath, wallPieces, wallStacks } from "./walls";
+import {
+	addWallNode,
+	handleAt,
+	isMixedWall,
+	moveWallHandle,
+	nearestOnWall,
+	smoothWall,
+	splitWall,
+	wallPath,
+	wallPieces,
+	wallSays,
+	wallStackNodes,
+	wallStacks,
+} from "./walls";
 
 /** A straight node-to-node wall through points, its handles a third of each piece. */
 function straight(points: Vec2[], extra: Partial<TyreWall> = {}): TyreWall {
@@ -158,5 +171,46 @@ describe("a tyre wall's edits", () => {
 		expect(one.curve[0].out[0]).toBeGreaterThan(0);
 		const ring = straight(square, { closed: true });
 		expect(addWallNode(ring, 0, 1, 0.3)).toBe(4);
+	});
+});
+
+describe("a wall of several colours", () => {
+	const line: Vec2[] = [
+		[0, 0],
+		[2, 0],
+		[4, 0],
+	];
+	it("has each stack its piece's node, a stack at a node that node's; an open wall's last its last piece's", () => {
+		const w = straight(line);
+		expect(wallStackNodes(w)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 1]);
+		expect(wallStackNodes(w).length).toBe(wallStacks(w).length);
+		// (its rows together, as its stacks are listed)
+		const two = straight(line, { rows: 2 });
+		expect(wallStackNodes(two)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+		expect(wallStackNodes(two).length).toBe(wallStacks(two).length);
+		// (a ring's last piece: its last node's, back to its first)
+		const ring = straight(square, { closed: true });
+		expect(wallStackNodes(ring)).toEqual([0, 1, 2, 3].flatMap((n) => [n, n, n, n]));
+		expect(wallStackNodes({ curve: [{ p: [0, 0], in: [0, 0], out: [0, 0] }] })).toEqual([0]);
+	});
+	it("says what its stacks are from each node on: the node's own, else as before it, the wall's from its first", () => {
+		const w = { ...straight(line), model: "tyre_stack", tyres: 4 };
+		expect(isMixedWall(w)).toBe(false);
+		expect(wallSays(w)).toEqual([0, 1, 2].map(() => ({ model: "tyre_stack", tyres: 4 })));
+		w.curve[1].model = "tyre_stack_blue";
+		w.curve[2].tyres = 2;
+		expect(isMixedWall(w)).toBe(true);
+		expect(wallSays(w)).toEqual([
+			{ model: "tyre_stack", tyres: 4 },
+			{ model: "tyre_stack_blue", tyres: 4 },
+			{ model: "tyre_stack_blue", tyres: 2 },
+		]);
+		expect(wallSays({ model: "tyre_stack", curve: w.curve.slice(0, 1) })).toEqual([{ model: "tyre_stack" }]);
+	});
+	it("keeps what a node says where a node is added before it, and has the new one say nothing", () => {
+		const w = straight(line);
+		w.curve[1].model = "tyre_stack_blue";
+		expect(addWallNode(w, 1, 0, 0.3)).toBe(1);
+		expect(w.curve.map((n) => n.model)).toEqual([undefined, undefined, "tyre_stack_blue", undefined]);
 	});
 });

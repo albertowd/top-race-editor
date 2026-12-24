@@ -1434,6 +1434,22 @@ dialog#helpbox {
 	background: rgba(10, 10, 12, 0.55);
 	backdrop-filter: blur(6px);
 }
+.controlled {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: grid;
+	place-items: center;
+	background: rgba(10, 10, 12, 0.7);
+	backdrop-filter: blur(6px);
+	cursor: not-allowed;
+}
+.controlled-about {
+	margin: 0;
+	color: var(--label-2);
+	font-size: 13px;
+	line-height: 1.45;
+}
 .loading-card {
 	display: flex;
 	flex-direction: column;
@@ -1494,7 +1510,8 @@ dialog#helpbox {
 	}
 }
 @media (prefers-reduced-transparency: reduce) {
-	.loading {
+	.loading,
+	.controlled {
 		background: rgba(10, 10, 12, 0.85);
 		backdrop-filter: none;
 	}

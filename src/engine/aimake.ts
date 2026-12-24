@@ -19,6 +19,8 @@ export const STRAIGHT = 5000;
 /** metres of road either side of a line, at least and at most */
 export const SIDE_MIN = 0.75;
 export const SIDE_MAX = 50;
+/** metres a lap's sides are shortened by: AC's AI runs a car's middle about this much too near their ends (a kart's wheels over the edge) */
+export const SIDE_INSET = 0.4;
 /** m/s² a kart turns at, at most; m/s at most; m/s² it brakes and speeds up at (what the Velopark's recorded lines were made with: their speed squared over
  * their radius, their speeding up and braking) */
 export const GRIP = 12.5;
@@ -163,6 +165,10 @@ export function aiLineOf(
 	clearRoad?: (x: number, z: number) => boolean,
 	/** metres of road either side of a car's middle it keeps (aiclear.ts's CLEAR: a kart's) */
 	margin?: number,
+	/** whether a point is in a wall standing on the road (a row of tyres closing a junction): the sides end there */
+	walls?: (x: number, z: number) => boolean,
+	/** whether a point is on a kerb's low ramp: the sides end where one does, the road past it another's */
+	kerbs?: (x: number, z: number) => boolean,
 ): { points: Float32Array; along: Float32Array; extra: Float32Array } {
 	// (the road a kart keeps CLEAR of the edges of, and its sides measured to: the one given, kerbs left out, else onRoad)
 	const clear = clearRoad ?? onRoad;
@@ -203,14 +209,26 @@ export function aiLineOf(
 	});
 	const ds = (i: number) => Math.max(1e-3, Math.abs((along[(i + 1) % n] as number) - (along[i] as number)) || step);
 	const v = speeds(radius, closed, pit ? PIT_SPEED : TOP, ds);
-	// (the road to the side sx, sz of a point: to its edge, SIDE_MIN to SIDE_MAX metres (a pit lane's PIT_SIDE at most))
+	// (the road to the side sx, sz of a point: to its edge, to a wall on it, or to a kerb's far edge (the road past a kerb another's), SIDE_MIN to SIDE_MAX
+	// metres (a pit lane's PIT_SIDE at most). A junction's road counted as room, AC's AI, using all the room it is given, took Tarumã's rental karts 3 m off
+	// their line, over the kerb, into the tyres closing it)
 	const side = (p: V2, sx: number, sz: number) => {
 		let d = 0;
 		const most = pit ? PIT_SIDE : SIDE_MAX;
-		while (d < most && clear(p[0] + sx * (d + 0.1), p[1] + sz * (d + 0.1))) d += 0.1;
+		let kerbed = false;
+		while (d < most) {
+			const [x, z] = [p[0] + sx * (d + 0.1), p[1] + sz * (d + 0.1)];
+			if (!clear(x, z) || walls?.(x, z)) break;
+			const k = kerbs?.(x, z) ?? false;
+			if (kerbed && !k) break;
+			kerbed ||= k;
+			d += 0.1;
+		}
 		// (a pit lane off the road's pictures there (its edge, a gap): its own road's width still)
 		if (pit && d === 0) return PIT_SIDE;
-		return Math.min(most, Math.max(SIDE_MIN, d));
+		// (a lap's less SIDE_INSET: AC's AI keeps a car's middle so near the side's end that Tarumã's rental karts, two abreast from its grid, ran the start
+		// straight with their outer wheels 0.2 m on the grass)
+		return Math.min(most, Math.max(SIDE_MIN, pit ? d : d - SIDE_INSET));
 	};
 	for (let i = 0; i < n; i++) {
 		const p = P[i] as V2;

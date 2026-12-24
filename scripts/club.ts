@@ -10,6 +10,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { closeMeshes } from "../src/engine/closed";
 import { pngRgba } from "../src/engine/pictures";
 
 const MODELS = join(dirname(fileURLToPath(import.meta.url)), "..", "models");
@@ -221,6 +222,33 @@ function streetGlass(c: RGB): Pic {
 	return p;
 }
 
+/** The stalls' numbers, 1 to 32, black on the posts' red: eight a row, four rows, each number in the middle of its square; their digits of five dots by seven. */
+const DIGITS = [
+	"01110100011001110101110011000101110",
+	"00100011000010000100001000010001110",
+	"01110100010000100010001000100011111",
+	"11110000010000101110000010000111110",
+	"00010001100101010010111110001000010",
+	"11111100001111000001000011000101110",
+	"00110010001000011110100011000101110",
+	"11111000010001000100010000100001000",
+	"01110100011000101110100011000101110",
+	"01110100011000101111000010001001100",
+];
+const stallNumbers = picture(512, 256, (u, v) => {
+	const [col, row] = [Math.floor(u * 8), Math.floor(v * 4)];
+	const digits = String(row * 8 + col + 1);
+	// (a digit 5 dots wide, a dot between two; the number 7 dots tall, in the middle 60% of its square's height)
+	const dots = digits.length * 6 - 1;
+	const dot = 0.6 / 7;
+	const [x, y] = [(u * 8 - col - 0.5) / dot + dots / 2, (v * 4 - row - 0.2) / dot];
+	const s = 1 + 0.06 * grain(u, v, 273);
+	const red: RGB = [184 * s, 50 * s, 40 * s];
+	if (x < 0 || x >= dots || y < 0 || y >= 7 || Math.floor(x) % 6 === 5) return red;
+	const glyph = DIGITS[Number(digits[Math.floor(x / 6)])] as string;
+	return glyph[Math.floor(y) * 5 + (Math.floor(x) % 6)] === "1" ? [22, 20, 20] : red;
+});
+
 const PICS: Record<string, Pic> = {
 	// (the terrace's concrete, grey, run with grime down its fascia; its posts painted a strong red; the brick of its low walls, their grey coping)
 	ClubConcrete: plain([170, 170, 164], 201, 0.1, 0.12),
@@ -285,6 +313,31 @@ const PICS: Record<string, Pic> = {
 	// (the terrace in steps: its fascia painted white, run with rain, its stalls' partitions a dull red; its awnings, blue and white; the parasols' turquoise)
 	ClubFascia: plain([222, 219, 208], 265, 0.05, 0.1),
 	ClubPartition: plain([122, 58, 46], 267, 0.1, 0.06),
+	// (the stalls as the real ones are: their counters' slabs of dark concrete, the stalls' numbers on their posts, the name along the front of the terrace:
+	// the fascia's colour and no more, a track's own words on it its own picture of this name)
+	ClubCounterCap: plain([112, 116, 118], 269, 0.1, 0.08),
+	ClubStallNumbers: stallNumbers,
+	ClubFasciaName: plain([128, 131, 130], 271, 0.05, 0.1),
+	// (Farroupilha's as it is painted now: its fascia and the wall along its track side a light grey; its roof's top old concrete, dark with weather)
+	ClubFasciaGrey: plain([128, 131, 130], 321, 0.05, 0.1),
+	ClubRoofTop: picture(256, 256, (u, v) => {
+		const s = 1 + 0.16 * noise(u, v, 3, 323) + 0.1 * noise(u, v, 11, 325) + 0.1 * grain(u, v, 327);
+		return [66 * s, 66 * s, 62 * s];
+	}),
+	// (the podium's blue, its steps' numbers, 1 to 5 in a row, orange on it; a water tank's blue plastic)
+	ClubPodiumBlue: plain([34, 92, 196], 329, 0.06),
+	ClubPodiumNumbers: picture(320, 64, (u, v) => {
+		const n = Math.min(4, Math.floor(u * 5));
+		const [x, y] = [(u * 5 - n - 0.5) / 0.1 + 2.5, (v - 0.15) / 0.1];
+		const s = 1 + 0.06 * grain(u, v, 331);
+		const blue: RGB = [34 * s, 92 * s, 196 * s];
+		if (x < 0 || x >= 5 || y < 0 || y >= 7) return blue;
+		return (DIGITS[n + 1] as string)[Math.floor(y) * 5 + Math.floor(x)] === "1" ? [226, 96, 44] : blue;
+	}),
+	ClubTank: picture(64, 64, (u, v) => {
+		const s = 0.92 + 0.08 * Math.sin(v * 12 * Math.PI) + 0.04 * grain(u, v, 333);
+		return [36 * s, 104 * s, 186 * s];
+	}),
 	ClubAwningBlue: plain([34, 86, 176], 269, 0.06),
 	ClubAwningWhite: plain([228, 228, 222], 271, 0.04),
 	ClubTurquoise: plain([112, 178, 222], 273, 0.05),
@@ -541,22 +594,26 @@ model("bank_step", (m) => {
 // a partition across at each post from the back two thirds of the way; its ends may be open (the karts' ways under it). Its front (+z) to the lane. Its solid
 // parts are its posts and partitions, so karts drive into its stalls and under its ends (printed as it is made: the catalogue's solids).
 
-function terraceRun(m: Model, bays: number, bay: number, openLow: number, openHigh: number) {
+/** real: as the videos have Farroupilha's stalls (2018 to 2026): square posts, the stalls' numbers on their front ones from first on, a low brick wall under
+ * a thick slab of concrete between stalls (a counter, a bench) in place of the partition, two round lamps a stall; name: a sheet over the whole of its front
+ * fascia and parapet, for the terrace's name (its material ClubFasciaName). */
+function terraceRun(m: Model, bays: number, bay: number, openLow: number, openHigh: number, real?: { first: number; name?: boolean }) {
 	const { z, post, clear, under, top, beam } = TERRACE;
 	const L = openLow + bays * bay + openHigh;
 	const [x0, x1] = [-L / 2, L / 2];
 	const DOWN = -1.6;
+	const [fascia, roof] = real ? ["ClubFasciaGrey", "ClubRoofTop"] : ["ClubFascia", "ClubConcrete"];
 	// (the front: its beam, its parapet; the back's fascia, a little over the slab; the ends')
-	box(m, "ClubFascia", [x0, beam, post - 0.15], [x1, top, z], 2);
-	box(m, "ClubFascia", [x0, top, z - 0.15], [x1, top + 0.8, z], 2, "y");
-	box(m, "ClubFascia", [x0, beam, -z], [x1, top + 0.22, -z + 0.2], 2);
+	box(m, fascia, [x0, beam, post - 0.15], [x1, top, z], 2);
+	box(m, fascia, [x0, top, z - 0.15], [x1, top + 0.8, z], 2, "y");
+	box(m, fascia, [x0, beam, -z], [x1, top + 0.22, -z + 0.2], 2);
 	for (const [a, b] of [
 		[x0, x0 + 0.2],
 		[x1 - 0.2, x1],
 	] as V2[])
-		box(m, "ClubFascia", [a, beam, -z + 0.2], [b, top + 0.22, z - 0.15], 2, "zZ");
+		box(m, fascia, [a, beam, -z + 0.2], [b, top + 0.22, z - 0.15], 2, "zZ");
 	rect(part(m, "ClubSlabUnder"), [x0, under, -z + 0.2], [L, 0, 0], [0, 0, z + post - 0.35], 2);
-	rect(part(m, "ClubConcrete"), [x0, top, z - 0.15], [L, 0, 0], [0, 0, -2 * z + 0.35], 3);
+	rect(part(m, roof), [x0, top, z - 0.15], [L, 0, 0], [0, 0, -2 * z + 0.35], 3);
 	const solid = (lo: V3, hi: V3) => SOLIDS.set(m, [...(SOLIDS.get(m) ?? []), [lo, hi]]);
 	const postAt = (a: number, partition: boolean, sides = [-1, 1]) => {
 		for (const s of sides) {
@@ -564,19 +621,51 @@ function terraceRun(m: Model, bays: number, bay: number, openLow: number, openHi
 				[a - 0.12, DOWN, s * post - 0.12],
 				[a + 0.12, under, s * post + 0.12],
 			];
-			round(m, "ClubPostRed", [a, DOWN, s * post], [a, under, s * post], 0.12, 12);
+			if (real) box(m, "ClubPostRed", lo, hi, 1, "yY");
+			else round(m, "ClubPostRed", [a, DOWN, s * post], [a, under, s * post], 0.12, 12);
 			solid(lo, hi);
 		}
 		box(m, "ClubConcrete", [a - 0.12, clear, -post + 0.12], [a + 0.12, under, post - 0.12], 2, "zZY");
 		if (!partition) return;
+		if (real) {
+			box(m, "ClubBrick", [a - 0.11, DOWN, -post + 0.12], [a + 0.11, 0.9, 0.9], 1, "zY");
+			box(m, "ClubCounterCap", [a - 0.19, 0.9, -post + 0.12], [a + 0.19, 1.02, 1], 1, "z");
+			solid([a - 0.19, DOWN, -post + 0.12], [a + 0.19, 1.02, 1]);
+			return;
+		}
 		box(m, "ClubPartition", [a - 0.06, DOWN, -post + 0.12], [a + 0.06, 1.35, 0.9], 2, "z");
 		solid([a - 0.06, DOWN, -post + 0.12], [a + 0.06, 1.35, 0.9]);
 	};
 	for (let b = 0; b <= bays; b++) {
 		const a = x0 + openLow + b * bay;
 		postAt(Math.min(Math.max(a, x0 + 0.14), x1 - 0.14), true);
-		if (b < bays) box(m, "ClubLamp", [a + bay / 2 - 0.6, under - 0.06, -0.15], [a + bay / 2 + 0.6, under, 0.15], 0, "Y");
+		if (b < bays && !real) box(m, "ClubLamp", [a + bay / 2 - 0.6, under - 0.06, -0.15], [a + bay / 2 + 0.6, under, 0.15], 0, "Y");
+		if (b >= bays || !real) continue;
+		for (const lz of [-1.3, 1.3]) {
+			round(m, "ClubLamp", [a + bay / 2, under - 0.07, lz], [a + bay / 2, under, lz], 0.16, 10);
+			rect(part(m, "ClubLamp"), [a + bay / 2 - 0.16, under - 0.07, lz - 0.16], [0.32, 0, 0], [0, 0, 0.32], 0);
+		}
+		// (the stall's number on the front post at its low end, to the lane, 1.85 m up: its square of the numbers' picture)
+		const n = real.first + b - 1;
+		const [u0, v0] = [(n % 8) / 8, Math.floor(n / 8) / 4];
+		const px = Math.min(Math.max(a, x0 + 0.14), x1 - 0.14);
+		face(
+			part(m, "ClubStallNumbers"),
+			[
+				[px - 0.12, 1.73, post + 0.125],
+				[px + 0.12, 1.73, post + 0.125],
+				[px + 0.12, 1.97, post + 0.125],
+				[px - 0.12, 1.97, post + 0.125],
+			],
+			[
+				[u0, v0 + 0.25],
+				[u0 + 0.125, v0 + 0.25],
+				[u0 + 0.125, v0],
+				[u0, v0],
+			],
+		);
 	}
+	if (real?.name) rect(part(m, "ClubFasciaName"), [x0 + 0.02, beam + 0.01, z + 0.015], [L - 0.04, 0, 0], [0, top + 0.8 - beam - 0.02, 0], 0);
 	// (its low end's way: from its first stall to posts at its very end, none between: the karts' lane is all of it)
 	if (openLow) postAt(x0 + 0.14, false);
 	if (openHigh) postAt(x1 - 0.14, false);
@@ -586,6 +675,167 @@ function terraceRun(m: Model, bays: number, bay: number, openLow: number, openHi
 model("pit_terrace_south", (m) => terraceRun(m, 5, 4.48, 6.8, 0));
 model("pit_terrace_middle", (m) => terraceRun(m, 7, 36 / 7, 0, 0));
 model("pit_terrace_north", (m) => terraceRun(m, 5, 5.52, 0, 10));
+// the same three runs with the stalls as Farroupilha's are, numbered 1 to 17 from the south run's first; the terrace's name along the middle one's front
+model("pit_stalls_south", (m) => terraceRun(m, 5, 4.48, 6.8, 0, { first: 1 }));
+model("pit_stalls_middle", (m) => terraceRun(m, 7, 36 / 7, 0, 0, { first: 6, name: true }));
+model("pit_stalls_north", (m) => terraceRun(m, 5, 5.52, 0, 10, { first: 13 }));
+
+// Farroupilha's wall along the track side of its pit terrace: light grey as the fascia over it, 1.2 m high under a thick cap that people lean on. A panel 3 m long.
+model("pit_wall_grey", (m) => {
+	const L = 3;
+	box(m, "ClubFasciaGrey", [-L / 2, BELOW, -0.1], [L / 2, 1.08, 0.1], 2, "xXyY");
+	box(m, "ClubFasciaGrey", [-L / 2, 1.08, -0.17], [L / 2, 1.2, 0.17], 1, "xX");
+});
+
+// Farroupilha's footbridge from the pit terrace's roof to the bank behind the paddock: a steel walk 1.3 m wide, painted blue, a rail each side, level for 14 m
+// at the roof's height, then a flight of steps up to the bank's top; on pairs of posts. Along x, the roof at its low end (-x); its heights from the ground at
+// its middle (the paddock's floor): the roof 3.03 m over it, the bank 4.66 m.
+const BRIDGE = { L: 16.7, level: 14, deck: 3.03, bank: 4.66, w: 0.65, rail: 1.05 };
+model("club_footbridge", (m) => {
+	const { L, level, deck, bank, w, rail } = BRIDGE;
+	const [x0, x1, xs] = [-L / 2, L / 2, -L / 2 + level];
+	SOLIDS.set(m, [
+		[
+			[x0, deck - 0.2, -w],
+			[xs, deck + rail, w],
+		],
+		[
+			[xs, deck - 0.2, -w],
+			[x1, bank + rail, w],
+		],
+	]);
+	// (the walk: a grey plate on a blue beam each side; under it, from below)
+	box(m, "ClubCoping", [x0, deck - 0.04, -w + 0.05], [xs, deck, w - 0.05], 1, "y");
+	rect(part(m, "ClubSteel"), [x0, deck - 0.05, -w + 0.05], [xs - x0, 0, 0], [0, 0, 2 * w - 0.1], 1);
+	for (const s of [-1, 1]) box(m, "ClubPostBlue", [x0, deck - 0.22, s * w - 0.05], [xs, deck, s * w + 0.05], 1);
+	// (the flight: nine steps up to the bank, a string each side)
+	const steps = 9;
+	const [run, rise] = [(x1 - xs) / steps, (bank - deck) / steps];
+	for (let i = 0; i < steps; i++)
+		box(m, "ClubCoping", [xs + i * run, deck + i * rise, -w + 0.05], [xs + (i + 1) * run, deck + (i + 1) * rise, w - 0.05], 1, "X");
+	for (const s of [-1, 1]) {
+		const p = part(m, "ClubPostBlue");
+		for (const t of [-1, 1])
+			face(
+				p,
+				t * s > 0
+					? [
+							[xs, deck - 0.22, s * w + t * 0.05],
+							[x1, bank - 0.22, s * w + t * 0.05],
+							[x1, bank, s * w + t * 0.05],
+							[xs, deck, s * w + t * 0.05],
+						]
+					: [
+							[x1, bank - 0.22, s * w + t * 0.05],
+							[xs, deck - 0.22, s * w + t * 0.05],
+							[xs, deck, s * w + t * 0.05],
+							[x1, bank, s * w + t * 0.05],
+						],
+				WHOLE,
+			);
+	}
+	// (the rails: a post every 1.75 m, a top rail and one half way; along the walk, then up the flight)
+	for (const s of [-1, 1]) {
+		const n = Math.round(level / 1.75);
+		for (let i = 0; i <= n; i++) {
+			const x = x0 + (level * i) / n;
+			round(m, "ClubPostBlue", [x, deck, s * w], [x, deck + rail, s * w], 0.025, 6);
+		}
+		round(m, "ClubPostBlue", [x1, bank, s * w], [x1, bank + rail, s * w], 0.025, 6);
+		for (const y of [rail, rail / 2]) {
+			round(m, "ClubPostBlue", [x0, deck + y, s * w], [xs, deck + y, s * w], 0.022, 6);
+			round(m, "ClubPostBlue", [xs, deck + y, s * w], [x1, bank + y, s * w], 0.022, 6);
+		}
+	}
+	// (its posts: a pair every 4.5 m or so, a tie across under the walk)
+	for (const x of [x0 + 0.6, x0 + 5, x0 + 9.5, xs - 0.3]) {
+		for (const s of [-1, 1]) round(m, "ClubPostBlue", [x, -1, s * (w - 0.05)], [x, deck - 0.22, s * (w - 0.05)], 0.05, 8);
+		round(m, "ClubPostBlue", [x, deck - 0.3, -w + 0.05], [x, deck - 0.3, w - 0.05], 0.03, 6);
+	}
+});
+
+// the club's podium, against a wall (its back, -z): five steps of painted blue concrete, the winner's in the middle 0.75 m high, the second's and third's beside
+// it 0.5 m, the fourth's and fifth's at its ends 0.25 m; each one's number on its front, orange. 3.5 m wide, 1 m deep.
+model("club_podium", (m) => {
+	const steps: [number, number, number][] = [
+		[-1.75, -1.05, 4],
+		[-1.05, -0.35, 2],
+		[-0.35, 0.35, 1],
+		[0.35, 1.05, 3],
+		[1.05, 1.75, 5],
+	];
+	SOLIDS.set(m, [
+		[
+			[-1.75, BELOW, -0.5],
+			[1.75, 0.75, 0.5],
+		],
+	]);
+	for (const [a, b, n] of steps) {
+		const h = n === 1 ? 0.75 : n < 4 ? 0.5 : 0.25;
+		box(m, "ClubPodiumBlue", [a, BELOW, -0.5], [b, h, 0.5], 1, "y");
+		const u0 = (n - 1) / 5;
+		face(
+			part(m, "ClubPodiumNumbers"),
+			[
+				[(a + b) / 2 - 0.11, h - 0.23, 0.505],
+				[(a + b) / 2 + 0.11, h - 0.23, 0.505],
+				[(a + b) / 2 + 0.11, h - 0.01, 0.505],
+				[(a + b) / 2 - 0.11, h - 0.01, 0.505],
+			],
+			[
+				[u0 + 0.045, 0.9],
+				[u0 + 0.155, 0.9],
+				[u0 + 0.155, 0.1],
+				[u0 + 0.045, 0.1],
+			],
+		);
+	}
+});
+
+// the club's low building on the street side of the car park: one storey, 11.6 by 5.8 m, white over a red foot, a red slab over it standing out all round;
+// its front (+z) to the car park: a window, a blue door, a white board (its words not drawn), a small window; a blue water tank on its roof at its right end
+// (+x), and beyond that end a lean-to of grey sheets on steel posts, open, 5.4 m long.
+model("club_store", (m) => {
+	const [x, z, h] = [5.8, 2.9, 2.75];
+	SOLIDS.set(m, [
+		[
+			[-x, BELOW, -z],
+			[x, h + 0.22, z],
+		],
+	]);
+	box(m, "ClubWhite", [-x, BELOW, -z], [x, h, z], 3, "yY");
+	band(m, "ClubRed", x, z, BELOW, 0.45, 0.02);
+	box(m, "ClubRed", [-x - 0.3, h, -z - 0.3], [x + 0.3, h + 0.22, z + 0.3], 1);
+	rect(part(m, "ClubRoof"), [-x - 0.25, h + 0.225, z + 0.25], [2 * x + 0.5, 0, 0], [0, 0, -2 * z - 0.5], 3);
+	pane(m, "Z", -4.3, 1, 1.5, 1.1, z, "ClubWindowRow");
+	pane(m, "Z", -2.6, 0, 1, 2.1, z, "ClubDoorBlue");
+	pane(m, "Z", 0, 1.1, 2.6, 1.1, z, "ClubPlate");
+	pane(m, "Z", 3.4, 1.5, 0.9, 0.55, z, "ClubWindowRow");
+	for (const s of [-1, 1]) pane(m, s > 0 ? "X" : "x", 0, 1.1, 1.2, 1, s * x, "ClubWindowRow");
+	box(m, "ClubLamp", [-2.8, 2.3, z], [-2.4, 2.5, z + 0.15], 0);
+	// (the tank, on a slab; the lean-to)
+	round(m, "ClubTank", [x - 1.3, h + 0.22, -z + 1.2], [x - 1.3, h + 1.3, -z + 1.2], 0.75, 14, 0.7);
+	const lid = part(m, "ClubTank");
+	const ring: V3[] = Array.from({ length: 14 }, (_, i): V3 => {
+		const a = (2 * Math.PI * i) / 14;
+		return [x - 1.3 + 0.7 * Math.cos(a), h + 1.3, -z + 1.2 - 0.7 * Math.sin(a)];
+	});
+	for (let i = 0; i < 14; i++)
+		face(
+			lid,
+			[[x - 1.3, h + 1.42, -z + 1.2], ring[i] as V3, ring[(i + 1) % 14] as V3],
+			[
+				[0.5, 0],
+				[0, 1],
+				[1, 1],
+			],
+		);
+	const [a, b] = [x + 0.3, x + 5.7];
+	for (const at of [a + 0.15, b - 0.15])
+		for (const sz of [-1, 1]) round(m, "ClubSteel", [at, BELOW, sz * (z - 0.2)], [at, sz > 0 ? 2.35 : 2.75, sz * (z - 0.2)], 0.05, 6);
+	rect(part(m, "ClubSheet"), [a, 2.3, z + 0.3], [b - a, 0, 0], [0, 0.5, -2 * z - 0.6], 2);
+	rect(part(m, "ClubSheet"), [b, 2.28, z + 0.3], [a - b, 0, 0], [0, 0.5, -2 * z - 0.6], 2);
+});
 
 /** An awning L long: a sheet from a wall (its z 0) out 1.7 m and down, its front edge turned down, on two thin arms; seen from under it too. */
 function awning(m: Model, L: number, cloth: string) {
@@ -756,9 +1006,10 @@ model("feather_flag", (m) => {
 // across on the ground there). A panel 3 m long.
 model("club_wall", (m) => {
 	const L = 3;
-	box(m, "ClubWhite", [-L / 2, -8, -0.12], [L / 2, 1.55, 0.12], 2, "xXyY");
-	box(m, "ClubCoping", [-L / 2, 1.55, -0.16], [L / 2, 1.62, 0.16], 1, "xX");
-	box(m, "ClubBlocks", [-L / 2 + 0.02, -8, 0.12], [L / 2 - 0.02, 0.35, 0.15], 2, "xXyY");
+	// (its ends closed: a wall's last panel shows one, and the games draw nothing of a face from behind)
+	box(m, "ClubWhite", [-L / 2, -8, -0.12], [L / 2, 1.55, 0.12], 2, "yY");
+	box(m, "ClubCoping", [-L / 2, 1.55, -0.16], [L / 2, 1.62, 0.16], 1);
+	box(m, "ClubBlocks", [-L / 2 + 0.02, -8, 0.12], [L / 2 - 0.02, 0.35, 0.15], 2, "y");
 });
 
 // the rock of the cut the paddock is dug into: a skin laid over the ground's own cut, 4 m long, from its foot (+z, on the paddock) 3.6 m back into the
@@ -1023,6 +1274,18 @@ function townHouse(m: Model, { w, d, storeys = 1, wall, roof, rise = 1.5, garage
 	}
 	const back = -z - 3.8;
 	box(m, wall, [-x + 0.4, DEEP, back], [x - 1.4, 2.3, -z], 3, "yYZ");
+	// (its sheet rises to the house: its two side walls go up to it, or the one's inside is seen over the other)
+	for (const side of [-x + 0.4, x - 1.4]) {
+		const top = 2.25 + (0.6 * 4.1) / 4.1;
+		const slant: V3[] = [
+			[side, 2.3, back],
+			[side, 2.3, -z],
+			[side, top, -z],
+		];
+		const uv = slant.map(([, y, zz]): V2 => [(zz - back) / 3, (top - y) / 3]);
+		const outwards = side < 0;
+		face(part(m, wall), outwards ? slant : slant.toReversed(), outwards ? uv : uv.toReversed());
+	}
 	rect(part(m, "TownRoofDark"), [x - 1.1, 2.25, back - 0.3], [-w + 1.2, 0, 0], [0, 0.6, 4.1], 2);
 	win("z", -0.6, -0.1, back, 1);
 	if (tank) {
@@ -1198,6 +1461,8 @@ model("stadium_stand_roofed", (m) => {
 const COLUMNS: Record<string, number> = { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 };
 
 async function write(id: string, m: Model) {
+	// (closed for the games, which draw a face from its front only: what can be seen from behind gets a cap or a back, src/engine/closed.ts; the rock lies on the ground, nothing under it to see)
+	if (id !== "rock_face") closeMeshes([...m.values()].filter((p) => !PICS[p.material]?.mask && !PICS[p.material]?.glass));
 	const chunks: Buffer[] = [];
 	let offset = 0;
 	const bufferViews: unknown[] = [];

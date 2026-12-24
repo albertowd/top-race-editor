@@ -28,7 +28,8 @@ models/               the models the editor places and the build lays (.glb), th
                       scripts (models/scripts), the editor's library under every track's (models/library)
 public/models/        their pictures: icons, and seen from above for the map (npm run pictures)
 scripts/              the models' pictures drawn (model-pictures.mjs), models made in code (warehouse.ts, garage-row.ts,
-                      tyre-walls.ts, scenery.ts, trees.ts; the pictures they letter models with in pictures/),
+                      tyre-walls.ts, scenery.ts, trees.ts, club.ts, velopark.ts, guapore.ts and its tree's and tree bed's; the
+                      pictures they letter models with in pictures/), a model's file closed where it can be seen from behind (closed.ts),
                       a track's TV cameras read in from its cameras.ini (cameras-from-ini.ts), the far land's heights and
                       pictures fetched (far-land.mjs), the coverage report made Sonar's
 desktop/              the desktop app (Electron): its window, and the engine window started with it
@@ -82,6 +83,18 @@ two small files in `%APPDATA%/top-race-editor` (`~/.config/top-race-editor` else
 an update.
 
 `TOP_RACE_DEBUG_PORT` opens Chromium's debugging port, to drive the app from outside.
+
+A script driving the editor's window that way says so in its page, so the person at the computer knows not to touch
+it, and the window stays open until the script is done ([desktop/control.cjs](desktop/control.cjs)):
+
+```js
+window.postMessage({ type: "top-race-control", by: "the wizard's script", seconds: 120 }, "*"); // held, for 120 s
+window.postMessage({ type: "top-race-control", by: null }, "*"); // let go
+```
+
+While it holds, the page is covered by a note naming the script, takes no click or key, and closing the window only
+says why it stays open. The script says so again before its time runs out (60 s if it names none, an hour at most): one
+that ends without letting go holds the window no longer than that.
 
 ## Packaging and releases
 
@@ -397,7 +410,9 @@ build makes, and keeps its previews in its own cache, never the build's.
   picture that holds it: a mesh each (`FAR_GROUND`, `FAR_GROUND_2`), seen only, casting no shadow. Its pictures are
   painted from the photos as the generated ground is, woods a cover of their own (the near ground's trees are
   objects): `source/textures/FarGround.jpg` and `FarGround_2.jpg`, with `FarGround*.json` saying what they were made
-  from, and `ksPerPixel` materials copied from the photo's. Things are laid on the far ground within 2 km only. In
+  from, and `ksPerPixel` materials copied from the photo's. Things are laid on the far ground within 2 km only.
+  What of a paved area is past the window is cut out of it (`FarPaving`, `farOutlines`), on its heights, in the area's own
+  material and mesh. In
   BeamNG it is a shape seen, not the terrain, and the level is seen as far as it reaches (`visibleDistance`).
   Its heights and pictures, free of keys (AWS Terrain Tiles, Esri World Imagery), placed through the track's
   `location.json` (turned by its `theta`), run with Electron for its picture decoder and JPEG:

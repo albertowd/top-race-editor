@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.4.0
+
+- Paint marks in grey, for a floor of plain concrete laid over a road, as a pit's under its roof.
+- A road can lie level with the kerbs beside it: a concrete path behind a kerb, with no step down off the kerb onto it.
+- A welded mesh fence on bent concrete posts over a row of bricks.
+- A drain under a steel grating, to lay along a floor.
+- Paint on a road, wide or square, showing a track's own picture (a sponsor's name or logo), on the map too.
+- The paint on a road as rough as the asphalt under it; a track's own pictures painted on it worn as its lines are, the rubber over them.
+- Worn paint chipped off in small ragged flakes, more in some places than others, not in big square blotches repeating every few metres.
+- The paint's pictures in Assetto Corsa as square as they are made: they came out four times as tall, the paint's wear stretched and cut across.
+- Pit boxes: their lamps' lights under their sloping roof, where it is lower, not over it.
+- A concrete water box over a valve, its plastic pipe and handle; a concrete drain cover and a rusty square drain grate, for the grass beside a track.
+- A six-sided brick booth under a tiled roof, its counter open, a lamp in it; a bent fence post on its own, to close a fence's open end.
+- A single utility pole with a crossarm, and Tarumã's power lines: wires from it to the transformer poles and down to the kiosk.
+- Tarumã's pit roofs on grey concrete posts, low walls round the open one's front and ends and the boxes' open end.
+- Tarumã's pit wall grey both sides under a round top, going round tight curves.
+- Tarumã's lounge veranda on slim poles under a thin roof on a steel frame, a red-edged walkway along it; a galvanised gate.
+- Tarumã's lounge: a louvred double door in its west end, a room out past it with three windows, a plain path on from the walkway to its west.
+- Tarumã's lounge: its yard paved west of the veranda out to the fence, its slanting edge in bricks, a path out to the bar's way in.
+- Tarumã's shed in shiny metal sheets, its row of stores in old rusty ones, its kiosk's white weathered, its water tower an even worn red.
+- A window a script is driving says so, takes no clicks or keys, and stays open until the script is done.
+- A blue tyre stack and a freshly painted white one, for tyre walls in those colours.
+- A tyre wall of several colours and heights as one curve: pick a node and choose the stacks' colour and height from there on.
+- The map shows each painted tyre stack in its colour.
+- New pit models: a stepping pit terrace with numbered garages, brick counters and a sheet for its name; a pit roof with eight boxes.
+- Lettered gables to lay on the arched pit building, their words a track's own.
+- New club models: a grey pit wall, a blue footbridge, a blue podium of five steps and a low white building with a red foot.
+- New Guaporé models: a long open pit hall laid bay by bay, its race control, a scale shelter, a house, a shed, a tall wire fence and a white board.
+- New walls for any track: rough stone holding up a bank, and low faded blue concrete, both going round curves; and a big old tree on a grass bed.
+- New site models: a low wire fence on white posts, a welded mesh fence, a rusty gate, a dark block store and a row of stores with sheet doors.
+- New paddock models: a white tent, a block store with red louvred doors, a cloth banner, two marshals' gazebos, flags, a tractor tyre.
+- Changed: the race tower weathered blue with a steel stair, the low pit walls two toned, the gabled shed closed, the bent fence slimmer.
+- Changed: the grandstands of old concrete, and the utility pole a pair with transformers.
+- Fixed: a paved area reaching past the map's edge lies on the land out there, no longer flat at height 0.
+- Fixed: AI cars in Assetto Corsa keep off the grass on the straights, and out of the tyres where a row of them closes a junction.
+- Fixed: the painted tyre stacks (white, red) stand into the ground as the plain one does, no gap under them.
+- Fixed: some 90 models had faces missing in the games, seen through from some side: walls' ends, roofs from under, parapets, posts' tops, stairs.
+- Fixed: the blue shed's timbers, the tent's poles, the sliding gate's frame and the houses' window frames were inside out, unseen in the games.
+- Fixed: a rumble's slope down behind it shows bare concrete, no longer its stripes; a concrete rumble's paint stays on its front face.
+- Fixed: a ramp + concrete rumble's stripes keep their length when its concrete is made wider or narrower.
+- Fixed: the banner on the fence had open edges, the podium no back, the town houses a gap under their low roof; the blue shed's posts came through its roof.
+
 ## 0.3.2
 
 - The new-track wizard needs far less memory to make a sharp picture of a large area.

@@ -1170,6 +1170,40 @@
 			},
 			"surface": "wall",
 			"covers_grass": true
+		},
+		"TyreBarrierBlue": {
+			"colour": "TyreBarrierBlue.png",
+			"normal": "TyreBarrier_norm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixelNM",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.35], ["ksDiffuse", 0.55], ["ksSpecular", 0.05999999865889549], ["ksSpecularEXP", 14], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "TyreBarrierBlue.dds"], ["txNormal", 1, "TyreBarrier_norm.dds"]]
+				}
+			},
+			"surface": "wall",
+			"covers_grass": true
+		},
+		"TyreBarrierWhiteFresh": {
+			"colour": "TyreBarrierWhiteFresh.png",
+			"normal": "TyreBarrier_norm.png",
+			"alpha": "opaque",
+			"targets": {
+				"ac": {
+					"shader": "ksPerPixelNM",
+					"blend": 0,
+					"alpha_tested": 0,
+					"depth_mode": 0,
+					"props": [["ksAmbient", 0.45], ["ksDiffuse", 0.7], ["ksSpecular", 0.05999999865889549], ["ksSpecularEXP", 14], ["ksEmissive", 0], ["ksAlphaRef", 1]],
+					"textures": [["txDiffuse", 0, "TyreBarrierWhiteFresh.dds"], ["txNormal", 1, "TyreBarrier_norm.dds"]]
+				}
+			},
+			"surface": "wall",
+			"covers_grass": true
 		}
 	},
 	"textures": {
@@ -1362,6 +1396,14 @@
 			"normal": false
 		},
 		"TyreBarrierRed.png": {
+			"ac": "RGBA",
+			"normal": false
+		},
+		"TyreBarrierBlue.png": {
+			"ac": "RGBA",
+			"normal": false
+		},
+		"TyreBarrierWhiteFresh.png": {
 			"ac": "RGBA",
 			"normal": false
 		},

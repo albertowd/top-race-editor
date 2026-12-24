@@ -45,7 +45,7 @@ const KEYS: readonly [string, string][] = [
 	],
 	[
 		"A tyre wall, fence or racing line picked",
-		"a curve as a road's: drag its nodes and handles (Alt: a corner), its curve to move it; A or a double click adds a node; S smooths it (or the node picked)",
+		"a curve as a road's: drag its nodes and handles (Alt: a corner), its curve to move it; A or a double click adds a node; S smooths it (or the node picked). A tyre wall's node picked: From here, its stacks' colour and height from that node on, so a wall of several colours is one curve",
 	],
 	[
 		"U (Bumps, in Roads)",

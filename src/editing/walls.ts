@@ -55,6 +55,61 @@ export function wallPath(w: Curved, step = 0.1): WallPath {
 	return out;
 }
 
+/** A wall's spacing: its own, or TYRE_SPACING. */
+const stepOf = (w: Curved) => ((w.spacing ?? 0) > 0 ? (w.spacing as number) : TYRE_SPACING);
+
+/** How far along a wall's curve (so long) each stack of a row stands. */
+function stacksAlong(w: Curved, length: number): number[] {
+	const ring = w.closed && w.curve.length > 2;
+	const gaps = Math.max(Math.ceil(length / stepOf(w) - 1e-9), 1);
+	return Array.from({ length: ring ? gaps : gaps + 1 }, (_, i) => (i === gaps ? length : (i * length) / gaps));
+}
+
+/** metres before a node a stack is taken to stand at it (the build's: laying.ts's AT_NODE) */
+const AT_NODE = 0.005;
+
+/** The node each of a wall's stacks belongs to (in wallStacks' order: stack after stack along it, each one's rows together), as the build has it (laying.ts's
+ * stackNodes): the last node it stands at or past, so the piece of the curve it is on; an open wall's last stack, at its last node, its last piece's. */
+export function wallStackNodes(w: Curved): number[] {
+	if (w.curve.length === 1) return [0];
+	const path = wallPath(w);
+	// (how far along each node is: a piece's last point is the next one's node)
+	const nodes = [0];
+	path.t.forEach((t, k) => {
+		if (t === 1) nodes[path.seg[k] + 1] = path.s[k];
+	});
+	const pieces = wallPieces(w).length;
+	const rows = Math.max(1, w.rows ?? 1);
+	const out: number[] = [];
+	let k = 0;
+	for (const at of stacksAlong(w, path.length)) {
+		while (k + 1 < pieces && nodes[k + 1] <= at + AT_NODE) k++;
+		for (let row = 0; row < rows; row++) out.push(k);
+	}
+	return out;
+}
+
+/** What a wall's stacks are from a node on: their model, how many tyres high (none: as the model is). */
+export interface StacksFrom {
+	model: string;
+	tyres?: number;
+}
+
+/** What a wall's stacks are from each of its nodes on (the build's: laying.ts's wallRuns): the node's own model and tyres where it says them, else as
+ * before it; the wall's own from its first node. */
+export function wallSays(w: { model: string; tyres?: number; curve: readonly WallNode[] }): StacksFrom[] {
+	let model = w.model;
+	let tyres = w.tyres;
+	return w.curve.map((n) => {
+		if (n.model) model = n.model;
+		if (n.tyres !== undefined) tyres = n.tyres;
+		return { model, ...(tyres === undefined ? {} : { tyres }) };
+	});
+}
+
+/** Whether a wall's nodes say what its stacks are: one of several colours or heights. */
+export const isMixedWall = (w: { curve: readonly WallNode[] }) => w.curve.length > 1 && w.curve.some((n) => !!n.model || n.tyres !== undefined);
+
 /** The stacks the build lays along a wall (the track's place_objects.wall_stacks): evenly along its curve, as many as make them no farther apart than spacing,
  * so every gap is the same and none is wider (an open wall from its first node to its last, both ends a stack; a ring round to its first again, its last gap
  * back to it as the others), rows deep, each row one spacing further to its right (going from its first node; its left as the track's roads have it: (-tz,
@@ -62,10 +117,8 @@ export function wallPath(w: Curved, step = 0.1): WallPath {
 export function wallStacks(w: Curved): Vec2[] {
 	if (w.curve.length === 1) return [w.curve[0].p];
 	const path = wallPath(w);
-	const step = (w.spacing ?? 0) > 0 ? (w.spacing as number) : TYRE_SPACING;
-	const ring = w.closed && w.curve.length > 2;
-	const gaps = Math.max(Math.ceil(path.length / step - 1e-9), 1);
-	const along = Array.from({ length: ring ? gaps : gaps + 1 }, (_, i) => (i === gaps ? path.length : (i * path.length) / gaps));
+	const step = stepOf(w);
+	const along = stacksAlong(w, path.length);
 	const out: Vec2[] = [];
 	let k = 0;
 	for (const at of along) {

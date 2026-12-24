@@ -73,6 +73,9 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   roughness map. Eases out 1 m past the roads; where roads meet, one road's roughness blends into the other's.
 - **Banking** (road form): points along the road `[s, degrees]` (the road's `banks`; + lower on its left), eased between; its high edge stays at the
   ground's height, the ground beside its low edge eases down over 6 m; a road without any goes with a banked one beside it.
+- **Level with the rumbles beside it** (road form, the road's `rumble_level`): a path behind another road's kerb (concrete) raised by
+  how far those rumbles' backs stand over it, all its width, easing back over 2 m past their ends; never lowered; its own rumbles go
+  up with it; the ground eases down from its edge as from any road's (src/engine/rumblelevel.ts, in the build's and the map's merge).
 - **Check Surface** (`C`): builds the ground in view as the build will and rings seam problems in red. Road meshes
   are checked for wrong faces (down-facing, edge-on, no area), shown red when the road is picked.
 - **Paved areas**: polygons with their own material (car parks, lanes); **Parking bays** paints a row of bays along
@@ -137,6 +140,10 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   **Find one in the list** searches by name.
 - Tyre walls: `tyres` (how many high, 1 to 10; none: 3), `protector` (`{side: left|right|both, colour: white|black|yellow|blue, tyres}`;
   sides as seen going along the curve; its `tyres`: so many high only, along the wall's foot; none: all, over the top).
+- A tyre wall of several colours or heights is one curve: a node's `model` (a tyre stack's) and `tyres` are what its stacks are from that node on,
+  till the next node that says (none: as before it; the wall's own from its first node; an open wall's last node says nothing). The build lays it
+  as one object, each model's parts meshes of their own ([src/engine/laying.ts](src/engine/laying.ts): `wallRuns`, `layObject`'s `others`); a
+  protector over heights that differ is as high as the lowest only. The form's **From here** rows, with a node picked.
 - Loose tyres: model `tyre`, `collision: dynamic`; `tyres`: how many on one another, each its own physics object.
 - Curved objects (tyre walls, fences, a building whose catalogue `fits` has `bend`, as `grandstand_steps`; a bent model is longer (x) than deep (z), its
   front the right-hand side going along): nodes and handles like a road; **Copies** with spacing,
@@ -152,6 +159,11 @@ Saving keeps the previous file in the track's backups. Every JSON file has a `ve
   editor's library ([models/library](models/library)), read under the track's `source/materials.json`, `textures/`,
   `lights.json` and `surfaces.json`: the track's of the same name wins, and a track keeps only its own. A picture in
   the track's `source/textures/models/` replaces an editor's model's own picture of that name (a brand on a banner).
+- The games draw a face from its front only; the editor's renders and pictures draw both sides, and hide a hole. A
+  model has no face whose back can be seen from outside it ([src/engine/closed.ts](src/engine/closed.ts), run by the
+  model scripts as they write, and by `npm run model:close` on a model with no script). To look for holes in a built
+  track, render it with a shot's `backs` ([src/engine/trackrender.ts](src/engine/trackrender.ts)): every face seen from
+  behind is magenta.
 
 ### Terrain
 

@@ -36,6 +36,14 @@ export const TYRES_MAX = 10;
 export const heightOf = (m: Pick<ModelInfo, "size" | "stack">, tyres?: number): number =>
 	(m.size[1] as number) + (m.stack ? ((tyres ?? m.stack.count) - m.stack.count) * m.stack.pitch : 0);
 
+/** A painted tyre stack's colour on the map, by its model (a plain one: none, drawn dark as rubber). */
+export const TYRE_TINTS: Readonly<Record<string, string>> = {
+	tyre_stack_white: "#c9cdd6",
+	tyre_stack_white_fresh: "#ffffff",
+	tyre_stack_red: "#d8524c",
+	tyre_stack_blue: "#3f7de0",
+};
+
 export const MODELS: readonly ModelInfo[] = catalogue.models;
 
 /** the trees the track has placed of models the catalogue has not, learned as the track is read */
@@ -142,6 +150,8 @@ export interface TrackModel {
 	lights?: ModelLight[];
 	/** its outline from above, in its own frame (x across, z forward): rings x z x z ... (a building's) */
 	outline?: number[][];
+	/** a flat one's (paint on a road): the track's own picture of what it shows, a data URL, drawn on the map size[0] by size[2] in place of its picture */
+	picture?: string;
 }
 
 /** The track's catalogue, by model id (empty where the track has none). */

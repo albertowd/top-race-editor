@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { closeMeshes } from "../src/engine/closed";
 import { convert, readPng } from "../src/engine/dds";
 import { pngRgba } from "../src/engine/pictures";
 
@@ -259,6 +260,85 @@ const PICS: Record<string, Pic> = {
 	// (the lounge's plastered walls: a plain mid grey, as in the onboards)
 	SiteWallGrey: plain([122, 126, 128], 23, 0.07),
 	SiteConcrete: plain([158, 152, 140], 31, 0.12),
+	// (Tarumã's as the onboards have them: the pit's low walls a neutral charcoal to the pit and a pale blue grey plaster to the track; the tower's plaster a
+	// weathered blue grey, run with rain; old fence posts, slim and grey; the grandstand's concrete gone grey beige, streaked)
+	SiteWallCharcoal: plain([60, 64, 61], 143, 0.08),
+	SiteWallPale: picture(256, 256, (u, v) => {
+		const s = 1 + 0.07 * grain(u, v, 145) - 0.12 * Math.max(0, noise(u, v, 5, 147));
+		return [108 * s, 122 * s, 134 * s];
+	}),
+	SiteWallBlueOld: picture(256, 256, (u, v) => {
+		const s = 1 + 0.07 * grain(u, v, 149) - 0.16 * Math.max(0, noise(u, 0.5, 20, 151)) * (0.4 + 0.6 * noise(u, v, 3, 153) ** 2);
+		return [82 * s, 99 * s, 106 * s];
+	}),
+	SitePostOld: plain([126, 124, 116], 155, 0.12),
+	SiteConcreteOld: picture(256, 256, (u, v) => {
+		const s = 1 + 0.12 * grain(u, v, 157) + 0.08 * noise(u, v, 6, 159) - 0.14 * Math.max(0, noise(u, 0.5, 18, 161));
+		return [130 * s, 126 * s, 116 * s];
+	}),
+	// (a welded mesh panel, galvanised: a wire every 5 cm across, every 20 cm up, nothing between them; a metre of it)
+	SiteMeshPanel: picture(
+		256,
+		256,
+		(u, v): RGBA => {
+			const [a, b] = [(u * 20) % 1, (v * 5) % 1];
+			const on = Math.min(a, 1 - a) < 0.09 || Math.min(b, 1 - b) < 0.035;
+			return [150, 154, 152, on ? 255 : 0];
+		},
+		true,
+	),
+	// (a gate's tubes gone to rust; a louvred window, dark between its slats; a shed's silver sheets; a wall of dark painted blocks; a wall's grey foot)
+	SiteRust: plain([112, 78, 58], 163, 0.14),
+	// (paint on a road, cut out: a track's own pictures in its place, its paint white where they are and the road between; the editor's own a white frame)
+	SitePaintWide: picture(512, 167, (u, v): RGBA => [236, 236, 232, Math.min(u, 1 - u) * 3.07 < 0.12 || Math.min(v, 1 - v) < 0.12 ? 255 : 0], true),
+	SitePaintSquare: picture(
+		256,
+		256,
+		(u, v): RGBA => [236, 236, 232, Math.min(u, 1 - u) < 0.06 || Math.min(v, 1 - v) < 0.06 || (v < 0.28 && v > 0.12 && u > 0.2 && u < 0.8) ? 255 : 0],
+		true,
+	),
+	// (still water in a concrete box, dark, a little green)
+	SiteWater: plain([44, 56, 50], 195, 0.04),
+	SiteLouvre: picture(128, 128, (u, v) => {
+		const frame = Math.min(u, 1 - u, v, 1 - v) < 0.05;
+		const s = 0.55 + 0.45 * Math.abs(Math.sin(v * 9 * Math.PI));
+		return frame ? [70, 74, 76] : [58 * s, 62 * s, 66 * s];
+	}),
+	SiteRoofSilver: corrugated([170, 174, 176], 165, 16, 0.05),
+	SiteBlockDark: picture(256, 256, (u, v) => {
+		const row = Math.floor(v * 10);
+		const f = (v * 10) % 1;
+		const g = (u * 5 + (row % 2) / 2) % 1;
+		const s = 1 + 0.1 * grain(u, v, 167);
+		return f < 0.07 || g < 0.035 ? [54 * s, 56 * s, 58 * s] : [76 * s, 79 * s, 82 * s];
+	}),
+	SiteWallGreyFoot: plain([146, 148, 146], 169, 0.07),
+	// (the blocks of the lounge's screen before its men's door, painted its walls' grey)
+	SiteBlockGrey: picture(256, 256, (u, v) => {
+		const row = Math.floor(v * 10);
+		const f = (v * 10) % 1;
+		const g = (u * 5 + (row % 2) / 2) % 1;
+		const s = 1 + 0.06 * grain(u, v, 191);
+		return f < 0.05 || g < 0.025 ? [96 * s, 104 * s, 116 * s] : [118 * s, 126 * s, 138 * s];
+	}),
+	// (Tarumã's sheds as the photos of 20 December 2026 have them: the hall's walls of galvanised ribbed sheets; the stores' of older grey sheets run with
+	// rust; the electric house's white plaster gone grey with rain and grime)
+	SiteCladSilver: corrugated([168, 172, 174], 171, 24, 0.05),
+	SiteCladOld: picture(256, 256, (u, v) => {
+		const s = 1 + 0.16 * Math.sin(u * 24 * 2 * Math.PI) + 0.08 * grain(u, v, 173) - 0.18 * Math.max(0, noise(u, 0.5, 14, 175));
+		const rust = 0.5 * Math.max(0, noise(u, 0.5, 9, 177));
+		return [150 * s + 30 * rust, 152 * s - 5 * rust, 150 * s - 25 * rust];
+	}),
+	// (the water tower's steel, as the photos of 20 December 2026 have it: an oxide red worn dull and darker, run with dirt)
+	SiteRedOld: picture(256, 256, (u, v) => {
+		const s = 1 + 0.12 * grain(u, v, 187) - 0.12 * Math.max(0, noise(u, v, 5, 189));
+		return [138 * s, 62 * s, 46 * s];
+	}),
+	SiteWallWhiteOld: picture(256, 256, (u, v) => {
+		const rain = Math.max(0, noise(u, 0.5, 22, 181)) * (0.5 + 0.5 * noise(u, v, 3, 183) ** 2);
+		const s = 1 + 0.05 * grain(u, v, 179) - 0.14 * rain - 0.05 * Math.max(0, noise(u, v, 4, 185));
+		return [214 * s, 212 * s, 204 * s];
+	}),
 	SiteSlab: plain([186, 182, 172], 35, 0.1),
 	SiteBrick: picture(256, 256, (u, v) => {
 		const row = Math.floor(v * 16);
@@ -266,6 +346,14 @@ const PICS: Record<string, Pic> = {
 		const g = (u * 8 + (row % 2) / 2) % 1;
 		const s = 1 + 0.1 * grain(u, v, 41);
 		return f < 0.1 || g < 0.05 ? [150 * s, 138 * s, 124 * s] : [142 * s, 92 * s, 68 * s];
+	}),
+	// (the crowd booth's bricks: pale, a sandy beige, as in the photos)
+	SiteBrickPale: picture(256, 256, (u, v) => {
+		const row = Math.floor(v * 16);
+		const f = (v * 16) % 1;
+		const g = (u * 8 + (row % 2) / 2) % 1;
+		const s = 1 + 0.1 * grain(u, v, 43);
+		return f < 0.1 || g < 0.05 ? [186 * s, 178 * s, 164 * s] : [192 * s, 160 * s, 122 * s];
 	}),
 	// (the grandstand's planks: grey brown, a joint every 0.2 m of its 2 m)
 	SitePlank: picture(256, 256, (u, v) => {
@@ -282,12 +370,28 @@ const PICS: Record<string, Pic> = {
 	SiteDoor: corrugated([128, 136, 142], 65, 18, 0.06),
 	SitePost: plain([88, 100, 110], 71, 0.06),
 	SiteSteel: plain([132, 136, 138], 73, 0.08),
+	// (a drain's steel grating: galvanised flat bars on edge, the dark channel between them)
+	SiteGrate: picture(64, 64, (u, v) => {
+		const s = 1 + 0.12 * noise(u, v, 6, 97);
+		if ((u * 8) % 1 < 0.34) return [138 * s, 140 * s, 136 * s];
+		return [24 * s, 23 * s, 21 * s];
+	}),
 	// (the pit roofs' posts and beams, painted dark grey)
 	SiteSteelDark: plain([64, 68, 72], 79, 0.08),
 	SiteWood: plain([104, 88, 72], 75, 0.16),
 	SiteTiles: picture(256, 256, (u, v) => {
 		const s = (0.72 + 0.36 * Math.abs(Math.sin(u * 8 * Math.PI))) * ((v * 8) % 1 < 0.1 ? 0.7 : 1) * (1 + 0.14 * grain(u, v, 85));
 		return [158 * s, 104 * s, 72 * s];
+	}),
+	// (old clay tiles gone a mossy ochre, darker streaks down them: Tarumã's booth's, the photos of 20 December 2026)
+	SiteTilesOld: picture(256, 256, (u, v) => {
+		const moss = 0.5 + 0.5 * noise(u, v, 4, 187);
+		const s =
+			(0.74 + 0.32 * Math.abs(Math.sin(u * 8 * Math.PI))) *
+			((v * 8) % 1 < 0.12 ? 0.62 : 1) *
+			(1 + 0.12 * grain(u, v, 189)) *
+			(1 - 0.18 * Math.max(0, noise(u, 0.5, 12, 191)));
+		return [(132 - 14 * moss) * s, (114 - 6 * moss) * s, (84 - 10 * moss) * s];
 	}),
 	SiteGreen: plain([74, 140, 112], 77, 0.1),
 	SiteRed: plain([186, 60, 46], 79, 0.08),
@@ -622,23 +726,25 @@ function gableHoled(
 	return top;
 }
 
-// the race direction's tower: two storeys of blue grey plaster, a roof slab over it. Its upper room's windows in a band round three sides, each bay's top
-// light hinged at its top and opened out (as in the March onboard's first still), the lower room's two windows and its door; glass you see the rooms
-// through, plastered, a lamp in each ceiling.
-const TOWER_OPEN: Partial<Record<Side, number[]>> = { Z: [28, 0, 35, 12], X: [0, 30, 18], x: [22, 0, 0] };
+// the race direction's tower: two storeys of weathered blue grey plaster, a roof slab over it. Its upper room's windows in a band round three sides, each
+// bay's top light hinged at its top and opened out (as in the March onboard's first still), the lower room's wide window to the track and its door on the
+// west side, a steel stair up the east side to the upper room's door; glass you see the rooms through, plastered, a lamp in each ceiling.
+const TOWER_OPEN: Partial<Record<Side, number[]>> = { Z: [28, 0, 35, 12, 0], X: [0, 30, 18], x: [22, 0] };
 model("race_tower", (m) => {
 	const [x, z] = [2.4, 2.1];
 	const upper = (s: Side): Hole => {
 		const L = sideOf(s, x, z).L;
 		return [0.35, L - 0.35, 3.75, 5.3];
 	};
+	// (the track's side: the band of five lights, and below it a wide window of four panes; the west side (+x): three lights, the lower room's door; the east
+	// side: two lights, then the upper room's door, on the stair's landing)
 	const holes: Partial<Record<Side, Hole[]>> = {
-		Z: [upper("Z"), [0.6, 2.6, 1.2, 2.3]],
+		Z: [upper("Z"), [0.85, 3.55, 1.15, 2.3]],
 		X: [upper("X")],
-		x: [upper("x"), [1.65, 2.95, 1.45, 2.3]],
+		x: [[0.35, 2.9, 3.75, 5.3]],
 	};
-	holedWalls(m, "SiteWallBlue", "SitePlaster", x, z, BELOW, 5.8, holes);
-	wallsUnder(m, "SiteWallBlue", -x, x, -z, z, 5.8, underOf(-z - 0.45, z + 0.55, 5.8, 6.2), 3);
+	holedWalls(m, "SiteWallBlueOld", "SitePlaster", x, z, BELOW, 5.8, holes);
+	wallsUnder(m, "SiteWallBlueOld", -x, x, -z, z, 5.8, underOf(-z - 0.45, z + 0.55, 5.8, 6.2), 3);
 	slope(m, "SiteSlab", -x - 0.45, x + 0.45, -z - 0.45, z + 0.55, 5.8, 6.2, 0.18);
 	for (const [s, hs] of Object.entries(holes) as [Side, Hole[]][]) {
 		const sd = sideOf(s, x, z);
@@ -651,13 +757,52 @@ model("race_tower", (m) => {
 			Array.from({ length: bays - 1 }, (_, i) => u[0] + ((u[1] - u[0]) * (i + 1)) / bays),
 			[0.75, TOWER_OPEN[s] ?? []],
 		);
-		for (const h of low) windowIn(m, sd, h, [h[0] + (h[1] - h[0]) / 2]);
+		for (const h of low)
+			windowIn(
+				m,
+				sd,
+				h,
+				[1, 2, 3].map((i) => h[0] + ((h[1] - h[0]) * i) / 4),
+			);
 	}
 	pane(m, "X", -0.9, 0, 0.9, 2.1, x, "SiteDoor", 2);
 	room(m, x, z, 0.02, 2.95);
 	room(m, x, z, 3.1, 5.75);
-	// (a band between the storeys)
-	box(m, "SiteWallDark", [-x - 0.04, 2.95, -z - 0.04], [x + 0.04, 3.1, z + 0.04], 2);
+	// (the steel stair up its east side (-x) to a landing at the upper room's door: fourteen steps from the south, a rail on its outer side and round the
+	// landing, the landing on two posts)
+	const [sx0, sx1, land, top, steps, run, rail] = [-x - 1, -x, 0.9, 3.05, 14, 0.3, 0.95];
+	const rise = top / (steps + 1);
+	const foot = land - steps * run;
+	pane(m, "x", 1.4, 3.1, 0.8, 2, -x, "SiteDoor", 2);
+	box(m, "SiteSteelDark", [sx0, top - 0.06, land], [sx1, top, z], 1);
+	for (let i = 0; i < steps; i++) {
+		const y = top - (i + 1) * rise;
+		box(m, "SiteSteelDark", [sx0 + 0.04, y - 0.03, land - (i + 1) * run], [sx1 - 0.04, y, land - i * run], 1);
+	}
+	for (const sx of [sx0, sx1 - 0.04]) {
+		const q: V3[] = [
+			[sx, -0.02, foot],
+			[sx, top - 0.22, land],
+			[sx, top, land],
+			[sx, rise + 0.04, foot],
+		];
+		face(part(m, "SiteSteelDark"), q, WHOLE);
+		face(part(m, "SiteSteelDark"), q.toReversed(), WHOLE);
+	}
+	const posts: V3[] = [
+		[sx0, rise, foot],
+		[sx0, (top + rise) / 2, (foot + land) / 2],
+		[sx0, top, land],
+		[sx0, top, z],
+		[sx1 - 0.02, top, z],
+	];
+	for (const [px, py, pz] of posts) round(m, "SiteSteelDark", [px, py, pz], [px, py + rail, pz], 0.02, 0.02, 6, false);
+	for (const dy of [rail, rail / 2]) {
+		round(m, "SiteSteelDark", [sx0, rise + dy, foot], [sx0, top + dy, land], 0.018, 0.018, 6, false);
+		round(m, "SiteSteelDark", [sx0, top + dy, land], [sx0, top + dy, z], 0.018, 0.018, 6, false);
+		round(m, "SiteSteelDark", [sx0, top + dy, z], [sx1 - 0.02, top + dy, z], 0.018, 0.018, 6, false);
+	}
+	for (const pz of [land + 0.05, z - 0.05]) round(m, "SiteSteelDark", [sx0 + 0.04, BELOW, pz], [sx0 + 0.04, top - 0.06, pz], 0.04, 0.04, 6, false);
 });
 
 // the grandstand: seven concrete steps with planked risers: a panel 6 m long (longer than it is deep, so it is turned along its
@@ -668,7 +813,7 @@ const RISE = 0.37;
 model("grandstand_steps", (m) => {
 	const L = 6;
 	const D = ROWS * TREAD;
-	const concrete = part(m, "SiteConcrete");
+	const concrete = part(m, "SiteConcreteOld");
 	const plank = part(m, "SitePlank");
 	for (let i = 0; i < ROWS; i++) {
 		const front = D / 2 - i * TREAD;
@@ -676,7 +821,9 @@ model("grandstand_steps", (m) => {
 		const top = (i + 1) * RISE;
 		rect(plank, [-L / 2, y, front], [L, 0, 0], [0, top - y, 0], 2);
 		rect(concrete, [-L / 2, top, front], [L, 0, 0], [0, 0, -TREAD], 2);
-		box(m, "SiteConcrete", [-L / 2, top - 0.06, front - 0.02], [L / 2, top + 0.02, front + 0.06], 2, "xX");
+		// (its nose 1.5 cm proud of the riser: at 6 cm its shadow, a line a few centimetres wide down the riser under a high sun, the size of a shadow
+		// map's pixel, shimmered in AC as the camera moved)
+		box(m, "SiteConcreteOld", [-L / 2, top - 0.06, front - 0.02], [L / 2, top + 0.02, front + 0.015], 2, "xX");
 		// (its ends: each step's side)
 		rect(concrete, [L / 2, BELOW, front], [0, 0, -TREAD], [0, top - BELOW, 0], 2);
 		rect(concrete, [-L / 2, BELOW, front - TREAD], [0, 0, TREAD], [0, top - BELOW, 0], 2);
@@ -688,7 +835,7 @@ model("grandstand_steps", (m) => {
 function standEnd(m: Model, to: 1 | -1) {
 	const L = 8;
 	const D = ROWS * TREAD;
-	const concrete = part(m, "SiteConcrete");
+	const concrete = part(m, "SiteConcreteOld");
 	const plank = part(m, "SitePlank");
 	const reach = (i: number) => L / 2 - (i * L) / ROWS;
 	for (let i = 0; i < ROWS; i++) {
@@ -698,7 +845,7 @@ function standEnd(m: Model, to: 1 | -1) {
 		const [x0, x1] = to < 0 ? [-reach(i), L / 2] : [-L / 2, reach(i)];
 		rect(plank, [x0, y, front], [x1 - x0, 0, 0], [0, top - y, 0], 2);
 		rect(concrete, [x0, top, front], [x1 - x0, 0, 0], [0, 0, -TREAD], 2);
-		box(m, "SiteConcrete", [x0, top - 0.06, front - 0.02], [x1, top + 0.02, front + 0.06], 2, to < 0 ? "X" : "x");
+		box(m, "SiteConcreteOld", [x0, top - 0.06, front - 0.02], [x1, top + 0.02, front + 0.015], 2, to < 0 ? "X" : "x");
 		// (its end, and its back where the row over it has ended)
 		if (to < 0) rect(concrete, [x0, BELOW, front - TREAD], [0, 0, TREAD], [0, top - BELOW, 0], 2);
 		else rect(concrete, [x1, BELOW, front], [0, 0, -TREAD], [0, top - BELOW, 0], 2);
@@ -752,14 +899,14 @@ type CanopyLamps = "tubes" | { round: (x: number) => number };
 
 /** A long roof of sheets on two rows of posts, low to its front: L by D. Its sheets light trapezoidal fibre cement, a deep beam under their front and back edges;
  * its lamps, if it has them, in the middle of its bays. */
-function canopy(m: Model, L: number, D: number, low: number, high: number, lamps?: CanopyLamps) {
+function canopy(m: Model, L: number, D: number, low: number, high: number, lamps?: CanopyLamps, frame = "SiteSteelDark") {
 	const bays = Math.round(L / 3.8);
 	const under = (z: number) => high + ((low - high) * (z + D / 2)) / D;
 	ribbed(m, "SiteRoofSheet", -L / 2, L / 2, -D / 2, D / 2, under);
-	for (const z of [-D / 2 + 0.05, D / 2 - 0.05]) box(m, "SiteSteelDark", [-L / 2, under(z) - 0.42, z - 0.05], [L / 2, under(z) - 0.005, z + 0.05], 1);
+	for (const z of [-D / 2 + 0.05, D / 2 - 0.05]) box(m, frame, [-L / 2, under(z) - 0.42, z - 0.05], [L / 2, under(z) - 0.005, z + 0.05], 1);
 	for (let i = 0; i <= bays; i++) {
 		const x = -L / 2 + 0.25 + ((L - 0.5) * i) / bays;
-		for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "SiteSteelDark", [x - 0.12, BELOW, z - 0.12], [x + 0.12, under(z) + INTO, z + 0.12], 1, "yY");
+		for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, frame, [x - 0.12, BELOW, z - 0.12], [x + 0.12, under(z) + INTO, z + 0.12], 1, "yY");
 		// (a beam under the sheets, from back to front, dropping with them)
 		const [b, f] = [-D / 2 + 0.3, D / 2 - 0.3];
 		for (const s of [1, -1]) {
@@ -770,10 +917,10 @@ function canopy(m: Model, L: number, D: number, low: number, high: number, lamps
 				[X, under(b), b],
 				[X, under(f), f],
 			];
-			face(part(m, "SiteSteelDark"), s > 0 ? q : q.toReversed(), WHOLE);
+			face(part(m, frame), s > 0 ? q : q.toReversed(), WHOLE);
 		}
 	}
-	for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, "SiteSteelDark", [-L / 2 + 0.1, under(z) - 0.3, z - 0.06], [L / 2 - 0.1, under(z) - 0.05, z + 0.06], 1);
+	for (const z of [-D / 2 + 0.9, D / 2 - 0.9]) box(m, frame, [-L / 2 + 0.1, under(z) - 0.3, z - 0.06], [L / 2 - 0.1, under(z) - 0.05, z + 0.06], 1);
 	if (!lamps) return;
 	for (let i = 0; i < bays; i++) {
 		const x = -L / 2 + 0.25 + ((L - 0.5) * (i + 0.5)) / bays;
@@ -798,22 +945,52 @@ function canopy(m: Model, L: number, D: number, low: number, high: number, lamps
 }
 
 // the pit's roof along the pit lane: open all round, a batten of two tubes in each bay (the onboards of 15 March and 17 May 2026)
-model("pit_canopy", (m) => canopy(m, 45.6, 7.3, 2.9, 3.6, "tubes"));
+// (its posts and beams grey concrete as the pit wall, a low wall along its front under a cap of an old plank: the photos of 20 December 2026)
+model("pit_canopy", (m) => {
+	const [L, D] = [45.6, 7.3];
+	canopy(m, L, D, 2.9, 3.6, "tubes", "SiteWallPale");
+	const z = D / 2 - 0.9;
+	box(m, "SiteWallPale", [-L / 2 + 0.25, BELOW, z - 0.08], [L / 2 - 0.25, 0.72, z + 0.08], 2, "y");
+	box(m, "SitePlank", [-L / 2 + 0.2, 0.72, z - 0.15], [L / 2 - 0.2, 0.77, z + 0.15], 2);
+	// (the same wall round both its ends, from the front posts as far in as the competitors' road leaves, that cuts across both its back corners)
+	for (const x of [-L / 2 + 0.25, L / 2 - 0.25]) {
+		box(m, "SiteWallPale", [x - 0.08, BELOW, 0.9], [x + 0.08, 0.72, z - 0.08], 2, "y");
+		box(m, "SitePlank", [x - 0.15, 0.72, 0.9], [x + 0.15, 0.77, z - 0.15], 2);
+	}
+});
 
 // the pit's other roof: a low wall along its back, metal doors shut at one end of it; a round lamp in each bay, in the middle of the roof (seen from the lane
 // under its front beam), before the doors over the boxes
-model("pit_boxes", (m) => {
+/** The boxes' roof: so many boxes with doors at its west end (+x), the rest of its bays open; an extinguisher on each pier between doors, if said. */
+function pitBoxes(m: Model, boxes: number, extinguishers = false) {
 	const [L, D] = [46.3, 7.1];
-	canopy(m, L, D, 2.9, 3.6, { round: (x) => (x > L / 2 - 11.6 ? 2.1 : 0) });
-	box(m, "SiteWallDark", [-L / 2 + 0.2, BELOW, -D / 2 + 0.4], [L / 2 - 0.2, 1.1, -D / 2 + 0.6], 2, "y");
-	wallsUnder(m, "SiteWallDark", L / 2 - 11.6, L / 2 - 0.2, -D / 2 + 0.6, 1.6, BELOW, underOf(-D / 2, D / 2, 3.6, 2.9));
-	for (let i = 0; i < 3; i++) pane(m, "Z", L / 2 - 2.1 - i * 3.8, 0, 3.4, 2.5, 1.6, "SiteDoor", 2);
-});
+	const shut = L / 2 - (boxes * 3.8 + 0.2);
+	// (Tarumã's, the one with the extinguishers: its posts and beams grey concrete as its pit wall, the photos of 20 December 2026)
+	canopy(m, L, D, 2.9, 3.6, { round: (x) => (x > shut ? 2.1 : 0) }, extinguishers ? "SiteWallPale" : "SiteSteelDark");
+	// (as Tarumã's are: the back wall 0.9 m high, people sit on it; it and the boxes' walls a neutral charcoal)
+	const wall = extinguishers ? "SiteWallCharcoal" : "SiteWallDark";
+	box(m, wall, [-L / 2 + 0.2, BELOW, -D / 2 + 0.4], [L / 2 - 0.2, extinguishers ? 0.9 : 1.1, -D / 2 + 0.6], 2, "y");
+	wallsUnder(m, wall, shut, L / 2 - 0.2, -D / 2 + 0.6, 1.6, BELOW, underOf(-D / 2, D / 2, 3.6, 2.9));
+	for (let i = 0; i < boxes; i++) pane(m, "Z", L / 2 - 2.1 - i * 3.8, 0, 3.4, 2.5, 1.6, "SiteDoor", 2);
+	if (extinguishers) {
+		// (its open end walled as its back, from the back wall to the front posts, a concrete cap over both: the photos of 20 December 2026)
+		const [x0, back, front] = [-L / 2 + 0.25, -D / 2 + 0.4, D / 2 - 0.9];
+		box(m, wall, [x0 - 0.1, BELOW, back], [x0 + 0.1, 0.9, front], 2, "y");
+		box(m, "SiteSlab", [x0 - 0.15, 0.9, back - 0.05], [x0 + 0.15, 0.95, front + 0.12], 2);
+		box(m, "SiteSlab", [x0 + 0.15, 0.9, back - 0.05], [shut, 0.95, back + 0.25], 2);
+	}
+	if (extinguishers) for (let i = 0; i < boxes; i++) round(m, "SiteRed", [L / 2 - 4 - i * 3.8, 1.05, 1.69], [L / 2 - 4 - i * 3.8, 1.5, 1.69], 0.065, 0.065, 8);
+}
+model("pit_boxes", (m) => pitBoxes(m, 3));
+
+// the same as the onboards of 15 March and 17 May 2026 have Tarumã's: its four bays at the pit's way out (-x) open, a door a bay on from there to its
+// west end, a red extinguisher on the pier at each door's east side
+model("pit_boxes_eight", (m) => pitBoxes(m, 8, true));
 
 // the lounge: a long gabled house of grey plaster under an old grey roof, its rooms seen through their windows: at its east end the bar in front (to the
 // track, under the roof's north slope: its counter out through a hatch, a roller shutter rolled up over it, stools before it) and the office behind it, then
 // the men's and the women's locker rooms (their windows high), a store at its west end; the veranda out of the middle of its front, open, its light roof on
-// posts out to the fence, where people watch at its tables; a lean-to on the house's back at its west end (as the satellite and the onboards have them)
+// slim poles out to the fence, where people watch at its tables; a lean-to on the house's back at its west end (as the satellite and the onboards have them)
 model("lounge", (m) => {
 	const [x, z, eave] = [17.5, 4.85, 2.85];
 	const WALLS = "SiteWallGrey";
@@ -834,7 +1011,6 @@ model("lounge", (m) => {
 		{
 			Z: [win("Z", -15.4), hatch, high("Z", -1.6), high("Z", 6.6), win("Z", 15)],
 			z: [win("z", -14), win("z", -9.5), high("z", -4), high("z", 0), high("z", 4), high("z", 8), win("z", 14)],
-			X: [win("X", 1.8)],
 			x: [win("x", 3.4)],
 		},
 		"SiteRoofGrey",
@@ -842,9 +1018,10 @@ model("lounge", (m) => {
 	);
 	const ceiling = top - INTO - 0.05;
 	room(m, x, z, 0.02, ceiling, [-14, -7, 0, 7, 14]);
-	// (its doors: the bar's, the locker rooms', the store's to the yard, at its west end; the office's at its east end)
+	// (its doors: the bar's, the locker rooms', the store's; the store's double louvred door in its west end, behind the water tower; the office's at its east
+	// end)
 	for (const X of [-12.6, -4.4, 4, 12.6]) pane(m, "Z", X, 0, 0.9, 2.1, z, "SiteDoor", 2);
-	pane(m, "X", -2.4, 0, 0.9, 2.1, x, "SiteDoor", 2);
+	for (const Z of [1.82, 2.58]) pane(m, "X", Z, 0, 0.72, 2.1, x, "SiteLouvre", 1);
 	pane(m, "x", -2.4, 0, 0.9, 2.1, -x, "SiteDoor", 2);
 	// (inside: the walls between its rooms, the bar's to the office along the house, a door through it; the locker rooms' lockers along their back walls, a
 	// bench before them; the office's desk and cabinet)
@@ -890,16 +1067,19 @@ model("lounge", (m) => {
 		round(m, "SiteSeat", [X, 0.72, z + 0.75], [X, 0.77, z + 0.75], 0.18, 0.18, 10);
 	}
 
-	// (the veranda: its floor, its posts up into its low roof, which leans on the house's wall under its eaves; along the middle of the house, its eave out to
-	// the fence before it: the fence runs straight across the yard where the house is turned, so the veranda is deeper to the west, its eave at z = edge(x))
+	// (the veranda as the photos of 20 December 2026 have it: a thin roof of light sheets on a dark steel frame, leaning on the house's wall under its eaves, on
+	// slim galvanised poles in two rows; a grey concrete floor, a board along its edge by the fence; a walkway along the house, a step up, its edge painted red,
+	// a ramp up it; a screen of grey blocks before the men's door, the locker rooms' signs over their doors. Its eave out to the fence before it: the fence runs
+	// straight across the yard where the house is turned, so the veranda is deeper to the west, its eave at z = edge(x))
 	const [a, b] = [-6.3, 9.4];
 	const bx0 = b + 0.4;
 	const edge = (X: number) => 9.38 + 0.0996 * (X + 6.25);
 	const under = underOf(z, edge(b + 0.4), 2.76, 2.42);
+	const [floor, walk, wz] = [0.14, 0.28, z + 1.3];
+	const [x0, x1] = [a - 0.4, b + 0.4];
 	{
 		const p = part(m, "SiteRoofLight");
-		const t = 0.08;
-		const [x0, x1] = [a - 0.4, b + 0.4];
+		const t = 0.03;
 		const at = (X: number, front: boolean, over: number): V3 => {
 			const Z = front ? edge(X) : z;
 			return [X, under(Z) + over, Z];
@@ -918,17 +1098,40 @@ model("lounge", (m) => {
 		quad4([x1, true, 0], [x1, false, 0], [x1, false, t], [x1, true, t]);
 		quad4([x0, false, 0], [x0, true, 0], [x0, true, t], [x0, false, t]);
 	}
+	// (its poles, between the tables; a light truss under the sheets over each pair, from the wall out to the eave, rails along the rows)
+	const poles = [-6.2, -2.6, 1, 4.6, 8.2, 9.7];
+	const rows = (X: number) => [wz + 1.15, edge(X) - 0.3];
+	for (const X of poles) {
+		for (const Z of rows(X)) round(m, "SiteSteel", [X, floor, Z], [X, under(Z) - 0.02, Z], 0.035, 0.035, 8, false);
+		const f = edge(X) - 0.1;
+		const top = (Z: number): V3 => [X, under(Z) - 0.02, Z];
+		const low = (Z: number): V3 => [X, under(Z) - 0.3, Z];
+		round(m, "SiteSteelDark", top(z), top(f), 0.025, 0.025, 6, false);
+		round(m, "SiteSteelDark", low(z + 0.3), low(f - 0.3), 0.02, 0.02, 6, false);
+		const k = Math.max(2, Math.round((f - z) / 0.9));
+		for (let i = 0; i < k; i++) {
+			const [za, zb] = [z + 0.3 + ((f - z - 0.6) * i) / k, z + 0.3 + ((f - z - 0.6) * (i + 1)) / k];
+			round(m, "SiteSteelDark", i % 2 ? top(za) : low(za), i % 2 ? low(zb) : top(zb), 0.015, 0.015, 5, false);
+		}
+	}
+	for (const r of [0, 1]) {
+		const ends = [x0, x1].map((X): V3 => {
+			const Z = rows(X)[r] as number;
+			return [X, under(Z) - 0.05, Z];
+		});
+		round(m, "SiteSteelDark", ends[0] as V3, ends[1] as V3, 0.025, 0.025, 6, false);
+	}
 	{
-		const p = part(m, "SiteConcrete");
+		const p = part(m, "SiteSlab");
 		const plan: V2[] = [
-			[a, z],
-			[bx0, z],
+			[a, wz],
+			[bx0, wz],
 			[bx0, edge(bx0) - 0.05],
 			[a, edge(a) - 0.05],
 		];
 		faceOut(
 			p,
-			plan.map(([X, Z]): V3 => [X, 0.15, Z]),
+			plan.map(([X, Z]): V3 => [X, floor, Z]),
 			plan.map(([X, Z]): V2 => [X / 2, Z / 2]),
 			[0, 1, 0],
 		);
@@ -940,32 +1143,183 @@ model("lounge", (m) => {
 				[
 					[X, BELOW, Z],
 					[X1, BELOW, Z1],
-					[X1, 0.15, Z1],
-					[X, 0.15, Z],
+					[X1, floor, Z1],
+					[X, floor, Z],
 				],
 				[
 					[0, BELOW / 2],
 					[s, BELOW / 2],
-					[s, 0.075],
-					[0, 0.075],
+					[s, floor / 2],
+					[0, floor / 2],
 				],
 				[(Z1 - Z) * 1, 0, -(X1 - X)],
 			);
 		});
+		// (the board along its edge by the fence)
+		const board = part(m, "SitePlank");
+		const e = (X: number, y: number, out: number): V3 => [X, y, edge(X) - 0.05 + out];
+		const run = (bx0 - a) / 2;
+		face(
+			board,
+			[e(a, 0, 0.04), e(bx0, 0, 0.04), e(bx0, floor + 0.08, 0.04), e(a, floor + 0.08, 0.04)],
+			[
+				[0, 0],
+				[run, 0],
+				[run, 0.1],
+				[0, 0.1],
+			],
+		);
+		face(
+			board,
+			[e(a, floor + 0.08, 0.04), e(bx0, floor + 0.08, 0.04), e(bx0, floor + 0.08, -0.04), e(a, floor + 0.08, -0.04)],
+			[
+				[0, 0],
+				[run, 0],
+				[run, 0.1],
+				[0, 0.1],
+			],
+		);
+		face(
+			board,
+			[e(bx0, 0, -0.04), e(a, 0, -0.04), e(a, floor + 0.08, -0.04), e(bx0, floor + 0.08, -0.04)],
+			[
+				[0, 0],
+				[run, 0],
+				[run, 0.1],
+				[0, 0.1],
+			],
+		);
 	}
-	for (let i = 0; i <= 6; i++) {
-		const X = a + 0.1 + ((b - a - 0.2) * i) / 6;
-		const f = edge(X) - 0.25;
-		box(m, "SitePost", [X - 0.07, 0.1, f - 0.14], [X + 0.07, under(f - 0.14) + INTO, f], 1, "yY");
+	// (the walkway along the house as far as the veranda's west end, its edge's face painted red; a ramp up it there; on from there to the house's west end a
+	// plain path, as the photos of 20 December 2026 have them)
+	box(m, "SiteSlab", [-x, BELOW, z], [bx0, walk, wz - 0.06], 2, "y");
+	box(m, "SiteRed", [-x, BELOW, wz - 0.06], [bx0, walk, wz], 1, "y");
+	box(m, "SiteSlab", [bx0, BELOW, z], [x, 0.05, z + 1.2], 2, "y");
+	// (a floor of concrete on the ground, y high, its plan's sides down into the ground; the side after the plan's point brick, if any: a course of bricks on
+	// their sides along it in its top)
+	const paved = (plan: V2[], y: number, brick = -1) => {
+		const p = part(m, "SiteSlab");
+		faceOut(
+			p,
+			plan.map(([X, Z]): V3 => [X, y, Z]),
+			plan.map(([X, Z]): V2 => [X / 2, Z / 2]),
+			[0, 1, 0],
+		);
+		plan.forEach(([X, Z], i) => {
+			const [X1, Z1] = plan[(i + 1) % plan.length] as V2;
+			const s = Math.hypot(X1 - X, Z1 - Z) / 2;
+			faceOut(
+				i === brick ? part(m, "SiteBrick") : p,
+				[
+					[X, BELOW, Z],
+					[X1, BELOW, Z1],
+					[X1, y, Z1],
+					[X, y, Z],
+				],
+				[
+					[0, BELOW / 2],
+					[s, BELOW / 2],
+					[s, y / 2],
+					[0, y / 2],
+				],
+				[Z1 - Z, 0, -(X1 - X)],
+			);
+		});
+		if (brick < 0) return;
+		const [a0, a1] = [plan[brick], plan[(brick + 1) % plan.length]] as [V2, V2];
+		const L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
+		const [nx, nz] = [(a1[1] - a0[1]) / L, -(a1[0] - a0[0]) / L];
+		const inset = (q: V2, d: number): V3 => [q[0] - nx * d, y + 0.002, q[1] - nz * d];
+		faceOut(
+			part(m, "SiteBrick"),
+			[inset(a0, 0), inset(a1, 0), inset(a1, 0.11), inset(a0, 0.11)],
+			[
+				[0, 0],
+				[L / 2, 0],
+				[L / 2, 0.06],
+				[0, 0.06],
+			],
+			[0, 1, 0],
+		);
+	};
+	// (the yard's floor on west of the veranda, open: out to the fence and past the podium by the gate, its west edge slanting back to the walkway in a
+	// course of bricks; past it a triangle of grass up to the bar's west fence, which slants across from beside the podium to the way in: a gap in it by the
+	// house's corner, a path through it from the walkway's end; a chequer plate where the floor, the grass and the path meet)
+	paved(
+		[
+			[bx0, z + 1.2],
+			[15.8, z + 1.2],
+			[14.9, edge(14.9) - 0.15],
+			[bx0, edge(bx0) - 0.05],
+		],
+		0.1,
+		1,
+	);
+	paved(
+		[
+			[16.3, z + 1.2],
+			[x, z + 0.5],
+			[19.55, z + 0.57],
+			[18.45, z + 2.15],
+		],
+		0.05,
+	);
+	box(m, "SiteSteel", [15.75, 0, z + 1.25], [16.35, 0.12, z + 1.95], 1, "y");
+	{
+		const p = part(m, "SiteSlab");
+		const [r0, r1, out] = [8.4, 9.6, wz + 0.8];
+		face(
+			p,
+			[
+				[r0, floor, out],
+				[r1, floor, out],
+				[r1, walk, wz],
+				[r0, walk, wz],
+			],
+			[
+				[0, 0],
+				[0.7, 0],
+				[0.7, 0.4],
+				[0, 0.4],
+			],
+		);
+		face(
+			p,
+			[
+				[r0, floor, wz],
+				[r0, floor, out],
+				[r0, walk, wz],
+			],
+			[
+				[0, 0],
+				[0.4, 0],
+				[0, 0.1],
+			],
+		);
+		face(
+			p,
+			[
+				[r1, floor, out],
+				[r1, floor, wz],
+				[r1, walk, wz],
+			],
+			[
+				[0.4, 0],
+				[0, 0],
+				[0, 0.1],
+			],
+		);
 	}
+	box(m, "SiteBlockGrey", [3.3, walk, z + 0.85], [4.7, 2.0, z + 1.0], 1, "y");
+	for (const X of [-4.4, 4]) box(m, "SiteTint", [X - 0.28, 2.25, z], [X + 0.28, 2.6, z + 0.03], 1, "z");
 	for (let i = 0; i < 4; i++) {
 		// (a table and its benches)
 		const X = a + 1.9 + i * 3.6;
-		box(m, "SiteWood", [X - 0.8, 0.82, 6.2], [X + 0.8, 0.88, 7], 1);
-		box(m, "SiteWood", [X - 0.06, 0.15, 6.5], [X + 0.06, 0.82, 6.7], 1, "yY");
-		for (const Z of [5.6, 7.35]) {
+		box(m, "SiteWood", [X - 0.8, 0.82, 7.2], [X + 0.8, 0.88, 8], 1);
+		box(m, "SiteWood", [X - 0.06, floor, 7.5], [X + 0.06, 0.82, 7.7], 1, "yY");
+		for (const Z of [6.6, 8.35]) {
 			box(m, "SiteWood", [X - 0.8, 0.5, Z], [X + 0.8, 0.56, Z + 0.3], 1);
-			for (const s of [-0.55, 0.55]) box(m, "SiteWood", [X + s - 0.04, 0.15, Z + 0.1], [X + s + 0.04, 0.5, Z + 0.2], 1, "yY");
+			for (const s of [-0.55, 0.55]) box(m, "SiteWood", [X + s - 0.04, floor, Z + 0.1], [X + s + 0.04, 0.5, Z + 0.2], 1, "yY");
 		}
 	}
 
@@ -974,20 +1328,48 @@ model("lounge", (m) => {
 	wallsUnder(m, WALLS, 13.5, x, -z - 1.95, -z, BELOW, lu, 2, "Z");
 	slope(m, "SiteRoofLight", 13.35, x + 0.15, -z - 2.2, -z, lu(-z - 2.2), lu(-z));
 	pane(m, "z", 15.5, 0, 0.9, 2.0, -z - 1.95, "SiteDoor", 2);
+	// (and a room out past the house's west end on its back half, under a roof of grey sheets falling to the back, three windows in its west wall: the photos
+	// of 20 December 2026, the satellite)
+	const [wx, w0, w1] = [x + 2.5, -z - 1.95, -0.6];
+	const wu = underOf(w0, w1, 2.3, 2.7);
+	wallsUnder(m, WALLS, x, wx, w0, w1, BELOW, wu, 2, "x");
+	slope(m, "SiteRoofGrey", x - 0.1, wx + 0.2, w0 - 0.2, w1 + 0.2, wu(w0 - 0.2), wu(w1 + 0.2));
+	for (const Z of [-1.6, -2.7, -3.8]) pane(m, "X", Z, 1.1, 0.7, 1.1, wx);
 });
 
-// a white gabled shed over a brick foot, windows along it
+// a gabled shed of galvanised ribbed sheets over a grey foot, two dark louvred windows in each long side, a low roof of silver sheets (Tarumã's shed west of
+// its pit, as the 360 video and the photos of 20 December 2026 have it)
 model("shed_gable", (m) => {
 	const [x, z, eave] = [8.65, 4.85, 3.35];
-	// (its brick foot a centimetre out over its white walls, which go down with it, so the room inside is walled all the way down)
-	box(m, "SiteBrick", [-x - 0.01, BELOW, -z - 0.01], [x + 0.01, 1, z + 0.01], 1, "yY");
-	const win = (way: Side, mid: number) => holeAt(way, x, z, mid, 1.5, 1.6, 1.1);
-	const top = gableHoled(m, "SiteWallWhite", x, z, BELOW, eave, 4.5, 0.35, {
-		Z: [-6, -2, 2, 6].map((a) => win("Z", a)),
-		z: [-6, -2, 2, 6].map((a) => win("z", a)),
-	});
-	room(m, x, z, 0.02, top - INTO - 0.05, [-5, 0, 5]);
+	// (its grey foot a centimetre out over its sheets)
+	box(m, "SiteWallGreyFoot", [-x - 0.01, BELOW, -z - 0.01], [x + 0.01, 1.15, z + 0.01], 2, "yY");
+	gableHoled(m, "SiteCladSilver", x, z, BELOW, eave, 4.1, 0.35, {}, "SiteRoofSilver");
+	for (const a of [-4, 4]) {
+		pane(m, "Z", a, 1.7, 1.9, 1, z, "SiteLouvre");
+		pane(m, "z", a, 1.7, 1.9, 1, -z, "SiteLouvre");
+	}
 	pane(m, "X", 0, 0, 3.2, 2.8, x, "SiteDoor", 2);
+});
+
+// a closed block of dark painted concrete blocks under a flat slab, small openings high in its walls: 7.2 by 5.6 m, 2.8 m high (the one by Tarumã's pit gate)
+model("shed_block_dark", (m) => {
+	const [x, z, h] = [3.6, 2.8, 2.7];
+	box(m, "SiteBlockDark", [-x, BELOW, -z], [x, h, z], 2, "yY");
+	box(m, "SiteWallCharcoal", [-x - 0.15, h, -z - 0.15], [x + 0.15, h + 0.12, z + 0.15], 2);
+	for (const a of [-2, 2]) pane(m, "Z", a, 2, 0.6, 0.35, z, "SiteTint", 1);
+	pane(m, "X", 0, 2, 0.6, 0.35, x, "SiteTint", 1);
+	pane(m, "x", 0.6, 0, 0.9, 2.05, -x, "SiteDoor", 2);
+});
+
+// a closed row of stores under a low roof of toothed fibre cement sheets: 19 by 8 m, walls of old grey sheets run with rust, five wide doors of grey sheet
+// and a narrow one along its front (Tarumã's row west of its pit, as the 360 video and the photos of 20 December 2026 have it)
+model("shed_doors_row", (m) => {
+	const [x, z] = [9.5, 4];
+	const under = underOf(-z - 0.2, z + 0.5, 2.7, 3.3);
+	slope(m, "SiteRoofGrey", -x - 0.2, x + 0.2, -z - 0.2, z + 0.5, 2.7, 3.3);
+	wallsUnder(m, "SiteCladOld", -x, x, -z, z, BELOW, under);
+	for (let i = 0; i < 5; i++) pane(m, "Z", -x + 1.9 + i * 3.1, 0, 2.6, 2.5, z, "SiteDoor", 2);
+	pane(m, "Z", x - 1.3, 0, 0.9, 2.1, z, "SiteDoor", 2);
 });
 
 // an old shed open to its front: a low roof of sheets, its back and ends walled
@@ -1004,12 +1386,12 @@ model("shed_open", (m) => {
 	rect(part(m, "SiteGround"), [-x, 0.04, z], [2 * x, 0, 0], [0, 0, -2 * z], 2);
 });
 
-// the white kiosk by the fence
+// the white kiosk by the fence, its plaster gone grey with rain and grime (the photos of 20 December 2026)
 model("kiosk", (m) => {
 	const [x, z] = [1.2, 1];
 	// (its window glass you see into it through, a lamp in its ceiling)
 	const win = holeAt("Z", x, z, 0.65, 1.3, 0.6, 0.7);
-	holedWalls(m, "SiteWallWhite", "SitePlaster", x, z, BELOW, 2.5, { Z: [win] });
+	holedWalls(m, "SiteWallWhiteOld", "SitePlaster", x, z, BELOW, 2.5, { Z: [win] });
 	windowIn(m, sideOf("Z", x, z), win, []);
 	room(m, x, z, 0.02, 2.48);
 	box(m, "SiteSlab", [-x - 0.15, 2.5, -z - 0.15], [x + 0.15, 2.62, z + 0.15], 2);
@@ -1044,7 +1426,111 @@ model("gazebo", (m) => {
 	box(m, "SiteSlab", [-w - 0.2, BELOW, -w - 0.2], [w + 0.2, 0.08, w + 0.2], 2, "y");
 });
 
-// the water tower: a pale green tank on a lattice of steel, its legs banded red and white, each bay crossed on its four sides
+// Tarumã's booth among the pines behind its grandstand (the photos of 20 December 2026): six sided, 2 m a side, bare brick walls 2.35 m high, a wooden post
+// at each corner, a roof of six slopes of old clay tiles out over them, ridge tiles down its hips. Its front (+z) and the side after it (to +x) open over a half
+// wall, a wooden sill on it, and so the side opposite that; the other three walls whole. A lamp hung inside, lit at night (the light series Building lamps; its
+// material SiteLamp)
+model("booth_brick", (m) => {
+	const [R, t, eave, top, over, sill, lintel] = [2, 0.12, 2.35, 3.75, 0.55, 1.0, 2.1];
+	const OPEN = [0, 1, 4];
+	/** corner j of a hexagon r out (its sides' middles to +z first): the j-th at 60j - 30 degrees from +z toward +x */
+	const corner = (j: number, r: number): V2 => [r * Math.sin(((60 * j - 30) * Math.PI) / 180), r * Math.cos(((60 * j - 30) * Math.PI) / 180)];
+	/** a straight piece of wall from a to b (seen from outside, left to right), its outer face on that line, t thick inward, from y0 to y1 */
+	const piece = (mat: string, a: V2, b: V2, y0: number, y1: number, th = t) => {
+		const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		const [nx, nz] = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+		const at = (q: V2, d: number, y: number): V3 => [q[0] - nx * d, y, q[1] - nz * d];
+		const p = part(m, mat);
+		const uv = (w: number): V2[] => [
+			[0, y0 / 2],
+			[w / 2, y0 / 2],
+			[w / 2, y1 / 2],
+			[0, y1 / 2],
+		];
+		faceOut(p, [at(a, 0, y0), at(b, 0, y0), at(b, 0, y1), at(a, 0, y1)], uv(L), [nx, 0, nz]);
+		faceOut(p, [at(b, th, y0), at(a, th, y0), at(a, th, y1), at(b, th, y1)], uv(L), [-nx, 0, -nz]);
+		faceOut(
+			p,
+			[at(a, 0, y1), at(b, 0, y1), at(b, th, y1), at(a, th, y1)],
+			uv(L).map(([u, v]) => [u, v * 0.1]),
+			[0, 1, 0],
+		);
+		faceOut(p, [at(a, th, y0), at(a, 0, y0), at(a, 0, y1), at(a, th, y1)], uv(th), [-(b[0] - a[0]) / L, 0, -(b[1] - a[1]) / L]);
+		faceOut(p, [at(b, 0, y0), at(b, th, y0), at(b, th, y1), at(b, 0, y1)], uv(th), [(b[0] - a[0]) / L, 0, (b[1] - a[1]) / L]);
+	};
+	for (let k = 0; k < 6; k++) {
+		// (face k between corners k and k + 1, seen from outside from k + 1 to k: its normal at 60k degrees from +z toward +x)
+		const [a, b] = [corner(k + 1, R), corner(k, R)];
+		if (OPEN.includes(k)) {
+			piece("SiteBrickPale", a, b, BELOW, sill);
+			piece("SiteBrickPale", a, b, lintel, eave);
+			piece("SiteWood", corner(k + 1, R + 0.08), corner(k, R + 0.08), sill, sill + 0.05, t + 0.16);
+		} else piece("SiteBrickPale", a, b, BELOW, eave);
+		const [px, pz] = corner(k, R - 0.03);
+		round(m, "SiteWood", [px, BELOW, pz], [px, eave, pz], 0.08, 0.08, 6);
+	}
+	// (its roof: a slope over each side, the tiles' rows along the eave; wood under it; ridge tiles down the hips)
+	const tiles = part(m, "SiteTilesOld");
+	const wood = part(m, "SiteWood");
+	const E = R + over / Math.cos(Math.PI / 6);
+	const side = E;
+	const slant = Math.hypot(E * Math.cos(Math.PI / 6), top - eave);
+	for (let k = 0; k < 6; k++) {
+		const [a, b] = [corner(k + 1, E), corner(k, E)];
+		const uv: V2[] = [
+			[0, slant],
+			[side, slant],
+			[side / 2, 0],
+		];
+		face(
+			tiles,
+			[
+				[a[0], eave, a[1]],
+				[b[0], eave, b[1]],
+				[0, top, 0],
+			],
+			uv,
+		);
+		face(
+			wood,
+			[
+				[b[0], eave - 0.02, b[1]],
+				[a[0], eave - 0.02, a[1]],
+				[0, top - 0.02, 0],
+			],
+			uv,
+		);
+		round(m, "SiteTilesOld", [b[0], eave + 0.03, b[1]], [0, top + 0.05, 0], 0.07, 0.07, 6, false);
+	}
+	// (its floor, a slab a little wider than it)
+	const slab = Array.from({ length: 6 }, (_, j) => corner(5 - j, R + 0.1));
+	const fl = part(m, "SiteSlab");
+	faceOut(
+		fl,
+		slab.map(([x, z]): V3 => [x, 0.08, z]),
+		slab.map(([x, z]): V2 => [x / 2, z / 2]),
+		[0, 1, 0],
+	);
+	slab.forEach((q, i) => {
+		const r = slab[(i + 1) % 6] as V2;
+		faceOut(
+			fl,
+			[
+				[q[0], BELOW, q[1]],
+				[r[0], BELOW, r[1]],
+				[r[0], 0.08, r[1]],
+				[q[0], 0.08, q[1]],
+			],
+			WHOLE,
+			[(q[0] + r[0]) / 2, 0, (q[1] + r[1]) / 2],
+		);
+	});
+	// (its lamp, hung from the roof's peak)
+	round(m, "SiteSteelDark", [0, 2.36, 0], [0, top - 0.05, 0], 0.01, 0.01, 5, false);
+	box(m, "SiteLamp", [-0.12, 2.28, -0.12], [0.12, 2.36, 0.12], 0, "Y");
+});
+
+// the water tower: a pale green tank on a lattice of steel painted an oxide red, worn dull (the photos of 20 December 2026), each bay crossed on its four sides
 model("water_tower", (m) => {
 	const [w, h, bays] = [1.3, 6.4, 6];
 	/** the legs' half spread at y: narrowing up */
@@ -1053,17 +1539,16 @@ model("water_tower", (m) => {
 	for (let i = 0; i < bays; i++) {
 		const [y0, y1] = [level(i), level(i + 1)];
 		const [k0, k1] = [at(y0), at(y1)];
-		const band = i % 2 ? "SiteWallWhite" : "SiteRed";
-		for (const sx of [-1, 1]) for (const sz of [-1, 1]) round(m, band, [sx * k0, y0, sz * k0], [sx * k1, y1, sz * k1], 0.09, 0.09, 6, false);
+		for (const sx of [-1, 1]) for (const sz of [-1, 1]) round(m, "SiteRedOld", [sx * k0, y0, sz * k0], [sx * k1, y1, sz * k1], 0.09, 0.09, 6, false);
 		// (a ring of rails at the bay's top, and its four sides crossed)
 		const yb = Math.max(y0, 0.2);
 		const kb = at(yb);
 		for (const s of [-1, 1]) {
-			round(m, "SiteRed", [-k1, y1, s * k1], [k1, y1, s * k1], 0.04, 0.04, 5, false);
-			round(m, "SiteRed", [s * k1, y1, -k1], [s * k1, y1, k1], 0.04, 0.04, 5, false);
+			round(m, "SiteRedOld", [-k1, y1, s * k1], [k1, y1, s * k1], 0.04, 0.04, 5, false);
+			round(m, "SiteRedOld", [s * k1, y1, -k1], [s * k1, y1, k1], 0.04, 0.04, 5, false);
 			for (const t of [-1, 1]) {
-				round(m, "SiteRed", [-t * kb, yb, s * kb], [t * k1, y1, s * k1], 0.03, 0.03, 4, false);
-				round(m, "SiteRed", [s * kb, yb, -t * kb], [s * k1, y1, t * k1], 0.03, 0.03, 4, false);
+				round(m, "SiteRedOld", [-t * kb, yb, s * kb], [t * k1, y1, s * k1], 0.03, 0.03, 4, false);
+				round(m, "SiteRedOld", [s * kb, yb, -t * kb], [s * k1, y1, t * k1], 0.03, 0.03, 4, false);
 			}
 		}
 	}
@@ -1074,48 +1559,69 @@ model("water_tower", (m) => {
 
 /** A panel of the pit's low wall, L long. */
 function wallPanel(m: Model, L: number) {
-	box(m, "SiteWallDark", [-L / 2, BELOW, -0.1], [L / 2, 1.5, 0.1], 2, "yY");
-	box(m, "SiteSlab", [-L / 2, 1.5, -0.14], [L / 2, 1.58, 0.14], 2);
+	// (as the photos of 20 December 2026 have Tarumã's: 1.1 m high, the same grey plaster both sides, under a thick round cap of it people lean on)
+	// (in slices of half a metre, so it goes round a tight curve: the wall's ends curve back to the pit's roof)
+	const [h, t] = [0.98, 0.1];
+	const grey = part(m, "SiteWallPale");
+	const n = Math.max(1, Math.round(L / 0.5));
+	for (let i = 0; i < n; i++) {
+		const [x0, x1] = [-L / 2 + (L * i) / n, -L / 2 + (L * (i + 1)) / n];
+		rect(grey, [x0, BELOW, t], [x1 - x0, 0, 0], [0, h - BELOW, 0], 2);
+		rect(grey, [x1, BELOW, -t], [x0 - x1, 0, 0], [0, h - BELOW, 0], 2);
+		// (the cap 1 cm proud of the wall: at 3 cm its shadow down the wall's faces shimmered in AC, as the grandstand's step noses did)
+		round(m, "SiteWallPale", [x0, h, 0], [x1, h, 0], 0.11, 0.11, 10, i === 0 || i === n - 1);
+	}
+	rect(grey, [L / 2, BELOW, t], [0, 0, -2 * t], [0, h - BELOW, 0], 2);
+	rect(grey, [-L / 2, BELOW, -t], [0, 0, 2 * t], [0, h - BELOW, 0], 2);
 }
 model("wall_low", (m) => wallPanel(m, 3));
-// (one with a banner on its front)
+// (one with a banner on its front, below its cap: 5 by 1 m, as long for its height as its picture)
 model("wall_banner", (m) => {
 	wallPanel(m, 6);
-	rect(part(m, "SiteBanner"), [-2.96, 0.27, 0.12], [5.92, 0, 0], [0, 1.2, 0], 0);
+	rect(part(m, "SiteBanner"), [-2.5, 0, 0.105], [5, 0, 0], [0, 1, 0], 0);
 });
+
+/** An old concrete post, slim, x0 to x1, 2.2 m high, its top bent out to its front; three wires along it, L long, if said. */
+function bentPost(m: Model, x0: number, x1: number, wires = 0) {
+	box(m, "SitePostOld", [x0, BELOW, -0.05], [x1, 2.2, 0.05], 1, "yY");
+	// (its top, leaning out to the front: its profile y, z round it)
+	const top: V2[] = [
+		[2.2, 0.05],
+		[2.65, 0.41],
+		[2.71, 0.34],
+		[2.2, -0.05],
+	];
+	const p = part(m, "SitePostOld");
+	for (const i of [0, 1, 2]) {
+		const [[ya, za], [yb, zb]] = [top[i], top[i + 1]] as [V2, V2];
+		face(
+			p,
+			[
+				[x0, ya, za],
+				[x1, ya, za],
+				[x1, yb, zb],
+				[x0, yb, zb],
+			],
+			WHOLE,
+		);
+	}
+	const side = (x: number) => top.map(([y, z]): V3 => [x, y, z]);
+	face(p, side(x1).toReversed(), WHOLE);
+	face(p, side(x0), WHOLE);
+	if (wires)
+		for (const [y, z] of [
+			[2.36, 0.15],
+			[2.5, 0.26],
+			[2.64, 0.36],
+		] as V2[])
+			box(m, "SiteSteel", [-wires / 2, y, z], [wires / 2, y + 0.012, z + 0.012], 1, "xX");
+}
 
 // the fence: a concrete post bent at its top, wire mesh, three wires over it: a panel 2.7 m long
 model("fence_bent", (m) => {
 	const L = 2.7;
 	// (a post at each end: panels end to end share theirs)
-	for (const at of [-L / 2, L / 2]) {
-		const [x0, x1] = [at - 0.06, at + 0.06];
-		box(m, "SiteConcrete", [x0, BELOW, -0.06], [x1, 2.2, 0.06], 1, "yY");
-		// (its top, leaning out to the front: its profile y, z round it)
-		const top: V2[] = [
-			[2.2, 0.06],
-			[2.65, 0.42],
-			[2.72, 0.34],
-			[2.2, -0.06],
-		];
-		const p = part(m, "SiteConcrete");
-		for (const i of [0, 1, 2]) {
-			const [[ya, za], [yb, zb]] = [top[i], top[i + 1]] as [V2, V2];
-			face(
-				p,
-				[
-					[x0, ya, za],
-					[x1, ya, za],
-					[x1, yb, zb],
-					[x0, yb, zb],
-				],
-				WHOLE,
-			);
-		}
-		const side = (x: number) => top.map(([y, z]): V3 => [x, y, z]);
-		face(p, side(x1).toReversed(), WHOLE);
-		face(p, side(x0), WHOLE);
-	}
+	for (const at of [-L / 2, L / 2]) bentPost(m, at - 0.045, at + 0.045);
 	// (the mesh both ways round, the games drawing a face from its front only: seen from inside the track as from outside)
 	rect(part(m, "SiteWire"), [-L / 2, 0.02, 0], [L, 0, 0], [0, 2.1, 0], 0.9);
 	rect(part(m, "SiteWire"), [L / 2, 0.02, 0], [-L, 0, 0], [0, 2.1, 0], 0.9);
@@ -1127,13 +1633,182 @@ model("fence_bent", (m) => {
 		box(m, "SiteSteel", [-L / 2, y, z], [L / 2, y + 0.012, z + 0.012], 1, "xX");
 });
 
-// a utility pole: its crossarms, its transformer
+// the fence round Tarumã's bar (the photos of 20 December 2026): welded mesh panels, galvanised, 1.8 m high over a course of bricks, on old concrete posts
+// bent at their tops to its front, three wires over it: a panel 2.5 m long, a post at its start (panels end to end share theirs)
+model("fence_mesh_bent", (m) => {
+	const L = 2.5;
+	bentPost(m, -L / 2 - 0.045, -L / 2 + 0.045, L);
+	box(m, "SiteBrick", [-L / 2 + 0.045, BELOW, -0.06], [L / 2 - 0.045, 0.22, 0.06], 1, "y");
+	rect(part(m, "SiteMeshPanel"), [-L / 2, 0.22, 0], [L, 0, 0], [0, 1.8, 0], 1);
+	rect(part(m, "SiteMeshPanel"), [L / 2, 0.22, 0], [-L, 0, 0], [0, 1.8, 0], 1);
+});
+
+// one of fence_mesh_bent's posts on its own, its top bent to its front (+z), no wires: to close a fence's open end, as its panels have a post at their start
+model("fence_post_bent", (m) => {
+	bentPost(m, -0.045, 0.045);
+});
+
+// paint on a road: a picture laid flat 1.5 cm over it, cut out (a sponsor's name, a logo), its top to -z, read from +y with its start to -x: wide (4.6 by
+// 1.5 m, SitePaintWide) and square (2.4 m a side, SitePaintSquare); a track's own pictures are what it shows (Tarumã's LUBRAX and BR)
+for (const [id, mat, w, h] of [
+	["road_paint_wide", "SitePaintWide", 4.6, 1.5],
+	["road_paint_square", "SitePaintSquare", 2.4, 2.4],
+] as [string, string, number, number][])
+	model(id, (m) => {
+		rect(part(m, mat), [-w / 2, 0.015, h / 2], [w, 0, 0], [0, 0, -h], 0);
+	});
+
+// the box of old stained concrete over a water main's valve, 1.3 by 0.8 m, 0.32 m high, its walls 8 cm thick: inside it earth, the valve's round concrete
+// cap, a white plastic pipe up out of it, along and down by the wall, its handle a steel ring (Tarumã's in the grass by its north straight, the photos of 20
+// December 2026, its tyres placed round it)
+model("water_box", (m) => {
+	const [x, z, h, t] = [0.65, 0.4, 0.32, 0.08];
+	box(m, "SiteConcreteOld", [-x, BELOW, -z], [x, h, -z + t], 1, "y");
+	box(m, "SiteConcreteOld", [-x, BELOW, z - t], [x, h, z], 1, "y");
+	for (const s of [-1, 1]) box(m, "SiteConcreteOld", s < 0 ? [-x, BELOW, -z + t] : [x - t, BELOW, -z + t], s < 0 ? [-x + t, h, z - t] : [x, h, z - t], 1, "y");
+	// (its rim a little proud of its walls, worn)
+	box(m, "SiteConcreteOld", [-x - 0.015, h - 0.04, -z - 0.015], [x + 0.015, h, -z + t + 0.01], 1, "y");
+	box(m, "SiteConcreteOld", [-x - 0.015, h - 0.04, z - t - 0.01], [x + 0.015, h, z + 0.015], 1, "y");
+	// (earth inside, well under its rim)
+	box(m, "SiteGround", [-x + t, BELOW, -z + t], [x - t, h - 0.17, z - t], 1, "y");
+	// (the valve's cap: a round of concrete, a steel lid on it)
+	const [cx, cz] = [-0.18, 0.04];
+	round(m, "SiteConcrete", [cx, h - 0.2, cz], [cx, h + 0.02, cz], 0.13, 0.12, 12, true);
+	round(m, "SiteSteelDark", [cx, h + 0.02, cz], [cx, h + 0.035, cz], 0.09, 0.08, 12, true);
+	// (the white pipe: up out of the cap, along to the far wall, down into the earth; its joints a little wider)
+	const [py, r] = [h + 0.16, 0.022];
+	round(m, "SiteWallWhite", [cx + 0.05, h + 0.03, cz], [cx + 0.05, py, cz], r, r, 8);
+	round(m, "SiteWallWhite", [cx + 0.05, py, cz], [0.42, py, cz], r, r, 8);
+	round(m, "SiteWallWhite", [0.42, py, cz], [0.42, h - 0.17, cz], r, r, 8);
+	for (const [X, Y] of [
+		[cx + 0.05, py],
+		[0.42, py],
+	] as [number, number][])
+		round(m, "SiteWallWhite", [X - 0.03, Y, cz], [X + 0.03, Y, cz], r + 0.008, r + 0.008, 8, true);
+	// (the valve's handle: a ring of steel rod over the cap, at its side)
+	const n = 8;
+	for (let i = 0; i < n; i++) {
+		const a0 = (i / n) * 2 * Math.PI;
+		const a1 = ((i + 1) / n) * 2 * Math.PI;
+		const at = (a: number): V3 => [cx - 0.1, h + 0.09 + Math.sin(a) * 0.045, cz + Math.cos(a) * 0.045];
+		round(m, "SiteSteelDark", at(a0), at(a1), 0.006, 0.006, 4);
+	}
+	round(m, "SiteSteelDark", [cx - 0.1, h + 0.045, cz], [cx - 0.02, h + 0.04, cz], 0.008, 0.008, 4);
+});
+
+// a drain's cover in the grass: a square of old concrete 0.7 m a side, its top a little over the ground, a slot across it to lift it by
+model("drain_cover", (m) => {
+	const w = 0.35;
+	box(m, "SiteConcreteOld", [-w, BELOW, -w], [w, 0.04, w], 1, "y");
+	box(m, "SiteWater", [-0.12, 0.04, -0.02], [0.12, 0.042, 0.02], 1, "y");
+});
+
+// a drain in the grass under a square steel grating gone to rust, 0.6 m a side, in a frame of old concrete, flush with the ground
+model("drain_grate_square", (m) => {
+	const [w, f] = [0.3, 0.07];
+	box(m, "SiteConcreteOld", [-w - f, BELOW, -w - f], [w + f, 0.03, -w], 1, "y");
+	box(m, "SiteConcreteOld", [-w - f, BELOW, w], [w + f, 0.03, w + f], 1, "y");
+	for (const s of [-1, 1]) box(m, "SiteConcreteOld", [s < 0 ? -w - f : w, BELOW, -w], [s < 0 ? -w : w + f, 0.03, w], 1, "y");
+	box(m, "SiteWater", [-w, BELOW, -w], [w, -0.12, w], 1, "y");
+	for (let i = 0; i < 9; i++) {
+		const X = -w + 0.03 + (i * (2 * w - 0.06)) / 8;
+		box(m, "SiteRust", [X - 0.012, -0.03, -w], [X + 0.012, 0.025, w], 1);
+	}
+	for (const Z of [-w + 0.02, 0, w - 0.02]) box(m, "SiteRust", [-w, -0.02, Z - 0.012], [w, 0.02, Z + 0.012], 1);
+});
+
+// a drain along a floor: a channel under a galvanised steel grating 0.3 m wide, its top flush with the floor, its frame's edges steel: 2 m of it, laid along a
+// curve (Tarumã's along the edges of its pit roofs' floors, the photos of 20 December 2026)
+model("drain_grate", (m) => {
+	const [L, w] = [2, 0.15];
+	box(m, "SiteGrate", [-L / 2, -0.04, -w + 0.02], [L / 2, 0.02, w - 0.02], 0.3, "xX");
+	for (const s of [-1, 1]) box(m, "SiteSteel", [-L / 2, -0.04, s > 0 ? w - 0.02 : -w], [L / 2, 0.02, s > 0 ? w : -w + 0.02], 1, "xX");
+});
+
+// a fence of welded mesh panels, galvanised, 2 m high, on straight concrete posts: a panel 2.5 m long, a post at its start (panels end to end share theirs)
+model("fence_mesh", (m) => {
+	const L = 2.5;
+	box(m, "SitePostOld", [-L / 2 - 0.05, BELOW, -0.05], [-L / 2 + 0.05, 2.15, 0.05], 1, "y");
+	rect(part(m, "SiteMeshPanel"), [-L / 2, 0.05, 0], [L, 0, 0], [0, 2, 0], 1);
+	rect(part(m, "SiteMeshPanel"), [L / 2, 0.05, 0], [-L, 0, 0], [0, 2, 0], 1);
+});
+
+// a gate of two leaves, 4 m wide, 2 m high: each a frame of steel tube gone to rust, a brace across it, wire mesh in it; a wooden post each side. Shut.
+model("gate_mesh", (m) => {
+	const [w, h, y0] = [2, 1.95, 0.12];
+	for (const s of [-1, 1]) {
+		round(m, "SiteWood", [s * (w + 0.09), BELOW, 0], [s * (w + 0.09), 2.3, 0], 0.07, 0.06, 8);
+		const [a, b] = [s * 0.02, s * w];
+		for (const y of [y0, h]) round(m, "SiteRust", [a, y, 0], [b, y, 0], 0.022, 0.022, 6, false);
+		for (const x of [a, b]) round(m, "SiteRust", [x, y0, 0], [x, h, 0], 0.022, 0.022, 6, false);
+		round(m, "SiteRust", [a, y0, 0], [b, h, 0], 0.018, 0.018, 6, false);
+		rect(part(m, "SiteWire"), [Math.min(a, b), y0, 0], [w - 0.02, 0, 0], [0, h - y0, 0], 0.9);
+		rect(part(m, "SiteWire"), [Math.max(a, b), y0, 0], [-(w - 0.02), 0, 0], [0, h - y0, 0], 0.9);
+	}
+});
+
+// the gate into Tarumã's bar (the photos of 20 December 2026): two leaves 4 m wide, 2.1 m high, each a frame of galvanised steel tube, a brace across it,
+// welded mesh in it, on old concrete posts. Shut.
+model("gate_tube", (m) => {
+	const [w, h, y0] = [2, 2.1, 0.06];
+	for (const s of [-1, 1]) {
+		box(m, "SitePostOld", [s * (w + 0.06) - 0.06, BELOW, -0.06], [s * (w + 0.06) + 0.06, 2.25, 0.06], 1, "y");
+		const [a, b] = [s * 0.02, s * w];
+		for (const y of [y0, h / 2, h]) round(m, "SiteSteel", [a, y, 0], [b, y, 0], 0.024, 0.024, 6, false);
+		for (const x of [a, b]) round(m, "SiteSteel", [x, y0, 0], [x, h, 0], 0.024, 0.024, 6, false);
+		round(m, "SiteSteel", [a, y0, 0], [b, h / 2, 0], 0.018, 0.018, 6, false);
+		rect(part(m, "SiteMeshPanel"), [Math.min(a, b), y0, 0], [w - 0.02, 0, 0], [0, h - y0, 0], 1);
+		rect(part(m, "SiteMeshPanel"), [Math.max(a, b), y0, 0], [-(w - 0.02), 0, 0], [0, h - y0, 0], 1);
+	}
+});
+
+// a pair of utility poles, 1.6 m apart (along x), a beam between them carrying two transformers; their crossarms
 model("utility_pole", (m) => {
-	round(m, "SiteConcrete", [0, BELOW, 0], [0, 9.6, 0], 0.17, 0.11, 8);
-	box(m, "SiteWood", [-1.1, 9, -0.06], [1.1, 9.12, 0.06], 1);
-	for (const x of [-0.95, -0.3, 0.3, 0.95]) round(m, "SiteSlab", [x, 9.12, 0], [x, 9.36, 0], 0.05, 0.03, 6);
-	box(m, "SiteWood", [-0.6, 8.2, -0.05], [0.6, 8.3, 0.05], 1);
-	round(m, "SiteSteel", [0.02, 6.7, 0.42], [0.02, 7.7, 0.42], 0.27, 0.27, 10);
+	for (const s of [-1, 1]) {
+		round(m, "SiteConcrete", [s * 0.8, BELOW, 0], [s * 0.8, 9.6, 0], 0.17, 0.11, 8);
+		round(m, "SiteSteel", [s * 0.38, 6.5, 0.1], [s * 0.38, 7.5, 0.1], 0.27, 0.27, 10);
+	}
+	box(m, "SiteWood", [-1.5, 9, -0.06], [1.5, 9.12, 0.06], 1);
+	for (const x of [-1.35, -0.45, 0.45, 1.35]) round(m, "SiteSlab", [x, 9.12, 0], [x, 9.36, 0], 0.05, 0.03, 6);
+	box(m, "SiteWood", [-1, 8.2, -0.05], [1, 8.3, 0.05], 1);
+	box(m, "SiteSteelDark", [-0.95, 6.36, -0.12], [0.95, 6.5, 0.32], 1);
+});
+
+// a single concrete utility pole, 9.6 m high, a crossarm 3 m long (along x) with four insulators, braced under it
+model("utility_pole_line", (m) => {
+	round(m, "SiteConcrete", [0, BELOW, 0], [0, 9.6, 0], 0.15, 0.1, 8);
+	box(m, "SiteWood", [-1.5, 9, -0.06], [1.5, 9.12, 0.06], 1);
+	for (const x of [-1.35, -0.45, 0.45, 1.35]) round(m, "SiteSlab", [x, 9.12, 0], [x, 9.36, 0], 0.05, 0.03, 6);
+	for (const s of [-1, 1]) round(m, "SiteSteelDark", [s * 0.9, 9, 0], [0, 8.4, 0], 0.02, 0.02, 5, false);
+});
+
+/** A wire hung from a to b, sagging by sag in its middle: a parabola in n straight pieces. */
+function wire(m: Model, a: V3, b: V3, sag: number, r = 0.012, n = 10) {
+	const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+	for (let i = 0; i < n; i++) round(m, "SiteRubber", at(i / n), at((i + 1) / n), r, r, 5, false);
+}
+
+// Tarumã's power lines by its white kiosk (the photos of 20 December 2026): four wires from the line's pole across the dirt road (utility_pole_line at
+// (21.5, -35.2), heading 0.764) to the pair of poles with the transformers (utility_pole at (28.2, -28.2), heading 0.3), and the kiosk's own two cables down
+// from a transformer to its wall (kiosk at (25, -25.3), heading 0.3). Placed at the pair's own point, heading 0: its points are offsets in the track's
+// metres, its heights from the ground at the pair (the line's pole stands 0.3 m lower)
+model("taruma_power_lines", (m) => {
+	const tip = (x: number, z: number, h: number, y: number, k: number): V3 => [x + k * Math.cos(h), y, z - k * Math.sin(h)];
+	for (const k of [-1.35, -0.45, 0.45, 1.35]) wire(m, tip(0, 0, 0.3, 9.36, k), tip(-6.7, -7, 0.764, -0.3 + 9.36, k), 0.22);
+	// (the kiosk's cables, from the transformer on its side of the pair to a bracket under its roof)
+	const [c, s] = [Math.cos(0.3), Math.sin(0.3)];
+	const from = (lx: number, lz: number, y: number): V3 => [lx * c + lz * s, y, -lx * s + lz * c];
+	const kiosk = (lx: number, lz: number, y: number): V3 => [-3.2 + lx * c + lz * s, y, 2.9 - lx * s + lz * c];
+	for (const d of [-0.07, 0.07]) wire(m, from(-0.38 + d, 0.36, 7.4), kiosk(1.24, -0.6 + d, 2.4), 0.12, 0.01, 8);
+	const k0 = kiosk(1.2, -0.6, 2.36);
+	const k1 = kiosk(1.3, -0.6, 2.44);
+	box(
+		m,
+		"SiteSteelDark",
+		[Math.min(k0[0], k1[0]) - 0.04, 2.34, Math.min(k0[2], k1[2]) - 0.1],
+		[Math.max(k0[0], k1[0]) + 0.04, 2.46, Math.max(k0[2], k1[2]) + 0.1],
+		1,
+	);
 });
 
 // a plastic drum, red with a white band, as the marshals have by the start line
@@ -1518,12 +2193,14 @@ function vanBody(m: Model, fine: boolean) {
 			const ns = pts.map(normal);
 			const uv = pts.map(([x, y, z]): V2 => (glass ? [x, y] : [z, y]));
 			faceLit(part(m, material), pts, ns, uv);
+			// (the glass's other side, the other way round from the same corner: a bent pane's two triangles the same ones)
+			const turned = <T>(v: T[]): T[] => [v[0] as T, ...v.slice(1).toReversed()];
 			if (fine && glass)
 				faceLit(
 					part(m, material),
-					pts.toReversed(),
-					ns.toReversed().map(([a, b, c]): V3 => [-a, -b, -c]),
-					uv.toReversed(),
+					turned(pts),
+					turned(ns).map(([a, b, c]): V3 => [-a, -b, -c]),
+					turned(uv),
 				);
 		}
 	// (its nose: its bumper's face; its back: its doors, its bumper under them)
@@ -2095,6 +2772,8 @@ model("start_arm", (m) => {
 const COLUMNS: Record<string, number> = { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 };
 
 async function write(id: string, m: Model) {
+	// (closed for the games, which draw a face from its front only: what can be seen from behind gets a cap or a back, src/engine/closed.ts)
+	closeMeshes([...m.values()].filter((p) => !PICS[p.material]?.mask && !PICS[p.material]?.blend));
 	const chunks: Buffer[] = [];
 	let offset = 0;
 	const bufferViews: unknown[] = [];

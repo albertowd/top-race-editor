@@ -9,8 +9,15 @@ import { bezier, interp, linspace } from "./roads";
 import { type CatalogueModel, type TemplatePart, world } from "./templates";
 
 /** metres a model stands into the floor (the others: none): those standing on tyres, whose lowest edge curls in, so that no gap under it shows the stack's
- * inside */
-export const SINKS: Record<string, number> = { tyre_stack: 0.03, gantry: 0.03 };
+ * inside; the tyre stack's painted ones as it (the same model) */
+export const SINKS: Record<string, number> = {
+	tyre_stack: 0.03,
+	tyre_stack_white: 0.03,
+	tyre_stack_red: 0.03,
+	tyre_stack_blue: 0.03,
+	tyre_stack_white_fresh: 0.03,
+	gantry: 0.03,
+};
 /** metres a wall's or a box's collision stands over its model */
 export const COLLISION_OVER = 0.08;
 /** metres: a collision wall's foot under the floor */
@@ -24,7 +31,8 @@ export type Floor = (x: number, z: number) => number;
 export interface PlacedObject {
 	name: string;
 	model: string;
-	curve: { p: [number, number]; in?: [number, number]; out?: [number, number] }[];
+	/** a node's model and tyres: what a wall's stacks are from it on along the curve, till the next node that says (wallRuns) */
+	curve: { p: [number, number]; in?: [number, number]; out?: [number, number]; model?: string; tyres?: number }[];
 	heading?: number;
 	closed?: boolean;
 	spacing?: number;
@@ -64,18 +72,27 @@ function gradient2(P: number[][]): number[][] {
 	});
 }
 
-/** A curve's points (Bezier, every 0.02 m: roads.py's), closed back to its first; and its length to each. */
+/** A curve's points (Bezier, every 0.02 m: roads.py's), closed back to its first; its length to each; and how far along each of its nodes is (a closed
+ * one's first node again at its end). */
 function curveOf(o: { curve: PlacedObject["curve"]; closed?: boolean }) {
 	let nodes = o.curve.map((n) => ({ p: n.p, in: n.in ?? [0, 0], out: n.out ?? [0, 0], left: 0, right: 0 }));
 	if (o.closed) nodes = [...nodes, { ...(nodes[0] as (typeof nodes)[number]) }];
-	const P = bezier(nodes as never, 0.02).C.map((c) => [c[0] as number, c[1] as number]);
+	const { C, at } = bezier(nodes as never, 0.02);
+	const P = C.map((c) => [c[0] as number, c[1] as number]);
 	const s = [0];
 	for (let i = 1; i < P.length; i++) {
 		const [ax, az] = P[i - 1] as [number, number];
 		const [bx, bz] = P[i] as [number, number];
 		s.push((s[i - 1] as number) + Math.hypot(bx - ax, bz - az));
 	}
-	return { P, s };
+	return { P, s, nodes: at.map((i) => s[i] as number) };
+}
+
+/** How far along a wall's curve each stack of a row stands: evenly, as many as make them no farther apart than spacing. */
+function stacksAlong(w: PlacedObject & { spacing?: number }, L: number): number[] {
+	const sp = Math.max(w.spacing ?? SPACING, 0.05);
+	const n = Math.max(Math.ceil(L / sp - 1e-9), 1);
+	return w.closed ? Array.from({ length: n }, (_, i) => i * (L / n)) : linspace(0, L, n + 1);
 }
 
 /** A wall's stacks (place_objects.wall_stacks): along its curve evenly, as many as make them no farther apart than spacing; an open one from its first node to
@@ -87,10 +104,8 @@ export function wallStacks(w: PlacedObject & { spacing?: number }): Place[] {
 		return [[p[0], p[1], w.heading ?? 0]];
 	}
 	const { P, s } = curveOf(w);
-	const L = s.at(-1) as number;
 	const sp = Math.max(w.spacing ?? SPACING, 0.05);
-	const n = Math.max(Math.ceil(L / sp - 1e-9), 1);
-	const S = w.closed ? Array.from({ length: n }, (_, i) => i * (L / n)) : linspace(0, L, n + 1);
+	const S = stacksAlong(w, s.at(-1) as number);
 	const T = gradient2(P);
 	const px = P.map((q) => q[0] as number);
 	const pz = P.map((q) => q[1] as number);
@@ -113,6 +128,58 @@ export function wallStacks(w: PlacedObject & { spacing?: number }): Place[] {
 	}
 	return out;
 }
+
+/** metres before a node a stack is taken to stand at it (its curve's points are 0.02 m apart) */
+const AT_NODE = 0.005;
+
+/** The node each stack of a wall's row belongs to (wallStacks' first row, in its order): the last one it stands at or past, so the piece of the curve it is
+ * on; an open wall's last stack, at its last node, its last piece's (the node before). A single node: its own. */
+export function stackNodes(w: PlacedObject & { spacing?: number }): number[] {
+	if (w.curve.length < 2) return w.curve.map(() => 0);
+	const { s, nodes } = curveOf(w);
+	const pieces = nodes.length - 1;
+	let k = 0;
+	return stacksAlong(w, s.at(-1) as number).map((at) => {
+		while (k + 1 < pieces && (nodes[k + 1] as number) <= at + AT_NODE) k++;
+		return k;
+	});
+}
+
+/** Stacks of a wall that are alike: their model, how many high (none: as their model is), and which of its places they are. */
+export interface WallRun {
+	model: string;
+	tyres?: number;
+	stacks: number[];
+}
+
+/** A wall's stacks by what they are: each node's model and tyres hold from it on along the curve, till the next node that says its own (the wall's own from
+ * its first node); a model the catalogue has not (known says): as before it. Every row alike. In the order they first come along the wall; count: its
+ * places (wallStacks': row after row). */
+export function wallRuns(w: PlacedObject & { spacing?: number }, count: number, known: (model: string) => boolean = () => true): WallRun[] {
+	let model = w.model;
+	let tyres = w.tyres;
+	const says = w.curve.map((n) => {
+		if (n.model && known(n.model)) model = n.model;
+		if (n.tyres !== undefined) tyres = n.tyres;
+		return { model, tyres };
+	});
+	const of = stackNodes(w);
+	const runs = new Map<string, WallRun>();
+	for (let i = 0; i < count; i++) {
+		const say = says[of[i % of.length] as number] ?? { model: w.model, tyres: w.tyres };
+		const key = `${say.model}|${say.tyres ?? ""}`;
+		let run = runs.get(key);
+		if (!run) {
+			run = { model: say.model, ...(say.tyres === undefined ? {} : { tyres: say.tyres }), stacks: [] };
+			runs.set(key, run);
+		}
+		run.stacks.push(i);
+	}
+	return [...runs.values()];
+}
+
+/** Whether a wall's nodes say what its stacks are (a model, how many high): one of several colours or heights. */
+export const isMixed = (o: PlacedObject) => o.curve.length > 1 && o.fit !== "bend" && o.curve.some((n) => !!n.model || n.tyres !== undefined);
 
 /** Where an object's copies stand ('place'): as a tyre wall's stacks, no farther apart than its spacing (its model's depth unless it says). */
 export const objectPlaces = (o: PlacedObject, size: number[]): Place[] => wallStacks({ ...o, spacing: o.spacing || (size[2] as number) });
@@ -357,6 +424,25 @@ export function objectPlaced(o: PlacedObject, parts: TemplatePart[], places: Pla
 			const F = new Int32Array(p.F.length * places.length);
 			places.forEach(([x, z, h], k) => {
 				V.set(world(p.V, x, z, (ys[k] as number) - sink, h), k * p.V.length);
+				for (let i = 0; i < p.F.length; i++) F[k * p.F.length + i] = (p.F[i] as number) + k * nv;
+			});
+			return { ...p, V, F };
+		});
+}
+
+/** A flat model's copies (paint on a road: its catalogue's shows) laid on the floor point by point, each its own height over the floor under it, so it follows
+ * the road's rise and fall and neither floats over it nor sinks into it. */
+export function objectDraped(parts: TemplatePart[], places: Place[], floor: Floor): TemplatePart[] {
+	return parts
+		.filter((p) => p.part !== "hull")
+		.map((p) => {
+			const nv = p.V.length / 11;
+			const V = new Float64Array(p.V.length * places.length);
+			const F = new Int32Array(p.F.length * places.length);
+			places.forEach(([x, z, h], k) => {
+				const W = world(p.V, x, z, 0, h);
+				for (let i = 0; i < nv; i++) W[i * 11 + 1] = (W[i * 11 + 1] as number) + floor(W[i * 11] as number, W[i * 11 + 2] as number);
+				V.set(W, k * p.V.length);
 				for (let i = 0; i < p.F.length; i++) F[k * p.F.length + i] = (p.F[i] as number) + k * nv;
 			});
 			return { ...p, V, F };
@@ -784,8 +870,80 @@ export interface LaidObject {
 	lights?: LightOptions;
 }
 
-/** An object laid on the floor (place_objects.objects' game-neutral part); sheet: the protector's parts, for a tyre wall's that has one. */
-export function layObject(o: PlacedObject, meta: CatalogueModel, template: TemplatePart[], floor: Floor, sheet?: TemplatePart[]): LaidObject {
+/** The other models a wall's nodes name, by their ids: each one's catalogue entry and parts. */
+export type OtherModels = Record<string, { meta: CatalogueModel; template: TemplatePart[] }>;
+
+/** The other models a wall's nodes name, read (partsOf: a model's parts): those the catalogue has, of its own model's kind. */
+export async function otherModels(
+	o: PlacedObject,
+	cat: Record<string, CatalogueModel>,
+	partsOf: (model: string) => Promise<TemplatePart[]>,
+): Promise<OtherModels> {
+	const out: OtherModels = {};
+	if (!isMixed(o)) return out;
+	for (const n of o.curve) {
+		const meta = n.model ? cat[n.model] : undefined;
+		if (!n.model || !meta || n.model === o.model || n.model in out || meta.kind !== cat[o.model]?.kind) continue;
+		out[n.model] = { meta, template: await partsOf(n.model) };
+	}
+	return out;
+}
+
+/** A part's name in a wall of several models: its own for the wall's model, its model's after it for another's (two models' parts of one name, their
+ * materials apart, are meshes apart). */
+const partOf = (part: string, model: string, own: string) => (model === own ? part : `${part}_${model}`);
+
+/** A wall of several colours or heights laid (wallRuns): each run's model, as high as it says, at its places; the parts alike (a model's part, in one
+ * material) one part. Its size: the highest of them, and the lowest's height and tyres (the protector's: as high as the lowest only). */
+function mixedPlaced(o: PlacedObject, meta: CatalogueModel, template: TemplatePart[], places: Place[], floor: Floor, others: OtherModels) {
+	const merged = new Map<string, { part: TemplatePart & { lod?: [number, number] }; V: Float64Array[]; F: Int32Array[] }>();
+	const size = [0, 0, 0];
+	let low = { high: Infinity, tyres: 1 };
+	for (const run of wallRuns(o, places.length, (m) => m === o.model || m in others)) {
+		const m = run.model === o.model ? { meta, template } : (others[run.model] as OtherModels[string]);
+		const st = stacked(m.meta, m.template, run.tyres);
+		const sh = shaped(o, st.parts, st.size);
+		sh.size.forEach((v, k) => {
+			size[k] = Math.max(size[k] as number, v);
+		});
+		const high = sh.size[1] as number;
+		if (high < low.high) low = { high, tyres: Math.max(Math.trunc(run.tyres ?? m.meta.stack?.count ?? 1), 1) };
+		const at = run.stacks.map((k) => places[k] as Place);
+		for (const p of objectPlaced({ ...o, model: run.model }, sh.parts, at, floor)) {
+			const part = partOf(p.part, run.model, o.model);
+			const key = `${part}|${p.material}`;
+			const g = merged.get(key) ?? { part: { ...p, part, lod: m.meta.lods?.[p.part] ?? m.meta.draw }, V: [], F: [] };
+			g.V.push(p.V);
+			g.F.push(p.F);
+			merged.set(key, g);
+		}
+	}
+	const parts = [...merged.values()].map(({ part, V, F }) => {
+		const all = new Float64Array(V.reduce((a, v) => a + v.length, 0));
+		const faces = new Int32Array(F.reduce((a, f) => a + f.length, 0));
+		let [at, fa] = [0, 0];
+		V.forEach((v, i) => {
+			all.set(v, at);
+			const f = F[i] as Int32Array;
+			for (let j = 0; j < f.length; j++) faces[fa + j] = (f[j] as number) + at / 11;
+			at += v.length;
+			fa += f.length;
+		});
+		return { ...part, V: all, F: faces };
+	});
+	return { parts, size, low, even: low.high === size[1] };
+}
+
+/** An object laid on the floor (place_objects.objects' game-neutral part); sheet: the protector's parts, for a tyre wall's that has one; others: the models
+ * its nodes name besides its own (a wall of several colours: one it names that is not there is laid as the stacks before it). */
+export function layObject(
+	o: PlacedObject,
+	meta: CatalogueModel,
+	template: TemplatePart[],
+	floor: Floor,
+	sheet?: TemplatePart[],
+	others: OtherModels = {},
+): LaidObject {
 	const stack = stacked(meta, template, o.tyres);
 	const { parts, size } = shaped(o, stack.parts, stack.size);
 	const single = o.curve.length === 1;
@@ -805,11 +963,27 @@ export function layObject(o: PlacedObject, meta: CatalogueModel, template: Templ
 		...(o.scale ? { scale: o.scale } : {}),
 	};
 	if (coll === "dynamic" && single) return out;
-	const laid = o.fit === "bend" && !single ? objectBent(o, parts, size, floor, meta.footing) : objectPlaced(o, parts, places, floor);
-	out.parts = laid.map((p) => ({ ...p, lod: meta.lods?.[p.part] ?? meta.draw }));
-	const over = meta.stack ? protectorSheet({ ...o, spacing: o.spacing || (size[2] as number) }, places, size, floor, sheet, meta.stack.pitch) : null;
+	const spaced = { ...o, spacing: o.spacing || (size[2] as number) };
+	// (a protector over a wall of several heights: as high as its lowest stacks only, along its foot, so it neither hangs in the air nor is stood through)
+	let covered = spaced;
+	if (isMixed(o)) {
+		const mixed = mixedPlaced(spaced, meta, template, places, floor, others);
+		out.parts = mixed.parts;
+		out.size = mixed.size;
+		if (!mixed.even && o.protector)
+			covered = { ...spaced, protector: { ...o.protector, tyres: Math.min(o.protector.tyres ?? mixed.low.tyres, mixed.low.tyres) } };
+	} else {
+		const laid =
+			o.fit === "bend" && !single
+				? objectBent(o, parts, size, floor, meta.footing)
+				: meta.shows
+					? objectDraped(parts, places, floor)
+					: objectPlaced(o, parts, places, floor);
+		out.parts = laid.map((p) => ({ ...p, lod: meta.lods?.[p.part] ?? meta.draw }));
+	}
+	const over = meta.stack ? protectorSheet(covered, places, out.size, floor, sheet, meta.stack.pitch) : null;
 	if (over) out.parts.push({ ...over, lod: meta.draw });
-	if (coll === "wall" && !single) out.wall = wallBand(o, places, (size[0] as number) / 2, (size[1] as number) + COLLISION_OVER, floor);
+	if (coll === "wall" && !single) out.wall = wallBand(o, places, (out.size[0] as number) / 2, (out.size[1] as number) + COLLISION_OVER, floor);
 	else if (coll === "static" || coll === "wall") out.boxes = staticBoxes(parts, places, floor, meta.solids, o.scale);
 	return out;
 }

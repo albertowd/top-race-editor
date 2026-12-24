@@ -43,7 +43,7 @@ import {
 	spotOf,
 	wallStacks,
 } from "../editing/objects";
-import { wallPath } from "../editing/walls";
+import { wallPath, wallSays } from "../editing/walls";
 import { boardText } from "../engine/boardfaces";
 import { lightValues, withLightOption } from "../engine/lightoptions";
 import { START_GATE } from "../engine/paint";
@@ -1248,6 +1248,62 @@ function TyreRows({ it, curve, edit }: Readonly<{ it: PlacedObject; curve: boole
 	);
 }
 
+/** A tyre wall's node picked: what its stacks are from it on along the curve, till the next node that says (their colour, how many tyres high), so a wall
+ * of several colours is one curve. None for a wall's last node (an open one's: nothing after it), nor for a model that is no stack. */
+function StacksFromRows({ it, j, edit }: Readonly<{ it: PlacedObject; j: number; edit: (fn: (t: PlacedObject) => void) => void }>) {
+	const info = modelInfo(it.model);
+	const node = it.curve[j];
+	if (!node || !info?.stack || it.fit === "bend" || (!it.closed && j === it.curve.length - 1)) return null;
+	// (what holds here where the node says nothing: the wall's own at its first node, else what the nodes before it came to)
+	const before = j > 0 ? wallSays(it)[j - 1] : undefined;
+	const was = { model: before?.model ?? it.model, tyres: before?.tyres ?? it.tyres };
+	const wasInfo = modelInfo(was.model) ?? info;
+	const here = modelInfo(node.model ?? was.model) ?? info;
+	const high = node.tyres ?? was.tyres ?? here.stack?.count ?? info.stack.count;
+	const models: Options<string> = [
+		["", `as ${j > 0 ? "before it" : "the wall"}: ${wasInfo.label}`],
+		...modelsOf(info.kind as ObjectKind).map((m): [string, string] => [m.id, m.label]),
+	];
+	return (
+		<>
+			<Row label="From here">
+				<SelectField
+					label="Stacks from this node"
+					value={node.model ?? ""}
+					options={models}
+					onChange={(v) =>
+						edit((t) => {
+							const m = t.curve[j];
+							if (!m) return;
+							if (v) m.model = v;
+							else delete m.model;
+						})
+					}
+				/>
+			</Row>
+			<Row label="">
+				<NumberField
+					label="Tyres high from this node"
+					step={1}
+					value={node.tyres ?? null}
+					placeholder={String(was.tyres ?? wasInfo.stack?.count ?? info.stack.count)}
+					onCommit={(v) =>
+						edit((t) => {
+							const m = t.curve[j];
+							if (!m) return;
+							if (v == null) delete m.tyres;
+							else m.tyres = Math.min(Math.max(Math.round(v), 1), TYRES_MAX);
+						})
+					}
+				/>
+				<span>
+					high ({metres(heightOf(here, high))}), from this node to the next that says{node.tyres === undefined ? " (as before it)" : ""}
+				</span>
+			</Row>
+		</>
+	);
+}
+
 /** A curve of an object's copies: its nodes, the node picked, how far apart and how many rows, closed or not. */
 function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: ObjectPick; edit: (fn: (t: PlacedObject) => void) => void }>) {
 	const ed = useEditor();
@@ -1289,6 +1345,7 @@ function CurveRows({ it, pick, edit }: Readonly<{ it: PlacedObject; pick: Object
 					</Row>
 				</>
 			) : null}
+			{node ? <StacksFromRows it={it} j={pick.j} edit={edit} /> : null}
 			<Row label="Copies">
 				<NumberField
 					label="Spacing (m)"
@@ -1353,6 +1410,7 @@ const COLOURS: Options<LineColour> = [
 	["red", "red"],
 	["green", "green (a worn painted strip)"],
 	["concrete", "concrete (a repair strip)"],
+	["grey", "grey (a concrete floor)"],
 	["black", "black (a number on a white square)"],
 ];
 const STYLES: Options<LineStyle> = [

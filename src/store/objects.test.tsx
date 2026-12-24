@@ -469,7 +469,22 @@ describe("the objects panel", () => {
 		await userEvent.click(screen.getByRole("button", { name: "As its series" }));
 		await userEvent.click(screen.getByLabelText(/Pole spill: straight down/));
 		expect(pole()?.lights).toBeUndefined();
+		// (a wall's node says what its stacks are from it on, their colour and how many high: a wall of several is one curve; its last node says nothing)
+		act(() => ed.selectObject({ kind: "tyres", i: 0, j: 0 }));
+		const node = () => ed.get().objects?.objects[0].curve[0];
+		fireEvent.change(screen.getByLabelText("Stacks from this node"), { target: { value: "tyre_stack_blue" } });
+		expect(node()?.model).toBe("tyre_stack_blue");
+		const from = screen.getByLabelText("Tyres high from this node");
+		await userEvent.clear(from);
+		await userEvent.type(from, "5{Enter}");
+		expect(node()?.tyres).toBe(5);
+		expect(screen.getByText(/high \(1 m\), from this node to the next that says/)).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("Stacks from this node"), { target: { value: "" } });
+		await userEvent.clear(screen.getByLabelText("Tyres high from this node"));
+		await userEvent.type(screen.getByLabelText("Tyres high from this node"), "{Enter}");
+		expect(node()).toEqual({ p: [0, -10], in: [0, 0], out: [1.4 / 3, 0] });
 		act(() => ed.selectObject({ kind: "tyres", i: 0, j: 1 }));
+		expect(screen.queryByLabelText("Stacks from this node")).toBeNull();
 		expect(screen.getByText("2 nodes, 3 along it")).toBeInTheDocument();
 		const rows = screen.getByLabelText("Rows");
 		await userEvent.clear(rows);

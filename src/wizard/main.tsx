@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { engineChannel, onEnginePort } from "../api/engineport";
+import { Controlled } from "../components/Controlled";
 import { wizardApi } from "./api";
 import { Wizard } from "./Wizard";
 import "../styles.css";
@@ -15,5 +16,6 @@ onEnginePort((port) => engineChannel.connect(port));
 createRoot(root).render(
 	<StrictMode>
 		<Wizard api={wizardApi} />
+		<Controlled />
 	</StrictMode>,
 );

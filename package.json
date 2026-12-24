@@ -42,13 +42,16 @@
 		"desktop": "npm run typecheck && node desktop/launch.mjs",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
+		"model:close": "jiti scripts/closed.ts",
 		"model:club": "jiti scripts/club.ts",
 		"model:garage-row": "jiti scripts/garage-row.ts",
+		"model:guapore": "jiti scripts/guapore.ts",
 		"model:ground-details": "jiti scripts/ground-details.ts",
 		"model:kerb-pavers": "jiti scripts/kerb-pavers.ts",
 		"model:scenery": "jiti scripts/scenery.ts",
 		"model:trees": "jiti scripts/trees.ts",
 		"model:tyre-walls": "jiti scripts/tyre-walls.ts",
+		"model:velopark": "jiti scripts/velopark.ts",
 		"model:warehouse": "jiti scripts/warehouse.ts",
 		"package": "npm run build && electron-builder --win --x64 --publish never",
 		"pictures": "node scripts/model-pictures.mjs",
@@ -62,5 +65,5 @@
 		"typecheck": "tsc -p tsconfig.json"
 	},
 	"type": "module",
-	"version": "0.3.2"
+	"version": "0.4.0"
 }

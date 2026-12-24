@@ -12,7 +12,7 @@ import { acCamerasText, camerasFileOf } from "./accameras";
 import { AC_LIGHTS, acLightsText, lightsData } from "./aclights";
 import { AI_WIDTH, CLEAR_MORE } from "./aiclear";
 import type { RacingLine, RacingLines } from "./ailines";
-import { aiLineOf, pitRunsBackwards, STEP } from "./aimake";
+import { aiLineOf, pitRunsBackwards, pointsAlong, STEP } from "./aimake";
 import {
 	BOARD_SHEET_MATERIAL,
 	boardText,
@@ -43,7 +43,7 @@ import { type CatalogueModel, type CatalogueSource, catalogue, editorModelsOf, l
 import { dedupeTextures } from "./texturepool";
 import { readPart, trackRoads } from "./trackdoc";
 import { settingsOf } from "./trackfiles";
-import { isPaintPicture, isRubberPage } from "./wear";
+import { isPaintNormal, isPaintPicture, isRubberPage } from "./wear";
 
 export interface AcBuildOptions {
 	project: string;
@@ -323,6 +323,7 @@ async function aiFromLines(
 	const read = plain((doc ?? {}) as PyJson) as {
 		layouts?: Record<string, { lines?: RacingLines; cameras?: TvCamera[] }>;
 		ai?: AiSettings;
+		objects?: { curve?: RacingLine["curve"]; closed?: boolean; collision?: string }[];
 	};
 	const lines = read.layouts ?? {};
 	// (the cars' width: half of it, and a little, kept clear of the edges and of the rumbles' raised parts)
@@ -343,7 +344,7 @@ async function aiFromLines(
 	const described = plain((await trackRoads(files, settings)) as unknown as PyJson) as unknown as RoadDesc[];
 	const ramps = kerbsToDrive(Object.fromEntries(described.map((r) => [r.name, r])) as Roads);
 	const clear = (x: number, z: number) => !Number.isNaN(C.y(x, z)) || ramps(x, z);
-	const ground: AiGround = { y, onRoad, clear, margin };
+	const ground: AiGround = { y, onRoad, clear, margin, walls: wallsOf(read.objects ?? []), kerbs: ramps };
 	let written = 0;
 	for (const l of want) {
 		const L = lines[l]?.lines as RacingLines;
@@ -412,6 +413,27 @@ interface AiGround {
 	onRoad: (x: number, z: number) => boolean;
 	clear: (x: number, z: number) => boolean;
 	margin: number;
+	/** whether a point is in a wall, on a kerb's ramp (aimake's: the AI line's sides end there, and at a kerb's far edge) */
+	walls: (x: number, z: number) => boolean;
+	kerbs: (x: number, z: number) => boolean;
+}
+
+/** metres either side of a wall object's curve it stands (a tyre's half, and a little); metres a square of the walls' grid */
+const WALL_HALF = 0.4;
+const WALL_CELL = 0.1;
+
+/** Whether a point is in one of the objects a car hits as a wall (collision "wall": tyres, walls), as squares of WALL_CELL within WALL_HALF of their curves. */
+function wallsOf(objects: { curve?: RacingLine["curve"]; closed?: boolean; collision?: string }[]): (x: number, z: number) => boolean {
+	const cells = new Set<string>();
+	const r = Math.ceil(WALL_HALF / WALL_CELL);
+	for (const o of objects) {
+		if (o.collision !== "wall" || !o.curve?.length) continue;
+		for (const [x, z] of pointsAlong({ curve: o.curve, closed: !!o.closed }, WALL_CELL)) {
+			const [i, j] = [Math.round(x / WALL_CELL), Math.round(z / WALL_CELL)];
+			for (let di = -r; di <= r; di++) for (let dj = -r; dj <= r; dj++) if (Math.hypot(di, dj) * WALL_CELL <= WALL_HALF) cells.add(`${i + di},${j + dj}`);
+		}
+	}
+	return (x, z) => cells.has(`${Math.round(x / WALL_CELL)},${Math.round(z / WALL_CELL)}`);
 }
 
 /** A layout's AI lines (its lap's, its pit lane's where it has one) made from its racing lines and written into the track built: how many files written. */
@@ -420,17 +442,17 @@ async function writeAiLines(
 	out: string,
 	l: string,
 	L: RacingLines,
-	{ y, onRoad, clear, margin }: AiGround,
+	{ y, onRoad, clear, margin, walls, kerbs }: AiGround,
 	log: (line: string) => void,
 ): Promise<number> {
-	const fast = aiLineOf(L.fast as RacingLine, y, onRoad, STEP, undefined, clear, margin);
+	const fast = aiLineOf(L.fast as RacingLine, y, onRoad, STEP, undefined, clear, margin, walls, kerbs);
 	const lap = writeAiFile(fast.points, fast.along, fast.extra, true);
 	await files.write(`${out}/${l}/ai/fast_lane.ai`, lap);
 	await files.write(`${out}/${l}/data/ideal_line.ai`, lap);
 	let written = 2;
 	let said = `  ${l}: its AI lines from its racing lines (${fast.along.length} points`;
 	if (L.pit?.curve?.length) {
-		const pit = aiLineOf(L.pit, y, onRoad, STEP, { fast: L.fast as RacingLine }, clear, margin);
+		const pit = aiLineOf(L.pit, y, onRoad, STEP, { fast: L.fast as RacingLine }, clear, margin, walls, kerbs);
 		if (pitRunsBackwards(fast, pit)) {
 			// (none: its AI karts don't pit, and a driver's pit lane is the track's own; any pit_lane.ai a build before left is taken away)
 			if (await files.exists(`${out}/${l}/ai/pit_lane.ai`)) await files.remove?.(`${out}/${l}/ai/pit_lane.ai`);
@@ -585,7 +607,8 @@ function rubberAsDds(loaded: Map<string, Kn5>, textures: Record<string, TextureA
 			if (!(isRubberPage(tex.name) || isPaintPicture(tex.name)) || !tex.name.toLowerCase().endsWith(".png")) continue;
 			const dds = `${tex.name.slice(0, -4)}.dds`;
 			renameSlots(k, tex.name, dds);
-			acTextures[tex.name] = { ac: "DXT5" };
+			// (the paint's normal maps as the library's are: their green turned down)
+			acTextures[tex.name] = isPaintNormal(tex.name) ? { ac: "DXT5", normal: true } : { ac: "DXT5" };
 			tex.name = dds;
 		}
 	return acTextures;

@@ -26,7 +26,7 @@ export interface CurveNode {
 }
 
 /** a line's colour; red (a paint mark's only); concrete (a paint mark's only): a repair strip of it, worn flush with the road; black (a paint mark's only): a number on a white square */
-export type LineColour = "white" | "yellow" | "red" | "green" | "concrete" | "black";
+export type LineColour = "white" | "yellow" | "red" | "green" | "concrete" | "grey" | "black";
 export type LineStyle = "solid" | "dotted";
 
 /** A painted line along a road's edge, from / to metres along the road (to: null for its end). */
@@ -103,6 +103,8 @@ export interface Road {
 	profile?: Vec2[];
 	/** how it is banked along it: [s, degrees], + lower on its left, - on its right, eased from point to point (none: flat across) */
 	banks?: Vec2[];
+	/** laid as high as the backs of the other roads' rumbles beside it (a concrete path behind a kerb), its own with it (none: on its own height) */
+	rumble_level?: boolean;
 	/** the roads it leaves and joins (a branch) */
 	joins?: (string | null)[];
 	start_left?: Vec2;
@@ -218,8 +220,11 @@ export interface RacingLines {
 	pit?: RacingLine;
 }
 
-/** A node of an object's curve: as a road's, without widths. */
-export type WallNode = Pick<CurveNode, "p" | "in" | "out" | "corner">;
+/** A node of an object's curve: as a road's, without widths. A tyre wall's may say what its stacks are from it on along the curve, till the next node that
+ * says (an open wall's last node has nothing after it; a ring's last piece runs back to its first node): model, a tyre stack of another colour (none: as
+ * before it, the wall's own from its first node), and tyres, how many high (none: as before it, the wall's own). So one wall of several colours and heights
+ * is one curve: moving the node between two of them moves where one ends and the other starts. */
+export type WallNode = Pick<CurveNode, "p" | "in" | "out" | "corner"> & { model?: string; tyres?: number };
 
 /** How copies of a model go along a curve: upright, turned along it (place), or the model bent along it (bend). */
 export type ObjectFit = "place" | "bend";

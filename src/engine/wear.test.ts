@@ -6,10 +6,15 @@ import { WEARS } from "../domain/types";
 import { cleanObjects, ObjectsError } from "./objectsfile";
 import { layRubber, RUBBER_STEP, type RubberLaid, type RubberLine, rubberAlone } from "./rubber";
 import {
+	alphaFrom,
+	isPaintNormal,
 	isPaintPicture,
 	isRubberPage,
 	PAINT_METRES,
+	PAINT_WORN,
 	paintGrain,
+	paintNormal,
+	paintOwn,
 	paintPicture,
 	RUBBER,
 	RUBBER_DIFFUSE,
@@ -349,5 +354,51 @@ describe("the wear and the cars’ width as the objects are written", () => {
 			}),
 		).toThrow(ObjectsError);
 		expect(() => cleanObjects({ ...base, ai: { width: 0 } })).toThrow(ObjectsError);
+	});
+});
+
+describe("a track's own picture painted on a road", () => {
+	it("is no brighter than the paint's white, and no more there than its own picture is", () => {
+		const [w, h] = [8, 4];
+		const rgba = new Uint8Array(w * h * 4).fill(255);
+		for (let i = 0; i < w * h; i++) if (i % 2) rgba[i * 4 + 3] = 0;
+		const out = paintOwn(rgba, w, h, 4, 2, "used", null, null, 16, 8, 64);
+		const white = PAINT_WORN.white.rgb;
+		for (let i = 0; i < 16 * 8; i++) {
+			for (let c = 0; c < 3; c++) expect(out.colour[i * 4 + c]).toBeLessThanOrEqual(white[c] as number);
+			const sx = Math.floor(((i % 16) + 0.5) / 2);
+			const sy = Math.floor((Math.floor(i / 16) + 0.5) / 2);
+			if ((sy * w + sx) % 2) expect(out.colour[i * 4 + 3]).toBe(0);
+		}
+		expect(out.normal).toBeNull();
+	});
+	it("takes the asphalt's relief as the paint's normal map, each normal of length one, and names it a normal map of the paint's", () => {
+		const n = 8;
+		const px = new Uint8Array(n * n * 4);
+		for (let i = 0; i < n * n; i++) px.set([128 + (i % 3) * 20, 128 - (i % 5) * 10, 240, 255], i * 4);
+		const nm = paintNormal(px, n, n, 4, 1, 16, 1);
+		for (let i = 0; i < 16 * 16; i++) {
+			const v = [0, 1, 2].map((c) => ((nm[i * 4 + c] as number) / 255) * 2 - 1);
+			expect(Math.hypot(...v)).toBeCloseTo(1, 1);
+		}
+		expect(isPaintNormal("PaintWhite_worn_nm.png")).toBe(true);
+		expect(isPaintNormal("PaintWhite_worn.dds")).toBe(false);
+		expect(isPaintNormal("PaintOwn_SitePaintWide_nm.dds")).toBe(true);
+		expect(isPaintNormal("PaintOwn_SitePaintWide.png")).toBe(false);
+		expect(isPaintPicture("PaintOwn_SitePaintWide.png")).toBe(true);
+	});
+});
+
+describe("a paint's normal map", () => {
+	it("takes what shows through from its colour's picture, however many pixels either has", () => {
+		const nm = new Uint8Array(4 * 4 * 4).fill(200);
+		const colour = new Uint8Array(8 * 8 * 4);
+		for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) colour[(y * 8 + x) * 4 + 3] = x < 4 ? 0 : 255;
+		const out = alphaFrom(nm, 4, colour, 8);
+		for (let y = 0; y < 4; y++)
+			for (let x = 0; x < 4; x++) {
+				expect(out[(y * 4 + x) * 4 + 3]).toBe(x < 2 ? 0 : 255);
+				expect(out[(y * 4 + x) * 4]).toBe(200);
+			}
 	});
 });

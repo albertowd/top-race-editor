@@ -32,6 +32,8 @@ export interface TrackMesh {
 export interface OwnMaterial {
 	colour: { name: string; data: Uint8Array } | null;
 	alpha: "opaque" | "mask" | "blend";
+	/** its normal map, where it has one (the paint's: the asphalt's relief under it) */
+	normal?: { name: string; data: Uint8Array };
 }
 
 type Track = {
@@ -143,14 +145,22 @@ function alphaOf(mode: string | undefined): OwnMaterial["alpha"] {
 function ownMaterial(doc: GltfDoc, bin: Uint8Array, g: NonNullable<GltfDoc["materials"]>[number]): OwnMaterial {
 	const alpha = alphaOf(g.alphaMode);
 	const t = g.pbrMetallicRoughness?.baseColorTexture;
-	const img = t ? doc.images?.[doc.textures?.[t.index]?.source ?? -1] : undefined;
+	const colour = t ? imageOf(doc, bin, t.index, g.name) : null;
+	if (!colour) return { colour: null, alpha };
+	const normal = g.normalTexture ? imageOf(doc, bin, g.normalTexture.index, `${g.name ?? "material"}_nm`) : null;
+	return { colour, alpha, ...(normal ? { normal } : {}) };
+}
+
+/** A texture's image as the model holds it: named so, with its kind's ending where its name has none (else after the material's name). */
+function imageOf(doc: GltfDoc, bin: Uint8Array, texture: number, fallback?: string): { name: string; data: Uint8Array } | null {
+	const img = doc.images?.[doc.textures?.[texture]?.source ?? -1];
 	const view = img ? doc.bufferViews?.[img.bufferView ?? -1] : undefined;
-	if (!img || !view) return { colour: null, alpha };
+	if (!img || !view) return null;
 	const at = view.byteOffset ?? 0;
 	const data = bin.slice(at, at + view.byteLength);
 	const ext = data[0] === 0x89 && data[1] === 0x50 ? ".png" : ".jpg";
-	const base = (img.name || g.name || "material").replace(/[\\/]/g, "_");
-	return { colour: { name: /\.(png|jpe?g)$/i.test(base) ? base : base + ext, data }, alpha };
+	const base = (img.name || fallback || "material").replace(/[\\/]/g, "_");
+	return { name: /\.(png|jpe?g)$/i.test(base) ? base : base + ext, data };
 }
 
 /** A mesh's normals (n0: nv of them, x y z each) turned by a normal matrix (nm: rows taking row normals). */

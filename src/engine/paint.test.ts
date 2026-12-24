@@ -9,6 +9,7 @@ import {
 	CHECKER_IN,
 	CHECKER_ROWS,
 	edgeLine,
+	kerbGeometry,
 	kerbsToDrive,
 	LINE_LIFT,
 	LINE_W,
@@ -506,5 +507,54 @@ describe("the rumbles a car may drive over", () => {
 		const concrete = across("concrete");
 		expect(concrete(0.1)).toBe(false);
 		expect(concrete(0.4)).toBe(false);
+	});
+});
+
+describe("a rumble’s picture on its shape", () => {
+	const road = {
+		name: "S",
+		curve: [
+			{ p: [0, 0], in: [0, 0], out: [10, 0], left: 4, right: 4 },
+			{ p: [40, 0], in: [-10, 0], out: [0, 0], left: 4, right: 4 },
+		],
+	} as unknown as Parameters<typeof kerbGeometry>[0];
+	const roads = { S: road };
+	/** each material's last painted row of its picture (v), its first bare one */
+	const PAINTED: Record<string, [number, number]> = { KerbRamp: [0.611, 0.625], KerbRound: [0.611, 0.625], KerbConcrete: [0.3, 0.3] };
+	/** its painted face's width: the ramp, or a concrete rumble's rising face */
+	const face = (kind: string, w: number) => (kind === "concrete" ? 0.15 * w : w);
+	const made = (kind: string, width: number, more = {}) =>
+		kerbGeometry(
+			road,
+			{ side: "left", from: 10, to: 30, kind, width, ...more },
+			roads,
+			() => 0,
+			() => 0.25,
+		);
+
+	it("keeps the stripes on the painted part and off the concrete, whatever its widths", () => {
+		for (const kind of ["ramp", "round", "concrete", "ramp_concrete", "ramp_pavers"])
+			for (const width of [0.3, 0.6, 1, 2])
+				for (const more of [{}, { back: 0.4, back_ramp: 0.35 }, { back: 2.5, back_ramp: 1.5 }]) {
+					const g = made(kind, width, more)[0];
+					if (!g) throw new Error("no rumble");
+					const [paint, bare] = PAINTED[g.material] as [number, number];
+					for (let f = 0; f < g.F.length; f += 3) {
+						const on = [0, 1, 2].map((i) => g.F[f + i] as number);
+						const out = on.reduce((a, i) => a + Math.abs(g.P[i * 3 + 2] as number) - 4, 0) / 3;
+						const vs = on.map((i) => g.U[i * 2 + 1] as number);
+						if (out < face(kind, width)) expect(Math.max(...vs), `${kind} ${width} paint`).toBeLessThanOrEqual(paint);
+						else expect(Math.min(...vs), `${kind} ${width} concrete`).toBeGreaterThanOrEqual(kind === "concrete" ? 0.29 : bare);
+					}
+				}
+	});
+
+	it("keeps a ramp + concrete’s stripes as long however wide its concrete is", () => {
+		const along = (back: number) => {
+			const g = made("ramp_concrete", 0.8, { back })[0];
+			if (!g) throw new Error("no rumble");
+			return Math.max(...Array.from({ length: g.U.length / 2 }, (_, i) => g.U[i * 2] as number));
+		};
+		expect(along(2)).toBeCloseTo(along(0.4), 2);
 	});
 });

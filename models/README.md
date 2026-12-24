@@ -44,6 +44,7 @@ first is the one a new one of it is). Each model:
 | `draw`        | the metres it is drawn from and to, near and far (`null`: as far as the game draws); none, always                                                                                                   |
 | `lods`        | each part's own `draw` (a far stand-in, say)                                                                                                                                                        |
 | `stack`       | a stack (tyres), as many high as its object's `tyres` says: how many the model is (`count`), metres from one to the next (`pitch`)                                                                  |
+| `shows`       | a flat picture on the road (paint): the material whose picture it is, a track's own picture of that name (`source/textures/models`) what the map and the games show, worn as the road's lines are   |
 | `source`      | where it was made from                                                                                                                                                                              |
 | `wrong_faces` | faces wound against their normals (`against`) or without area (`thin`), where they were counted                                                                                                     |
 
@@ -67,7 +68,7 @@ first is the one a new one of it is). Each model:
 as it is laid ([src/engine/laying.ts](../src/engine/laying.ts)).
 
 The scenery (the race tower, the grandstand, the pit roofs, the lounge, the sheds, the walls, the bent fence, the water
-tower, the utility pole, the drums, the pines, the ambulance, the podium and its backdrop: `own`) is made by
+tower, the utility poles and Tarumã's power lines, the drums, the pines, the ambulance, the podium and its backdrop: `own`) is made by
 `npm run model:scenery`, [scripts/scenery.ts](../scripts/scenery.ts); the pictures it letters them with (the podium's
 numbers, the ambulance's) are in [scripts/pictures](../scripts/pictures). Its banners and backdrop are plain: a track
 gives them its own look with `SiteBanner` and `SiteBackdrop` in its library.
@@ -75,10 +76,27 @@ gives them its own look with `SiteBanner` and `SiteBackdrop` in its library.
 A kart club's buildings on a hillside (the pit terrace and the passage under its end, the club's office and tower, the
 white blocks and hall, the judges' cabin, the paddock's shelter, the chain link fence, the wall along the street, the
 rock of a cut, the wooden light poles: `own`) are made by `npm run model:club`, [scripts/club.ts](../scripts/club.ts), first for Farroupilha.
+Its pit terrace's runs come a second time as the videos have Farroupilha's (`pit_stalls_south`, `_middle`, `_north`: numbered square posts, brick
+counters, and on the middle one a sheet for the terrace's name, its words a track's own picture of `ClubFasciaName`). The gables that close the
+arched pit building's ends (`velopark_pit_gables`, laid at the pit building's own place) are made by `npm run model:velopark`,
+[scripts/velopark.ts](../scripts/velopark.ts): their four panels' words are a track's own pictures too. The same script makes what stands round that
+pit building in the videos: a tent, a block store, a cloth banner (its words a track's own picture of `VpBanner`), two marshals' gazebos, the
+flagpoles' flags and a tractor's tyre. The club has, besides, a grey pit wall, a footbridge, a podium and a low building (`pit_wall_grey`,
+`club_footbridge`, `club_podium`, `club_store`), and the site two mesh fences and a post to end one, two gates, two stores, a brick booth, drains and
+a water box (`fence_mesh`, `fence_mesh_bent`, `fence_post_bent`, `gate_mesh`, `gate_tube`, `shed_block_dark`, `shed_doors_row`, `booth_brick`,
+`drain_grate`, `drain_cover`, `drain_grate_square`, `water_box`); and paint on a road, a track's own pictures of `SitePaintWide` and `SitePaintSquare`
+what it shows (`road_paint_wide`, `road_paint_square`).
 So is what a town has round it: plain houses of a few dozen triangles each, with lit windows but no lights of their own, to place by
 the hundred; flats, a works' hall, street lamps; a soccer pitch's lines and goal, and a stadium's stands.
 The rock is laid over the ground's own cut, each of its points on the ground under it: the terrain's edit makes the cut,
 the rock dresses it.
+
+Guaporé's pit building and what stands round its track (`own`) are made by `npm run model:guapore`, [scripts/guapore.ts](../scripts/guapore.ts): the pit
+hall, laid a bay at a time (`pit_hall_*`), its race control (`race_control_guapore`) and its boxes' numbers (`pit_box_numbers`), a stone retaining wall
+and a low blue one (`stone_wall`, `apron_wall`), and a shelter, a house, a shed, two fences and a board (`guapore_*`). Its big tree and the grass bed the
+tree stands on (`guapore_bed_tree`, `guapore_tree_bed`) have scripts of their own: `npx jiti scripts/guapore-tree.ts` and
+[scripts/guapore-tree-bed.ts](../scripts/guapore-tree-bed.ts), which says what it reads of the track. The bed is of the track's own
+ground, so after a full `npm run pictures` draw it again with `--track <Guaporé's folder> guapore_tree_bed`.
 
 The trees (`euca_*`, `euca_young_*`, `understory_*`, `broad*_*`) are made by `npm run model:trees`,
 [scripts/trees.ts](../scripts/trees.ts), with their leaves' and bark's pictures in the editor's library, from Poly Haven's
@@ -92,6 +110,18 @@ for BeamNG's terrain, in the library's textures) are made by `npm run model:grou
 [Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) (Rob Tuytel) and
 [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) (Amal Kumar). The rumbles' grain (`KerbGrain`) is made by the same
 script from Poly Haven's [Concrete Floor Painted](https://polyhaven.com/a/concrete_floor_painted) (Rob Tuytel).
+
+The games draw a face from its front only: seen from behind it is not there, and what is behind it shows through (the
+editor's own pictures draw both sides, and hide it). So a model has no face whose back can be seen from outside it: a
+wall's ends are closed, a roof's sheet has an underside, a parapet an inner face, a beam its ends.
+[src/engine/closed.ts](../src/engine/closed.ts) sees to it: it caps a thing's small flat openings and gives a back to
+each face still seen from behind (a straight line from just behind it leaves the model's box over the ground with
+nothing in its way), turns outwards a thin thing that is inside out, or the faces of it that are, and leaves the rest as made: what is closed, what
+stands in the ground, what nobody can get behind. The scenery's, the club's and Velopark's scripts run it on each model
+as they write it (not on the rock, which lies on the ground). A model with no script (one cut out of a track's own
+model) is closed in its file, once: `npm run model:close -- <id> ...` (`--dry`: told, not written). The tyre stacks,
+the trees, the kart and Guaporé's models, closed by hand in their script, are left out. Parts cut out of a picture or
+seen through (leaves, wire, glass) stay one-sided.
 
 A model bent along a curve is longer (x) than it is deep (z), so the build turns it along the curve; its front is on the right going along.
 Its `footing` `front` has it level across, on the ground at its front (a grandstand cut into a bank); none: each of its points on the ground under it.

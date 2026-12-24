@@ -1,6 +1,7 @@
 // The catalogue of models the objects are laid of (the track's templates.py), every one of it the editor's, none the track's: models/catalogue.json, each
 // model's .glb beside it; and a model's parts read: each part's points (eleven numbers each: x y z, normal, u v, tangent), faces and material, in the model's
 // own frame (its front along +z, its foot at 0).
+import { trackPictureOf } from "./editorlibrary";
 import { footprintOf } from "./footprint";
 import { accessor, fromGltf, type GltfDoc, loadKn5, type MaterialLibrary, nodeMatrix, readGlb } from "./gltf";
 import { type Kn5, VERT } from "./kn5tree";
@@ -39,6 +40,18 @@ export interface CatalogueModel {
 	lods?: Record<string, [number, number]>;
 	/** a stack of things one on another (tyres), as many high as its object says (laying.ts's stacked): how many its model is, metres from one to the next */
 	stack?: { count: number; pitch: number };
+	/** a flat picture (paint on a road): the material whose picture is all of it from above, a track's own picture of it what the map shows of it */
+	shows?: string;
+}
+
+/** A model of the catalogue as the page has it: a track's model's outline from above; what a flat one shows, the track's own picture of it (a data URL). */
+export type PageModel = CatalogueModel & { outline?: number[][]; picture?: string };
+
+/** A picture's bytes as a data URL (PNG, else JPEG). */
+function dataUrl(b: Uint8Array): string {
+	let s = "";
+	for (let i = 0; i < b.length; i += 0x8000) s += String.fromCodePoint(...b.subarray(i, i + 0x8000));
+	return `data:image/${b[0] === 0x89 ? "png" : "jpeg"};base64,${btoa(s)}`;
 }
 
 /** The tyre walls' protector: its materials, each a part of its colour's name (the sheet itself is made along each wall: laying.ts's protectorSheet). */
@@ -87,16 +100,16 @@ export async function catalogue(src: CatalogueSource): Promise<Record<string, Ca
 
 /** The catalogue as the page has it, the build's own (catalogue): each model as it says; a track's model's outline from above (a building's own shape, for the
  * map), read with the track's material library and textures. */
-export async function pageCatalogue(
-	files: HostFiles,
-	editorModels: string,
-	library?: MaterialLibrary,
-	textures?: string,
-): Promise<Record<string, CatalogueModel & { outline?: number[][] }>> {
+export async function pageCatalogue(files: HostFiles, editorModels: string, library?: MaterialLibrary, textures?: string): Promise<Record<string, PageModel>> {
 	const cat = await catalogue({ read: (f) => files.read(f), exists: (f) => files.exists(f), editorModels });
-	const out: Record<string, CatalogueModel & { outline?: number[][] }> = {};
+	const out: Record<string, PageModel> = {};
 	for (const [id, m] of Object.entries(cat)) {
-		const it: CatalogueModel & { outline?: number[][] } = { ...m };
+		const it: PageModel = { ...m };
+		// (a flat one: the track's own picture of what it shows, where the track has one (its source/textures/models))
+		if (m.shows && textures) {
+			const own = await trackPictureOf(files, `${textures}/models`, m.shows).catch(() => null);
+			if (own) it.picture = dataUrl(own);
+		}
 		const at = `${editorModels}/${m.file}`;
 		// (one that cannot be read here, a picture of it not in this track's textures, without an outline: the rest of the catalogue still the page's)
 		if (m.materials === "track" && (await files.exists(at))) {

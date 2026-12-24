@@ -96,6 +96,9 @@ together, the one nearest the cursor is taken.
   takes them away.
 - **Banking** (in the road's form) leans a road to one side: add points along it, each so many degrees (up to 30) and
   which side is lower; it eases from one to the next. The high edge stays on the ground and the low one goes down.
+- **Level with the rumbles beside it** (in the road's form) is for a path behind another road's kerb, such as a strip of
+  concrete: the path is laid as high as the kerb's back, all across, so there's no step down off the kerb. Past the
+  kerb's end it eases back down to its own height, and the grass slopes down from its outer edge as it does from a road's.
 - **Check Surface** (`C`) builds the ground where you're looking, as the build will, and rings any seam problem in
   red.
 
@@ -209,6 +212,12 @@ A **tyre wall** has two settings of its own. **Tyres** is how many tyres high it
 high). **Protector** hangs a sheet (white, black, yellow or blue) over its left side, its right side or both, as seen going from its
 first node to its last; the map shows it as a line along that side. **Covers** is how many tyres high it is: all of them
 (over the top), or fewer, a low strip along the wall's foot, its top tyres left bare. It wraps round the end stacks.
+
+A tyre wall of **several colours or heights** is one curve too. Pick one of its nodes: **From here** chooses the stacks'
+colour and how many tyres high they are from that node on, till the next node that chooses its own. Left as before it, a
+node changes nothing. So a wall of blue and white runs is one line: drag the node between two runs and one grows as the
+other shrinks. The map shows each stack in its colour. A protector over a wall whose heights differ is as high as its
+lowest stacks.
 
 A **Loose tyre**, among the tyre walls' models, lies by itself and a car knocks it about; its **Tyres** is how many stand
 on one another, each knocked by itself (in Assetto Corsa and rFactor 2; BeamNG leaves them out for now).
